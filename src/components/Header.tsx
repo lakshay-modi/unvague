@@ -1,32 +1,52 @@
 import { ReceiptIcon } from "./icons";
+import { ThemeToggle } from "./ThemeToggle";
 
 export function Logo({ onClick }: { onClick?: () => void }) {
   return (
-    <button onClick={onClick} className="group flex items-center gap-2.5 rounded-xl" aria-label="Unvague home">
+    <button
+      onClick={onClick}
+      className="group flex items-center gap-2.5 rounded-xl"
+      aria-label="Unvague home"
+    >
       <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-lime transition-transform group-hover:-rotate-6">
         <ReceiptIcon className="h-5 w-5 text-ink" />
       </span>
-      <span className="font-display text-[22px] font-bold tracking-tight">Unvague</span>
+      <span className="font-display text-[22px] font-bold tracking-tight">
+        Unvague
+      </span>
     </button>
   );
 }
 
 /** Top bar (scrolls with the page). `onNew` shows a "New request" button (hidden on the home screen). */
-export function Header({ onHome, onNew }: { onHome: () => void; onNew?: () => void }) {
+export function Header({
+  onHome,
+  onNew,
+}: {
+  onHome: () => void;
+  onNew?: () => void;
+}) {
   return (
     <header className="no-print relative z-40">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3 sm:px-8">
         <Logo onClick={onHome} />
-        <nav className="flex items-center gap-1">
-          <a href="/how" className="flex min-h-10 items-center rounded-full px-3.5 text-sm font-medium text-ink transition-colors hover:bg-white">
-            How it works
+        <nav className="flex items-center gap-1.5">
+          <a
+            href="/how"
+            className="flex min-h-10 items-center rounded-full px-3.5 text-sm font-medium text-ink transition-colors hover:bg-white"
+          >
+            <span className="hidden sm:inline">How it works</span>
+            <span className="sm:hidden">How</span>
           </a>
+          <ThemeToggle />
           {onNew && (
             <button
               onClick={onNew}
               className="flex min-h-10 items-center gap-1.5 rounded-full bg-ink px-4 text-sm font-semibold text-white transition-transform hover:-translate-y-px"
             >
-              <span aria-hidden className="text-lg leading-none text-lime">+</span>
+              <span aria-hidden className="text-lg leading-none text-lime">
+                +
+              </span>
               <span>
                 New<span className="hidden sm:inline"> request</span>
               </span>

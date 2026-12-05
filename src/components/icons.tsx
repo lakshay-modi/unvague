@@ -1,5 +1,12 @@
 type P = { className?: string };
-const base = { fill: "none", stroke: "currentColor", strokeWidth: 1.9, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+const base = {
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.9,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+  "aria-hidden": true,
+};
 
 export const ReceiptIcon = ({ className }: P) => (
   <svg viewBox="0 0 24 24" className={className} {...base}>

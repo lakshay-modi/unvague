@@ -7,7 +7,13 @@ import { buildAnalysis, type AiResult } from "@/lib/engine/analyze";
 import { buildBrief } from "@/lib/engine/brief";
 import { maskText } from "@/lib/engine/mask";
 import type { SourceDoc } from "@/lib/engine/types";
-import { deleteDraft, listDrafts, loadDraft, saveDraft, type Draft } from "@/lib/drafts";
+import {
+  deleteDraft,
+  listDrafts,
+  loadDraft,
+  saveDraft,
+  type Draft,
+} from "@/lib/drafts";
 import { extractFile, kindOf, MAX_FILES } from "@/lib/extract";
 import { ConfirmView } from "./ConfirmView";
 import { Header } from "./Header";
@@ -41,7 +47,8 @@ export default function App() {
 
   // Keep the browser's back and forward buttons inside the app.
   useEffect(() => {
-    if (!history.state?.view) history.replaceState({ view: "input" }, "", location.pathname);
+    if (!history.state?.view)
+      history.replaceState({ view: "input" }, "", location.pathname);
     const onPop = async (e: PopStateEvent) => {
       const st = e.state as { view?: View; draftId?: string } | null;
       if (st?.view === "review" && st.draftId) {
@@ -67,7 +74,8 @@ export default function App() {
     setDraft(d);
     setView("review");
     const st = { view: "review", draftId: d.id };
-    if (history.state?.view === "confirm") history.replaceState(st, "", "#review");
+    if (history.state?.view === "confirm")
+      history.replaceState(st, "", "#review");
     else history.pushState(st, "", "#review");
     window.scrollTo({ top: 0 });
   }, []);
@@ -76,69 +84,124 @@ export default function App() {
     (incoming: File[]) => {
       setError(undefined);
       const room = MAX_FILES - files.length;
-      if (incoming.length > room) setError(`You can attach up to ${MAX_FILES} files per request.`);
+      if (incoming.length > room)
+        setError(`You can attach up to ${MAX_FILES} files per request.`);
       for (const file of incoming.slice(0, Math.max(0, room))) {
         const id = uid();
-        setFiles((fs) => [...fs, { id, name: file.name, kind: kindOf(file), status: "reading", message: "Reading…" }]);
-        extractFile(file, id, (message) => setFiles((fs) => fs.map((f) => (f.id === id ? { ...f, message } : f))))
-          .then((source) => setFiles((fs) => fs.map((f) => (f.id === id ? { ...f, status: "ready", source, message: undefined } : f))))
+        setFiles((fs) => [
+          ...fs,
+          {
+            id,
+            name: file.name,
+            kind: kindOf(file),
+            status: "reading",
+            message: "Reading…",
+          },
+        ]);
+        extractFile(file, id, (message) =>
+          setFiles((fs) =>
+            fs.map((f) => (f.id === id ? { ...f, message } : f)),
+          ),
+        )
+          .then((source) =>
+            setFiles((fs) =>
+              fs.map((f) =>
+                f.id === id
+                  ? { ...f, status: "ready", source, message: undefined }
+                  : f,
+              ),
+            ),
+          )
           .catch((e: unknown) =>
-            setFiles((fs) => fs.map((f) => (f.id === id ? { ...f, status: "error", message: e instanceof Error ? e.message : "Could not read this file" } : f))),
+            setFiles((fs) =>
+              fs.map((f) =>
+                f.id === id
+                  ? {
+                      ...f,
+                      status: "error",
+                      message:
+                        e instanceof Error
+                          ? e.message
+                          : "Could not read this file",
+                    }
+                  : f,
+              ),
+            ),
           );
       }
     },
     [files.length],
   );
 
-  const analyze = useCallback(async (sources: SourceDoc[]) => {
-    setAnalyzingText(sources.map((s) => s.text).join("\n\n").slice(0, 600));
-    setView("analyzing");
-    window.scrollTo({ top: 0 });
-    const started = Date.now();
-    let maskMap: Record<string, string> = {};
-    const masked = sources.map((s) => {
-      const m = maskText(s.text, maskMap);
-      maskMap = m.map;
-      return { id: s.id, name: s.name, text: m.text };
-    });
+  const analyze = useCallback(
+    async (sources: SourceDoc[]) => {
+      setAnalyzingText(
+        sources
+          .map((s) => s.text)
+          .join("\n\n")
+          .slice(0, 600),
+      );
+      setView("analyzing");
+      window.scrollTo({ top: 0 });
+      const started = Date.now();
+      let maskMap: Record<string, string> = {};
+      const masked = sources.map((s) => {
+        const m = maskText(s.text, maskMap);
+        maskMap = m.map;
+        return { id: s.id, name: s.name, text: m.text };
+      });
 
-    let ai: AiResult | null = null;
-    let note: string | undefined;
-    try {
-      const res = await fetch("/api/analyze", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sources: masked }) });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data.result) ai = data.result as AiResult;
-      else note = data.message || "AI unavailable. Read by rules only.";
-    } catch {
-      note = "You seem to be offline. Read by rules only.";
-    }
+      let ai: AiResult | null = null;
+      let note: string | undefined;
+      try {
+        const res = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sources: masked }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.result) ai = data.result as AiResult;
+        else note = data.message || "AI unavailable. Read by rules only.";
+      } catch {
+        note = "You seem to be offline. Read by rules only.";
+      }
 
-    const analysis = buildAnalysis(sources, ai, maskMap, note);
-    // Keep the reading screen up long enough to be read, not flash past.
-    const wait = 1400 - (Date.now() - started);
-    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-    const now = Date.now();
-    const d: Draft = {
-      id: uid(),
-      title: titleFor(sources),
-      createdAt: now,
-      updatedAt: now,
-      sources,
-      analysis,
-      brief: buildBrief(analysis),
-      questions: analysis.questions,
-    };
-    await saveDraft(d);
-    showReview(d);
-    setDrafts(await listDrafts());
-  }, [showReview]);
+      const analysis = buildAnalysis(sources, ai, maskMap, note);
+      // Keep the reading screen up long enough to be read, not flash past.
+      const wait = 1400 - (Date.now() - started);
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      const now = Date.now();
+      const d: Draft = {
+        id: uid(),
+        title: titleFor(sources),
+        createdAt: now,
+        updatedAt: now,
+        sources,
+        analysis,
+        brief: buildBrief(analysis),
+        questions: analysis.questions,
+      };
+      await saveDraft(d);
+      showReview(d);
+      setDrafts(await listDrafts());
+    },
+    [showReview],
+  );
 
   const submit = (textOverride?: string) => {
     setError(undefined);
     const typed = (textOverride ?? text).trim();
     const sources: SourceDoc[] = [];
-    if (typed) sources.push({ id: "typed", name: "Typed message", kind: "text", text: typed });
-    const fileSources = files.filter((f) => f.status === "ready" && f.source).map((f) => f.source!);
+    if (typed)
+      sources.push({
+        id: "typed",
+        name: "Typed message",
+        kind: "text",
+        text: typed,
+      });
+    const fileSources = files
+      .filter((f) => f.status === "ready" && f.source)
+      .map((f) => f.source!);
     sources.push(...fileSources);
     if (sources.length === 0) return;
     if (fileSources.length > 0) {
@@ -152,7 +215,8 @@ export default function App() {
   };
 
   const goHome = () => {
-    if (view !== "input") history.pushState({ view: "input" }, "", location.pathname);
+    if (view !== "input")
+      history.pushState({ view: "input" }, "", location.pathname);
     setView("input");
     setDraft(null);
     window.scrollTo({ top: 0 });
@@ -194,7 +258,15 @@ export default function App() {
         <ConfirmView
           sources={pending}
           totalLimit={MAX_TOTAL_CHARS}
-          onChange={(id, t) => setPending((ps) => ps.map((p) => (p.id === id ? { ...p, text: t, pages: t === p.text ? p.pages : undefined } : p)))}
+          onChange={(id, t) =>
+            setPending((ps) =>
+              ps.map((p) =>
+                p.id === id
+                  ? { ...p, text: t, pages: t === p.text ? p.pages : undefined }
+                  : p,
+              ),
+            )
+          }
           onBack={() => history.back()}
           onContinue={() => analyze(pending.filter((p) => p.text.trim()))}
         />
@@ -208,18 +280,37 @@ export default function App() {
 }
 
 function Analyzing({ text }: { text: string }) {
-  const steps = ["Masking phone numbers and emails", "Reading every line", "Checking every quote against the request", "Listing what is missing"];
+  const steps = [
+    "Masking phone numbers and emails",
+    "Reading every line",
+    "Checking every quote against the request",
+    "Listing what is missing",
+  ];
   const [i, setI] = useState(0);
   useEffect(() => {
-    const t = setInterval(() => setI((x) => Math.min(x + 1, steps.length - 1)), 900);
+    const t = setInterval(
+      () => setI((x) => Math.min(x + 1, steps.length - 1)),
+      900,
+    );
     return () => clearInterval(t);
   }, [steps.length]);
   return (
-    <main className="mx-auto flex max-w-2xl flex-col items-center gap-8 px-5 py-14 sm:py-20" aria-live="polite" aria-busy="true">
-      <h1 className="text-center font-display text-3xl font-bold tracking-tight sm:text-4xl">Reading the request…</h1>
+    <main
+      className="mx-auto flex max-w-2xl flex-col items-center gap-8 px-5 py-14 sm:py-20"
+      aria-live="polite"
+      aria-busy="true"
+    >
+      <h1 className="text-center font-display text-3xl font-bold tracking-tight sm:text-4xl">
+        Reading the request…
+      </h1>
       <div className="shadow-card relative w-full overflow-hidden rounded-[26px] border border-line bg-white p-6">
-        <div aria-hidden className="scan-bar pointer-events-none absolute inset-x-0 top-0 h-1/4 bg-gradient-to-b from-transparent via-lime/40 to-transparent" />
-        <p className="relative line-clamp-6 whitespace-pre-wrap text-lg leading-relaxed text-ink-2">{text || "Your files"}</p>
+        <div
+          aria-hidden
+          className="scan-bar pointer-events-none absolute inset-x-0 top-0 h-1/4 bg-gradient-to-b from-transparent via-lime/40 to-transparent"
+        />
+        <p className="relative line-clamp-6 whitespace-pre-wrap text-lg leading-relaxed text-ink-2">
+          {text || "Your files"}
+        </p>
       </div>
       <ul className="flex w-full max-w-sm flex-col gap-3">
         {steps.map((s, k) => (

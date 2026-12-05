@@ -126,7 +126,7 @@ export function ReviewView({
           </div>
         </div>
 
-        <section className="no-print relative isolate mb-6 flex flex-wrap items-center gap-x-8 gap-y-5 overflow-hidden rounded-[28px] bg-ink px-6 py-6 text-white sm:px-8">
+        <section className="panel no-print relative isolate mb-6 flex flex-wrap items-center gap-x-8 gap-y-5 overflow-hidden rounded-[28px] bg-ink px-6 py-6 text-white sm:px-8">
           <div
             aria-hidden
             className="glow-lime pointer-events-none absolute -left-32 -top-32 -z-10 h-80 w-80 rounded-full opacity-30 blur-2xl"
@@ -486,7 +486,7 @@ function ReviewTab({
                 className={`flex scroll-mt-24 gap-3 rounded-2xl border-[1.5px] border-dashed px-4 py-3 transition-colors ${
                   selected === m.id
                     ? "border-ink bg-white"
-                    : "border-[#b9bcc2] bg-[#fafaf8]"
+                    : "border-[#b9bcc2] dark:border-[#3d3f46] bg-[#fafaf8] dark:bg-[#141519]"
                 }`}
               >
                 <Num n={n + 1} tone="missing" />
@@ -759,7 +759,7 @@ function ItemCard({
               </DropdownMenu.Item>
               <DropdownMenu.Item
                 onSelect={() => onRelabel(item.id, "remove")}
-                className="flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2.5 text-red-700 outline-none data-[highlighted]:bg-red-50"
+                className="flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2.5 text-red-700 outline-none data-[highlighted]:bg-red-50 dark:text-red-300 dark:data-[highlighted]:bg-red-950/50"
               >
                 <XIcon className="h-3.5 w-3.5" />
                 Remove this point
@@ -772,8 +772,8 @@ function ItemCard({
         <div
           className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t-2 border-dashed px-4 py-2.5 ${
             ok
-              ? "border-[#bfe6ce] bg-[#f3fbf6]"
-              : "border-[#f2d78a] bg-[#fffaeb]"
+              ? "border-[#bfe6ce] dark:border-[#1f4a30] bg-[#f3fbf6] dark:bg-[#0f2419]"
+              : "border-[#f2d78a] dark:border-[#5c4a14] bg-[#fffaeb] dark:bg-[#211a06]"
           }`}
         >
           <span
@@ -874,10 +874,10 @@ function SourceCard({
               className={`rounded-md px-0.5 text-left transition-colors ${
                 s.status === "confirmed"
                   ? s.sel
-                    ? "bg-[#9fe3b8]"
+                    ? "bg-[#9fe3b8] dark:text-[#121212]"
                     : "bg-ok-mark"
                   : s.sel
-                    ? "mark-unclear bg-[#ffd66b]"
+                    ? "mark-unclear bg-[#ffd66b] dark:text-[#121212]"
                     : "mark-unclear bg-warn-mark"
               } ${s.sel ? "ring-2 ring-ink" : ""}`}
             >
@@ -906,14 +906,14 @@ function TensionCard({ t }: { t: Tension }) {
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      className="flex gap-3.5 rounded-[22px] border border-[#f2d78a] bg-[#fff8e1] px-5 py-4"
+      className="flex gap-3.5 rounded-[22px] border border-[#f2d78a] dark:border-[#5c4a14] bg-[#fff8e1] dark:bg-[#231b05] px-5 py-4"
     >
       <AlertIcon className="mt-0.5 h-5 w-5 shrink-0 text-warn" />
       <div className="flex flex-col gap-1.5">
-        <div className="font-semibold text-[#6b3e00]">
+        <div className="font-semibold text-[#6b3e00] dark:text-[#ffd66b]">
           Two phrases pull in different directions
         </div>
-        <div className="text-sm leading-relaxed text-[#5a3a05]">
+        <div className="text-sm leading-relaxed text-[#5a3a05] dark:text-[#f3e2b0]">
           <span className="rounded bg-warn-bg px-1.5 py-0.5 font-mono">
             “{t.a.quote}”
           </span>{" "}
@@ -1049,7 +1049,7 @@ function BriefTab({
                 key={f.key}
                 className={`flex flex-col gap-1.5 rounded-2xl p-4 transition-colors ${
                   f.status === "tbc"
-                    ? "fog border-[1.5px] border-dashed border-[#b9bcc2]"
+                    ? "fog border-[1.5px] border-dashed border-[#b9bcc2] dark:border-[#3d3f46]"
                     : "border border-line bg-white"
                 }`}
               >
@@ -1159,7 +1159,7 @@ function QuestionsTab({
 }) {
   const wa = `https://wa.me/?text=${encodeURIComponent(questionsToText(questions, "whatsapp"))}`;
   return (
-    <section className="flex flex-col gap-4 rounded-[28px] bg-ink p-6 text-white sm:p-8">
+    <section className="panel flex flex-col gap-4 rounded-[28px] bg-ink p-6 text-white sm:p-8">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="font-display text-3xl font-bold tracking-tight">
           Ask the client

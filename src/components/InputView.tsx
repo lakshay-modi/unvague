@@ -157,7 +157,7 @@ export function InputView(props: {
           <br />
           Get the brief.
           <br />
-          <span className="relative isolate inline-block">
+          <span className="relative isolate inline-block dark:text-[#121212]">
             <motion.span
               aria-hidden
               initial={{ scaleX: 0 }}
@@ -248,17 +248,17 @@ export function InputView(props: {
           </div>
 
           <div className="px-4 pt-4 sm:px-5">
-            <div className="group/box rounded-[22px] border-2 border-[#f1e3a6] bg-[#fffbea] transition-[border-color,background-color,box-shadow] focus-within:border-[#e3c65a] focus-within:bg-[#fff8db] focus-within:shadow-[0_0_0_5px_rgba(255,214,107,0.25)]">
+            <div className="group/box rounded-[22px] border-2 border-[#f1e3a6] dark:border-[#4a3d12] bg-[#fffbea] dark:bg-[#1d1809] transition-[border-color,background-color,box-shadow] focus-within:border-[#e3c65a] focus-within:bg-[#fff8db] dark:focus-within:bg-[#231d0a] focus-within:shadow-[0_0_0_5px_rgba(255,214,107,0.25)]">
               <div className="flex items-center justify-between px-5 pt-3.5">
                 <label
                   htmlFor="req"
-                  className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.06em] text-[#7a5d00]"
+                  className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.06em] text-[#7a5d00] dark:text-[#f0c94a]"
                 >
                   <span className="h-2 w-2 rounded-full bg-[#e3a008] transition-transform group-focus-within/box:scale-125" />
                   Client request
                 </label>
                 <span
-                  className={`font-mono text-xs ${props.text.length > MAX_TEXT * 0.9 ? "text-warn" : "text-[#6b5a1e]"}`}
+                  className={`font-mono text-xs ${props.text.length > MAX_TEXT * 0.9 ? "text-warn" : "text-[#6b5a1e] dark:text-[#c9b46a]"}`}
                 >
                   {props.text.length} / {MAX_TEXT}
                 </span>
@@ -283,7 +283,7 @@ export function InputView(props: {
                     submit();
                 }}
                 placeholder="Paste a client message, email or WhatsApp chat… or drop screenshots, PDFs and Word files here."
-                className="block min-h-[160px] w-full resize-y bg-transparent px-5 pb-4 pt-2 text-lg leading-relaxed text-ink caret-[#b07d00] outline-none placeholder:text-[#9a8a55] focus-visible:outline-none sm:text-xl"
+                className="block min-h-[160px] w-full resize-y bg-transparent px-5 pb-4 pt-2 text-lg leading-relaxed text-ink caret-[#b07d00] outline-none placeholder:text-[#9a8a55] dark:placeholder:text-[#9a8f6a] focus-visible:outline-none sm:text-xl"
               />
             </div>
           </div>
@@ -304,7 +304,7 @@ export function InputView(props: {
                     animate={{ opacity: 1, scale: 1 }}
                     className={`relative flex max-w-full items-center gap-2 overflow-hidden rounded-2xl border px-3 py-2 text-sm ${
                       f.status === "error"
-                        ? "border-red-300 bg-red-50 text-red-800"
+                        ? "border-red-300 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200"
                         : "border-line bg-paper"
                     }`}
                   >
@@ -432,7 +432,7 @@ export function InputView(props: {
               initial={{ opacity: 0, y: -6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="w-full rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+              className="w-full rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200"
             >
               {props.error}
             </motion.p>
@@ -522,7 +522,7 @@ function Drafts({
                 <button
                   onClick={() => onDelete(d.id)}
                   aria-label={`Delete draft ${d.title}`}
-                  className="flex h-10 w-10 items-center justify-center rounded-xl text-ink-3 hover:bg-red-50 hover:text-red-700"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl text-ink-3 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/50 dark:hover:text-red-300"
                 >
                   <TrashIcon className="h-4 w-4" />
                 </button>
@@ -584,7 +584,7 @@ function Steps() {
               quickly
             </span>
             .
-            <span className="ml-1 rounded border border-dashed border-[#b9bcc2] px-1.5 text-[13px] text-ink-3">
+            <span className="ml-1 rounded border border-dashed border-[#b9bcc2] dark:border-[#3d3f46] px-1.5 text-[13px] text-ink-3">
               budget?
             </span>
           </p>
@@ -625,7 +625,7 @@ function StepCard({
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-60px" }}
       whileHover={{ y: -4 }}
-      className={`flex flex-col gap-3 rounded-[26px] p-6 transition-shadow hover:shadow-card ${dark ? "bg-ink text-white" : "border border-line bg-white"}`}
+      className={`flex flex-col gap-3 rounded-[26px] p-6 transition-shadow hover:shadow-card ${dark ? "panel bg-ink text-white" : "border border-line bg-white"}`}
     >
       <span
         className={`flex h-9 w-9 items-center justify-center rounded-xl font-display text-lg font-bold ${dark ? "bg-lime text-ink" : "bg-ink text-lime"}`}
@@ -686,7 +686,7 @@ function LiveDemo({ onTry }: { onTry: () => void }) {
     <section className="mx-auto mt-20 max-w-5xl px-5 sm:px-8">
       <div
         ref={ref}
-        className="relative overflow-hidden rounded-[32px] bg-ink p-6 text-white sm:p-10"
+        className="panel relative overflow-hidden rounded-[32px] bg-ink p-6 text-white sm:p-10"
       >
         <div
           aria-hidden
@@ -820,98 +820,97 @@ const FAQS: { q: string; a: React.ReactNode }[] = [
 ];
 
 function Faq() {
-  const rail = useRef<HTMLDivElement>(null);
-  const [edge, setEdge] = useState({ start: true, end: false });
-  const update = () => {
-    const el = rail.current;
-    if (!el) return;
-    setEdge({
-      start: el.scrollLeft < 8,
-      end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 8,
+  const [open, setOpen] = useState<Set<number>>(() => new Set());
+  const toggle = (i: number) =>
+    setOpen((prev) => {
+      const next = new Set(prev);
+      if (next.has(i)) next.delete(i);
+      else next.add(i);
+      return next;
     });
-  };
-  useEffect(update, []);
-  const nudge = (dir: 1 | -1) => {
-    const el = rail.current;
-    if (!el) return;
-    const card = el.querySelector("li");
-    el.scrollBy({
-      left: dir * ((card?.clientWidth ?? 320) + 16),
-      behavior: "smooth",
-    });
-  };
 
   return (
-    <section className="mt-20" aria-labelledby="faq-title">
-      <div className="mx-auto mb-6 flex max-w-5xl flex-wrap items-end justify-between gap-4 px-5 sm:px-8">
-        <div className="flex flex-col gap-2">
-          <span className="font-mono text-xs uppercase tracking-[0.12em] text-ink-3">
-            Questions
-          </span>
-          <h2
-            id="faq-title"
-            className="max-w-xl font-display text-3xl font-bold tracking-tight sm:text-[44px] sm:leading-[1.05]"
-          >
-            Before you paste your first message
-          </h2>
-        </div>
-        <div className="flex gap-2">
-          {([-1, 1] as const).map((dir) => (
-            <button
-              key={dir}
-              onClick={() => nudge(dir)}
-              disabled={dir === -1 ? edge.start : edge.end}
-              aria-label={dir === -1 ? "Previous questions" : "Next questions"}
-              className="flex h-12 w-12 items-center justify-center rounded-full border border-line bg-white transition-colors hover:border-ink hover:bg-ink hover:text-white disabled:pointer-events-none disabled:opacity-35"
-            >
-              <ArrowIcon
-                className={`h-5 w-5 ${dir === -1 ? "rotate-180" : ""}`}
-              />
-            </button>
-          ))}
-        </div>
+    <section
+      className="mx-auto mt-20 max-w-5xl px-5 sm:px-8"
+      aria-labelledby="faq-title"
+    >
+      <div className="mb-8 flex flex-col items-center gap-2 text-center">
+        <span className="font-mono text-xs uppercase tracking-[0.12em] text-ink-3">
+          Questions
+        </span>
+        <h2
+          id="faq-title"
+          className="font-display text-3xl font-bold tracking-tight sm:text-[44px] sm:leading-[1.05]"
+        >
+          Before you paste your first message
+        </h2>
+        <p className="text-[15px] text-ink-3">
+          Tap a question to see the answer.
+        </p>
       </div>
-      <div
-        ref={rail}
-        onScroll={update}
-        tabIndex={0}
-        role="region"
-        aria-label="Frequently asked questions, scroll sideways"
-        onKeyDown={(e) => {
-          if (e.key === "ArrowRight") nudge(1);
-          if (e.key === "ArrowLeft") nudge(-1);
-        }}
-        className="no-scrollbar snap-x snap-mandatory overflow-x-auto scroll-smooth px-5 pb-4 sm:px-8 [scroll-padding-inline:1.25rem] sm:[scroll-padding-inline:max(2rem,calc((100vw-64rem)/2+2rem))]"
-      >
-        <ol className="mx-auto flex w-max gap-4 sm:pl-[max(0px,calc((100vw-64rem)/2))]">
-          {FAQS.map((f, i) => (
+      <ul className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {FAQS.map((f, i) => {
+          const on = open.has(i);
+          return (
             <motion.li
+              layout
               key={f.q}
-              initial={{ opacity: 0, x: 24 }}
-              whileInView={{ opacity: 1, x: 0 }}
+              initial={{ opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              transition={{ delay: Math.min(i, 3) * 0.06 }}
-              className={`flex w-[82vw] max-w-[340px] snap-start flex-col gap-3 rounded-[26px] p-6 ${
-                i === 0 ? "bg-ink text-white" : "border border-line bg-white"
+              transition={{
+                layout: { duration: 0.3, ease: [0.2, 0.8, 0.2, 1] },
+                delay: (i % 3) * 0.05,
+              }}
+              className={`overflow-hidden rounded-[22px] transition-colors duration-300 ${
+                on
+                  ? "panel shadow-pop bg-ink text-white dark:outline-2 dark:outline-lime/80"
+                  : "border border-line bg-white hover:border-ink"
               }`}
             >
-              <span
-                className={`font-mono text-xs ${i === 0 ? "text-lime" : "text-ink-3"}`}
+              <button
+                type="button"
+                onClick={() => toggle(i)}
+                aria-expanded={on}
+                aria-controls={`faq-a-${i}`}
+                className="flex min-h-[88px] w-full items-start gap-3 p-5 text-left"
               >
-                {String(i + 1).padStart(2, "0")}
-              </span>
-              <h3 className="font-display text-[22px] font-bold leading-tight tracking-tight">
-                {f.q}
-              </h3>
-              <p
-                className={`text-[15px] leading-relaxed ${i === 0 ? "text-[#d4d6db]" : "text-ink-2"}`}
-              >
-                {f.a}
-              </p>
+                <span
+                  className={`mt-0.5 font-mono text-xs ${on ? "text-lime" : "text-ink-3"}`}
+                >
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <span className="flex-1 font-display text-[19px] font-bold leading-snug tracking-tight">
+                  {f.q}
+                </span>
+                <span
+                  aria-hidden
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xl leading-none transition-[transform,background-color,color] duration-300 ${
+                    on ? "rotate-45 bg-lime text-ink" : "bg-paper text-ink"
+                  }`}
+                >
+                  +
+                </span>
+              </button>
+              <AnimatePresence initial={false}>
+                {on && (
+                  <motion.div
+                    id={`faq-a-${i}`}
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
+                  >
+                    <p className="px-5 pb-5 pl-[52px] text-[15px] leading-relaxed text-[#d4d6db]">
+                      {f.a}
+                    </p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </motion.li>
-          ))}
-        </ol>
-      </div>
+          );
+        })}
+      </ul>
     </section>
   );
 }

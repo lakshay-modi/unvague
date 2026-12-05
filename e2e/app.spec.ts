@@ -116,3 +116,40 @@ test("API refuses empty input and reports AI availability", async ({ request }) 
   const bad = await request.post("/api/analyze", { data: { sources: [] } });
   expect([400, 503]).toContain(bad.status());
 });
+
+test.describe("dark theme", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("unvague-theme", "dark"));
+  });
+
+  test("every screen is readable in dark mode", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveClass(/dark/);
+    await expectNoSeriousA11yIssues(page);
+    await page.getByRole("button", { name: "Is it free?" }).click();
+    await expect(page.getByText(/There is no sign-up/)).toBeVisible();
+    await expectNoSeriousA11yIssues(page);
+
+    await page.getByLabel("Client request").fill("Need an app for my gym ASAP. Make it look premium. Budget around ₹40,000.");
+    await page.getByRole("button", { name: "Review request" }).click();
+    await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+    await expectNoSeriousA11yIssues(page);
+    await page.getByRole("button", { name: "Build the brief", exact: true }).click();
+    await expectNoSeriousA11yIssues(page);
+    await page.getByRole("button", { name: "Go to questions", exact: true }).click();
+    await expectNoSeriousA11yIssues(page);
+
+    await page.goto("/how");
+    await expect(page.locator("html")).toHaveClass(/dark/);
+    await expectNoSeriousA11yIssues(page);
+    await page.getByRole("button", { name: "Dark theme" }).click();
+    await expect(page.locator("html")).not.toHaveClass(/dark/);
+  });
+
+  test("toggle switches theme and remembers it", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Dark theme" }).click();
+    await expect(page.locator("html")).not.toHaveClass(/dark/);
+    await page.evaluate(() => localStorage.getItem("unvague-theme")).then((v) => expect(v).toBe("light"));
+  });
+});

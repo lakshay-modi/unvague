@@ -1,4 +1,6 @@
 @import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
 @import "@fontsource-variable/bricolage-grotesque";
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/jetbrains-mono";
@@ -25,6 +27,8 @@
   --color-warn-line: #c27a00;
 }
 
+html { color-scheme: light; }
+html.dark { color-scheme: dark; }
 html, body {
   background: var(--color-paper);
   color: var(--color-ink);
@@ -40,8 +44,8 @@ html, body {
 }
 
 .fog {
-  background-color: #fafaf8;
-  background-image: radial-gradient(#d6d7d1 1px, transparent 1.2px);
+  background-color: var(--fog-bg, #fafaf8);
+  background-image: radial-gradient(var(--fog-dot, #d6d7d1) 1px, transparent 1.2px);
   background-size: 9px 9px;
 }
 
@@ -54,6 +58,7 @@ html, body {
 @media print {
   .no-print { display: none !important; }
   body { background: white; }
+  html.dark { --color-paper: #fff; --color-white: #fff; --color-ink: #121212; --color-ink-2: #4a4d54; --color-ink-3: #6b6e75; --color-line: #e3e3de; --color-line-2: #efefea; --color-ok: #0f6b39; --color-ok-bg: #dcf5e5; --color-ok-mark: #c8f0d6; --color-warn: #8a5000; --color-warn-bg: #ffedb8; --color-warn-mark: #fff4d1; --fog-bg: #fafaf8; --fog-dot: #d6d7d1; }
   .print-card { border: none !important; box-shadow: none !important; padding: 0 !important; }
 }
 
@@ -121,3 +126,64 @@ html, body {
 @keyframes faq-up { from { height: var(--radix-accordion-content-height); opacity: 1; } to { height: 0; opacity: 0; } }
 .faq-content[data-state="open"] { animation: faq-down 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .faq-content[data-state="closed"] { animation: faq-up 0.22s ease-in; }
+
+/* ================= Dark theme =================
+   Every page colour is a variable; .dark swaps the values.
+   Primary buttons (bg-ink + text-white) invert to light-on-dark automatically. */
+html.dark {
+  --color-paper: #0e0f12;
+  --color-white: #17181c;
+  --color-ink: #f1f1ec;
+  --color-ink-2: #b9bcc3;
+  --color-ink-3: #9497a0;
+  --color-line: #2c2d33;
+  --color-line-2: #222328;
+  --color-ok: #7be0a0;
+  --color-ok-bg: #133722;
+  --color-ok-mark: rgba(123, 224, 160, 0.22);
+  --color-warn: #ffd66b;
+  --color-warn-bg: #3a2c06;
+  --color-warn-mark: rgba(255, 214, 107, 0.18);
+  --color-warn-line: #e3a008;
+  --fog-bg: #141519;
+  --fog-dot: #2e3036;
+}
+
+/* Lime accents on an inverted (light) button would vanish: use dark olive instead. */
+html.dark :is(button, a, span, li).bg-ink:not(.panel) .text-lime,
+html.dark :is(button, a, span, li).bg-ink:not(.panel).text-lime { color: #4a6300; }
+
+/* Always-dark panels (clarity bar, demo, questions): restore light-theme values inside,
+   so their white text and dark controls look the same in both themes. */
+.panel { --panel-edge: transparent; box-shadow: inset 0 0 0 1px var(--panel-edge); }
+html.dark .panel {
+  --color-ink: #1c1d22;
+  --color-white: #ffffff;
+  --color-ink-2: #4a4d54;
+  --color-ink-3: #6b6e75;
+  --color-line: #e3e3de;
+  --color-paper: #f5f5f2;
+  --color-ok: #0f6b39;
+  --color-ok-bg: #dcf5e5;
+  --color-warn: #8a5000;
+  --color-warn-bg: #ffedb8;
+  --panel-edge: #2e3036;
+}
+/* Lime surfaces always carry dark text. */
+html.dark .bg-lime {
+  --color-ink: #121212;
+  --color-ink-2: #3a3d44;
+  --color-white: #ffffff;
+  color: #121212;
+}
+
+html.dark .bg-grid { background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1.2px); }
+html.dark .glow-lime { background: radial-gradient(circle, rgba(215, 247, 91, 0.16), transparent 65%); }
+html.dark .glow-violet { background: radial-gradient(circle, rgba(124, 110, 255, 0.2), transparent 65%); }
+html.dark .shadow-card { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 30px 60px -30px rgba(0, 0, 0, 0.8); }
+html.dark .shadow-pop { box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.8); }
+
+/* Smooth switch between themes (not on first paint). */
+html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *::after {
+  transition: background-color 0.35s ease, border-color 0.35s ease, color 0.25s ease, fill 0.25s ease !important;
+}
