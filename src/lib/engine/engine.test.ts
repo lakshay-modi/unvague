@@ -128,3 +128,39 @@ describe("unicode", () => {
     expect(d?.receipt?.quote).toBe("website for our café");
   });
 });
+
+describe("language rules (English and Hinglish)", () => {
+  const run = (text: string) => buildAnalysis([{ id: "s1", name: "m", kind: "text", text }], null, {}, undefined, new Date("2026-12-05T10:00:00+05:30"));
+  const status = (a: ReturnType<typeof run>, key: string) => {
+    const items = a.items.filter((i) => i.decisionKey === key);
+    return items.some((i) => i.status === "unclear") ? "unclear" : items.some((i) => i.status === "confirmed") ? "confirmed" : "missing";
+  };
+  const quote = (a: ReturnType<typeof run>, key: string) => a.items.find((i) => i.decisionKey === key && i.receipt)?.receipt?.quote;
+
+  it("stops the deliverable before a deadline or a vague time word", () => {
+    expect(quote(run("Need a logo for my bakery by 20 December."), "deliverable")).toBe("a logo for my bakery");
+    expect(quote(run("Need an app for my gym ASAP."), "deliverable")).toBe("an app for my gym");
+  });
+
+  it("reads Hinglish budgets, deadlines and content owners", () => {
+    const a = run("Bhai website chahiye. Budget 15000 hai aur 10 din me chahiye. Photos hum bhejenge.");
+    expect(status(a, "budget")).toBe("confirmed");
+    expect(status(a, "deadline")).toBe("confirmed");
+    expect(status(a, "content")).toBe("confirmed");
+  });
+
+  it("flags 'jaldi' and a flexible budget as unclear", () => {
+    const a = run("Website chahiye jaldi. Budget flexible hai.");
+    expect(status(a, "deadline")).toBe("unclear");
+    expect(status(a, "budget")).toBe("unclear");
+  });
+
+  it("treats a concrete reference as settling the look", () => {
+    expect(status(run("Make a clean app like Nike Training Club."), "style")).toBe("confirmed");
+  });
+
+  it("every receipt is an exact span of the request", () => {
+    const text = "Hi! We need a modern website for our café, quickly. Budget ₹25,000 – ₹30,000. Deadline 15 January.";
+    for (const i of run(text).items) if (i.receipt) expect(text.slice(i.receipt.start, i.receipt.end)).toBe(i.receipt.quote);
+  });
+});
