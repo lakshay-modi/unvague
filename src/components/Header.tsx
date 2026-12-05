@@ -28,21 +28,20 @@ export function Header({
 }) {
   return (
     <header className="no-print relative z-40">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3 sm:px-8">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:gap-3 sm:px-8">
         <Logo onClick={onHome} />
-        <nav className="flex items-center gap-1.5">
+        <nav className="flex items-center gap-1 sm:gap-1.5">
           <a
             href="/how"
-            className="flex min-h-10 items-center rounded-full px-3.5 text-sm font-medium text-ink transition-colors hover:bg-white"
+            className="flex min-h-10 items-center rounded-full px-2.5 text-sm font-medium sm:px-3.5 text-ink transition-colors hover:bg-white"
           >
             <span className="hidden sm:inline">How it works</span>
             <span className="sm:hidden">How</span>
           </a>
-          <ThemeToggle />
           {onNew && (
             <button
               onClick={onNew}
-              className="flex min-h-10 items-center gap-1.5 rounded-full bg-ink px-4 text-sm font-semibold text-white transition-transform hover:-translate-y-px"
+              className="flex min-h-10 items-center gap-1.5 rounded-full bg-ink px-3.5 text-sm sm:px-4 font-semibold text-white transition-transform hover:-translate-y-px"
             >
               <span aria-hidden className="text-lg leading-none text-lime">
                 +
@@ -52,6 +51,7 @@ export function Header({
               </span>
             </button>
           )}
+          <ThemeToggle />
         </nav>
       </div>
     </header>
