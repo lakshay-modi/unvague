@@ -1,0 +1,82 @@
+import { decisionsFor, PROJECT_TYPE_LABEL } from "./checklists";
+import type { Analysis, Question, Receipt, SourceDoc } from "./types";
+
+export interface BriefField {
+  key: string;
+  label: string;
+  value: string;
+  receipts: Receipt[];
+  status: "confirmed" | "tbc" | "user";
+}
+
+export interface BriefDeliverable {
+  id: string;
+  text: string;
+  receipt?: Receipt;
+  done: boolean;
+}
+
+export interface Brief {
+  title: string;
+  fields: BriefField[];
+  deliverables: BriefDeliverable[];
+}
+
+const stripPrefix = (t: string) => t.replace(/^(Deliverable|Feature|Size|Budget|Content|Reference|Platform|Date mentioned):\s*/i, "");
+
+/** The brief is filled ONLY from Confirmed points; everything else reads "To be confirmed". */
+export function buildBrief(analysis: Analysis): Brief {
+  const confirmed = analysis.items.filter((i) => i.status === "confirmed");
+  const fields: BriefField[] = decisionsFor(analysis.projectType).map((d) => {
+    const hits = confirmed.filter((i) => i.decisionKey === d.key);
+    const unclear = analysis.items.some((i) => i.decisionKey === d.key && i.status === "unclear");
+    if (hits.length === 0 || unclear) {
+      return { key: d.key, label: d.label, value: "", receipts: [], status: "tbc" };
+    }
+    return {
+      key: d.key,
+      label: d.label,
+      value: [...new Set(hits.map((h) => stripPrefix(h.title)))].join("; "),
+      receipts: hits.map((h) => h.receipt!).filter(Boolean),
+      status: "confirmed",
+    };
+  });
+
+  const deliverables: BriefDeliverable[] = confirmed
+    .filter((i) => i.decisionKey === "deliverable" || i.decisionKey === "features")
+    .map((i) => ({ id: i.id, text: stripPrefix(i.title), receipt: i.receipt, done: false }));
+
+  return { title: `${PROJECT_TYPE_LABEL[analysis.projectType]} brief`, fields, deliverables };
+}
+
+export function sourceLabel(sources: SourceDoc[], r: Receipt): string {
+  const s = sources.find((x) => x.id === r.sourceId);
+  if (!s) return "";
+  return r.page ? `${s.name}, page ${r.page}` : s.name;
+}
+
+export function briefToText(brief: Brief, sources: SourceDoc[], withReceipts = true): string {
+  const lines: string[] = [brief.title.toUpperCase(), ""];
+  if (brief.deliverables.length) {
+    lines.push("Deliverables:");
+    for (const d of brief.deliverables) {
+      lines.push(`- ${d.text}${withReceipts && d.receipt ? `  (client: “${d.receipt.quote}”)` : ""}`);
+    }
+    lines.push("");
+  }
+  for (const f of brief.fields) {
+    const value = f.value.trim() || "To be confirmed";
+    const proof =
+      withReceipts && f.receipts.length ? `  (client: ${f.receipts.map((r) => `“${r.quote}” – ${sourceLabel(sources, r)}`).join("; ")})` : "";
+    lines.push(`${f.label}: ${value}${f.status === "user" ? " (set by you)" : ""}${proof}`);
+  }
+  return lines.join("\n");
+}
+
+export function questionsToText(questions: Question[], style: "whatsapp" | "email"): string {
+  const list = questions.map((q, i) => `${i + 1}. ${q.text}`).join("\n");
+  if (style === "whatsapp") {
+    return `Hi! Before I start, a few quick questions so I build exactly what you need:\n\n${list}\n\nThanks!`;
+  }
+  return `Hi,\n\nThanks for sharing the project details. Before I start, could you help me confirm a few points so the work matches what you have in mind?\n\n${list}\n\nOnce I have these, I'll send a final brief for your approval.\n\nBest regards`;
+}

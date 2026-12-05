@@ -1,0 +1,469 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { refreshAnalysis } from "@/lib/engine/analyze";
+import { buildBrief, briefToText, questionsToText, sourceLabel, type Brief } from "@/lib/engine/brief";
+import { decisionsFor, PROJECT_TYPE_LABEL } from "@/lib/engine/checklists";
+import type { Analysis, Item, Question, SourceDoc, Tension } from "@/lib/engine/types";
+import type { Draft } from "@/lib/drafts";
+import { AlertIcon, ArrowIcon, ChatIcon, CheckIcon, CopyIcon, PrintIcon, XIcon } from "./icons";
+
+type Tab = "review" | "brief" | "questions";
+
+export function ReviewView({ draft, onChange, onNew }: { draft: Draft; onChange: (d: Draft) => void; onNew: () => void }) {
+  const [tab, setTab] = useState<Tab>("review");
+  const [toast, setToast] = useState<string | null>(null);
+  const { analysis, sources, brief, questions } = draft;
+  const pct = Math.round((analysis.clarity.settled / analysis.clarity.total) * 100);
+
+  const copy = async (text: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setToast(label);
+    } catch {
+      setToast("Copy failed: select the text and copy it manually");
+    }
+    setTimeout(() => setToast(null), 2200);
+  };
+
+  const setAnalysis = (a: Analysis) => {
+    const fresh = refreshAnalysis(a);
+    const rebuilt = buildBrief(fresh);
+    const fields = rebuilt.fields.map((f) => draft.brief.fields.find((o) => o.key === f.key && o.status === "user") ?? f);
+    const done = new Set(draft.brief.deliverables.filter((d) => d.done).map((d) => d.id));
+    onChange({
+      ...draft,
+      analysis: fresh,
+      brief: { ...rebuilt, fields, deliverables: rebuilt.deliverables.map((d) => ({ ...d, done: done.has(d.id) })) },
+      questions: fresh.questions,
+    });
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl px-5 pb-16 sm:px-8">
+      <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="text-xs text-ink-3">Draft · saved on this device</div>
+          <h1 className="font-display text-2xl font-bold tracking-tight">{draft.title}</h1>
+        </div>
+        <nav aria-label="Steps" className="flex flex-wrap gap-1 rounded-full border border-line bg-white p-1">
+          {(
+            [
+              ["review", "Review"],
+              ["brief", "Brief"],
+              ["questions", `Questions · ${questions.length}`],
+            ] as [Tab, string][]
+          ).map(([k, label]) => (
+            <button
+              key={k}
+              onClick={() => setTab(k)}
+              aria-current={tab === k ? "page" : undefined}
+              className={`rounded-full px-4 py-2 text-sm font-medium ${tab === k ? "bg-ink text-white" : "hover:bg-paper"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+        <button onClick={onNew} className="min-h-11 rounded-2xl border border-line bg-white px-4 text-sm font-medium">
+          New request
+        </button>
+      </div>
+
+      <section className="no-print mb-5 flex flex-wrap items-center gap-6 rounded-[26px] bg-ink px-6 py-5 text-white">
+        <div className="flex items-baseline gap-2">
+          <span className="font-display text-6xl font-[750] leading-none tracking-[-0.04em] text-lime">{pct}%</span>
+          <span className="text-[15px] text-[#d4d6db]">clear</span>
+        </div>
+        <div className="flex min-w-[260px] flex-1 flex-col gap-2.5">
+          <div className="text-[15px]">
+            {pct >= 80 ? "Ready to start. " : pct >= 50 ? "Getting there. " : "Still foggy. "}
+            {analysis.clarity.settled} of {analysis.clarity.total} key decisions are settled.
+            {analysis.clarity.total - analysis.clarity.settled > 0 && (
+              <span className="text-[#b8bbc2]"> Starting now means guessing on {analysis.clarity.total - analysis.clarity.settled}.</span>
+            )}
+          </div>
+          <Meter analysis={analysis} />
+        </div>
+        <div className="flex flex-wrap gap-2 text-sm font-semibold">
+          <span className="rounded-xl bg-ok-bg px-3 py-1.5 text-ok">{analysis.items.filter((i) => i.status === "confirmed").length} Confirmed</span>
+          <span className="rounded-xl bg-warn-bg px-3 py-1.5 text-warn">{analysis.items.filter((i) => i.status === "unclear").length} Unclear</span>
+          <span className="rounded-xl border border-dashed border-[#6b6e75] bg-[#2a2b2f] px-3 py-1.5">
+            {analysis.items.filter((i) => i.status === "missing").length} Missing
+          </span>
+        </div>
+        <div className="w-full text-xs text-[#b8bbc2]">
+          {PROJECT_TYPE_LABEL[analysis.projectType]} request ·{" "}
+          {analysis.usedAI ? "Read by AI and rules; every quote checked by code" : analysis.aiNote || "Read by rules only"}
+          {analysis.droppedQuotes > 0 && ` · ${analysis.droppedQuotes} AI point${analysis.droppedQuotes > 1 ? "s" : ""} dropped because the quote wasn’t in the request`}
+        </div>
+      </section>
+
+      {tab === "review" && <ReviewTab analysis={analysis} sources={sources} onAnalysis={setAnalysis} onNext={() => setTab("brief")} />}
+      {tab === "brief" && <BriefTab brief={brief} sources={sources} onBrief={(b) => onChange({ ...draft, brief: b })} copy={copy} />}
+      {tab === "questions" && <QuestionsTab questions={questions} onQuestions={(q) => onChange({ ...draft, questions: q })} copy={copy} />}
+
+      {toast && (
+        <div role="status" className="no-print fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-ink px-5 py-3 text-sm font-medium text-white shadow-lg">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Meter({ analysis }: { analysis: Analysis }) {
+  const decisions = decisionsFor(analysis.projectType);
+  return (
+    <div className="flex h-3.5 gap-1" aria-hidden>
+      {decisions.map((d) => {
+        const items = analysis.items.filter((i) => i.decisionKey === d.key);
+        const state = items.some((i) => i.status === "unclear") ? "u" : items.some((i) => i.status === "confirmed") ? "c" : "m";
+        return (
+          <span
+            key={d.key}
+            title={d.label}
+            className={`flex-1 rounded-md ${state === "c" ? "bg-[#7be0a0]" : state === "u" ? "bg-[#ffd66b]" : "border border-dashed border-[#6b6e75] bg-[#3a3b40]"}`}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------------- Review tab ---------------- */
+
+function ReviewTab({ analysis, sources, onAnalysis, onNext }: { analysis: Analysis; sources: SourceDoc[]; onAnalysis: (a: Analysis) => void; onNext: () => void }) {
+  const [selected, setSelected] = useState<string | null>(null);
+  const confirmed = analysis.items.filter((i) => i.status === "confirmed");
+  const unclear = analysis.items.filter((i) => i.status === "unclear");
+  const missing = analysis.items.filter((i) => i.status === "missing");
+
+  const relabel = (id: string, status: "confirmed" | "unclear" | "remove") => {
+    const items =
+      status === "remove"
+        ? analysis.items.filter((i) => i.id !== id)
+        : analysis.items.map((i) => (i.id === id ? { ...i, status, origin: "user" as const } : i));
+    onAnalysis({ ...analysis, items });
+  };
+
+  const select = (id: string) => {
+    setSelected(id);
+    const item = analysis.items.find((i) => i.id === id);
+    if (item?.receipt) document.getElementById(`src-${item.receipt.sourceId}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+
+  return (
+    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <section className="flex flex-col gap-4 lg:sticky lg:top-4">
+        {sources.map((s) => (
+          <SourceCard key={s.id} source={s} analysis={analysis} selected={selected} onSelect={select} />
+        ))}
+        {analysis.tensions.map((t) => (
+          <TensionCard key={t.id} t={t} />
+        ))}
+      </section>
+
+      <section className="flex flex-col gap-6">
+        <Group title="Confirmed" count={confirmed.length} dot="bg-[#1e9e57]" empty="Nothing in the request is stated clearly enough to confirm yet.">
+          {confirmed.map((i) => (
+            <ItemCard key={i.id} item={i} sources={sources} selected={selected === i.id} onSelect={select} onRelabel={relabel} />
+          ))}
+        </Group>
+        <Group title="Unclear" count={unclear.length} dot="bg-[#e3a008]" empty="No vague wording found.">
+          {unclear.map((i) => (
+            <ItemCard key={i.id} item={i} sources={sources} selected={selected === i.id} onSelect={select} onRelabel={relabel} />
+          ))}
+        </Group>
+        <Group title="Missing" count={missing.length} note="the request never mentions these" dot="border-2 border-dashed border-ink-3" empty="Every key decision is mentioned.">
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {missing.map((m) => (
+              <div key={m.id} className="rounded-2xl border-[1.5px] border-dashed border-[#b9bcc2] bg-[#fafaf8] px-4 py-3">
+                <div className="font-semibold">{m.title}</div>
+                <div className="text-sm text-ink-2">{m.question}</div>
+              </div>
+            ))}
+          </div>
+        </Group>
+        <button onClick={onNext} className="flex min-h-12 items-center justify-center gap-2 self-end rounded-2xl bg-ink px-6 font-semibold text-white">
+          Build the brief <ArrowIcon className="h-[18px] w-[18px] text-lime" />
+        </button>
+      </section>
+    </div>
+  );
+}
+
+function Group({ title, note, dot, empty, count, children }: { title: string; note?: string; dot: string; empty: string; count: number; children: React.ReactNode }) {
+  const has = count > 0;
+  return (
+    <div className="flex flex-col gap-2.5">
+      <h2 className="flex items-center gap-2 font-display text-[22px] font-bold tracking-tight">
+        <span className={`h-2.5 w-2.5 rounded-full ${dot}`} />
+        {title}
+        {note && <span className="font-sans text-sm font-normal text-ink-3">· {note}</span>}
+      </h2>
+      {has ? children : <p className="text-sm text-ink-3">{empty}</p>}
+    </div>
+  );
+}
+
+function ItemCard({
+  item,
+  sources,
+  selected,
+  onSelect,
+  onRelabel,
+}: {
+  item: Item;
+  sources: SourceDoc[];
+  selected: boolean;
+  onSelect: (id: string) => void;
+  onRelabel: (id: string, s: "confirmed" | "unclear" | "remove") => void;
+}) {
+  const ok = item.status === "confirmed";
+  return (
+    <div className={`overflow-hidden rounded-[18px] bg-white ${selected ? "border-2 border-ink" : "border border-line"}`}>
+      <button onClick={() => onSelect(item.id)} className="block w-full text-left">
+        <div className="flex flex-wrap items-start justify-between gap-2 px-4 pt-3.5">
+          <span className="text-[17px] font-semibold">{item.title}</span>
+          {item.origin === "user" && <span className="rounded-md bg-lime-soft px-2 py-0.5 text-xs font-semibold text-[#3b4a00]">set by you</span>}
+        </div>
+        {item.why && <p className="px-4 pt-1 text-sm leading-relaxed text-ink-2">{item.why}</p>}
+        {item.receipt && (
+          <div className={`mt-3 flex flex-wrap items-center justify-between gap-2 border-t-2 border-dashed px-4 py-2.5 ${ok ? "border-[#bfe6ce] bg-[#f3fbf6]" : "border-[#f2d78a] bg-[#fffaeb]"}`}>
+            <span className={`font-mono text-sm ${ok ? "text-ok" : "text-warn"}`}>“{item.receipt.quote}”</span>
+            <span className="font-mono text-[11px] text-ink-2">
+              {sourceLabel(sources, item.receipt)} · found ✓
+            </span>
+          </div>
+        )}
+      </button>
+      {selected && (
+        <div className="flex flex-wrap gap-2 border-t border-line-2 px-4 py-2.5 text-sm">
+          {ok ? (
+            <button onClick={() => onRelabel(item.id, "unclear")} className="rounded-lg border border-line px-3 py-1.5 hover:bg-paper">
+              Mark unclear
+            </button>
+          ) : (
+            <button onClick={() => onRelabel(item.id, "confirmed")} className="rounded-lg border border-line px-3 py-1.5 hover:bg-paper">
+              Mark confirmed
+            </button>
+          )}
+          <button onClick={() => onRelabel(item.id, "remove")} className="rounded-lg border border-line px-3 py-1.5 hover:bg-paper">
+            Remove
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SourceCard({ source, analysis, selected, onSelect }: { source: SourceDoc; analysis: Analysis; selected: string | null; onSelect: (id: string) => void }) {
+  const segments = useMemo(() => {
+    const marks = analysis.items
+      .filter((i) => i.receipt && i.receipt.sourceId === source.id && i.status !== "missing")
+      .map((i) => ({ start: i.receipt!.start, end: i.receipt!.end, id: i.id, status: i.status }));
+    const cuts = new Set<number>([0, source.text.length]);
+    for (const m of marks) {
+      cuts.add(m.start);
+      cuts.add(m.end);
+    }
+    const points = [...cuts].sort((a, b) => a - b);
+    const out: { text: string; status?: Item["status"]; id?: string; sel: boolean }[] = [];
+    for (let k = 0; k < points.length - 1; k++) {
+      const [a, b] = [points[k], points[k + 1]];
+      const covering = marks.filter((m) => m.start <= a && m.end >= b);
+      const pick = covering.find((m) => m.id === selected) ?? covering.find((m) => m.status === "unclear") ?? covering[0];
+      out.push({ text: source.text.slice(a, b), status: pick?.status, id: pick?.id, sel: covering.some((m) => m.id === selected) });
+    }
+    return out;
+  }, [analysis.items, source, selected]);
+
+  return (
+    <div id={`src-${source.id}`} className="rounded-[26px] border border-line bg-white p-6">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-3">{source.kind === "text" ? "What the client said" : source.name}</h2>
+        <span className="font-mono text-xs text-ink-3">original · unedited</span>
+      </div>
+      <p className="max-h-[60vh] overflow-auto whitespace-pre-wrap text-[19px] leading-[1.75]">
+        {segments.map((s, k) =>
+          s.id ? (
+            <button
+              key={k}
+              onClick={() => onSelect(s.id!)}
+              className={`rounded-md px-0.5 text-left ${s.status === "confirmed" ? (s.sel ? "bg-[#9fe3b8]" : "bg-ok-mark") : s.sel ? "mark-unclear bg-[#ffd66b]" : "mark-unclear bg-warn-mark"} ${s.sel ? "ring-2 ring-ink" : ""}`}
+            >
+              {s.text}
+            </button>
+          ) : (
+            <span key={k}>{s.text}</span>
+          ),
+        )}
+      </p>
+      <div className="mt-4 flex flex-wrap gap-4 border-t border-line-2 pt-3 text-[13px] text-ink-2">
+        <span className="flex items-center gap-1.5">
+          <span className="h-3.5 w-3.5 rounded bg-ok-mark" /> Confirmed
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="mark-unclear">abc</span> Unclear
+        </span>
+        <span>Tap a highlight or card to match them</span>
+      </div>
+    </div>
+  );
+}
+
+function TensionCard({ t }: { t: Tension }) {
+  return (
+    <div className="flex gap-3.5 rounded-[22px] border border-[#f2d78a] bg-[#fff8e1] px-5 py-4">
+      <AlertIcon className="mt-0.5 h-5 w-5 shrink-0 text-warn" />
+      <div className="flex flex-col gap-1.5">
+        <div className="font-semibold text-[#6b3e00]">Two phrases pull in different directions</div>
+        <div className="text-sm leading-relaxed text-[#5a3a05]">
+          <span className="rounded bg-warn-bg px-1.5 py-0.5 font-mono">“{t.a.quote}”</span> and{" "}
+          <span className="rounded bg-warn-bg px-1.5 py-0.5 font-mono">“{t.b.quote}”</span>. {t.why}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- Brief tab ---------------- */
+
+function BriefTab({ brief, sources, onBrief, copy }: { brief: Brief; sources: SourceDoc[]; onBrief: (b: Brief) => void; copy: (t: string, label: string) => void }) {
+  const [showReceipts, setShowReceipts] = useState(true);
+  return (
+    <article className="print-card mx-auto flex max-w-3xl flex-col gap-6 rounded-[28px] border border-line bg-white p-6 sm:p-10">
+      <div className="no-print flex flex-wrap items-center justify-between gap-3">
+        <span className="flex items-center gap-2 rounded-full bg-lime-soft px-3 py-1.5 text-[13px] font-semibold text-[#3b4a00]">
+          <CheckIcon className="h-3.5 w-3.5" /> Built only from confirmed points
+        </span>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={showReceipts} onChange={(e) => setShowReceipts(e.target.checked)} className="h-4 w-4 accent-ink" />
+          Show receipts
+        </label>
+      </div>
+      <div>
+        <h2 className="font-display text-4xl font-[750] leading-tight tracking-tight">{brief.title}</h2>
+        <p className="no-print mt-2 text-[15px] text-ink-3">Edit any field. Dotted fields wait for the client’s answer.</p>
+      </div>
+
+      {brief.deliverables.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-3">Deliverables checklist</h3>
+          {brief.deliverables.map((d) => (
+            <label key={d.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line-2 px-4 py-3">
+              <input
+                type="checkbox"
+                checked={d.done}
+                onChange={(e) => onBrief({ ...brief, deliverables: brief.deliverables.map((x) => (x.id === d.id ? { ...x, done: e.target.checked } : x)) })}
+                className="h-5 w-5 accent-ink"
+              />
+              <span className={`flex-1 text-[17px] ${d.done ? "text-ink-3 line-through" : ""}`}>{d.text}</span>
+              {showReceipts && d.receipt && <span className="rounded-lg bg-ok-bg px-2 py-1 font-mono text-[13px] text-ok">“{d.receipt.quote}”</span>}
+            </label>
+          ))}
+        </section>
+      )}
+
+      <section className="grid gap-3 sm:grid-cols-2">
+        {brief.fields.map((f) => (
+          <div key={f.key} className={`flex flex-col gap-1.5 rounded-2xl p-4 ${f.status === "tbc" ? "fog border-[1.5px] border-dashed border-[#b9bcc2]" : "border border-line"}`}>
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor={`f-${f.key}`} className="text-xs font-semibold uppercase tracking-[0.05em] text-ink-3">
+                {f.label}
+              </label>
+              {f.status === "user" && <span className="rounded-md bg-lime-soft px-2 py-0.5 text-xs font-semibold text-[#3b4a00]">set by you</span>}
+            </div>
+            <textarea
+              id={`f-${f.key}`}
+              rows={2}
+              value={f.value}
+              placeholder="To be confirmed"
+              onChange={(e) =>
+                onBrief({ ...brief, fields: brief.fields.map((x) => (x.key === f.key ? { ...x, value: e.target.value, status: e.target.value.trim() ? "user" : "tbc" } : x)) })
+              }
+              className="resize-none bg-transparent text-[17px] font-semibold outline-none placeholder:text-ink placeholder:opacity-100"
+            />
+            {showReceipts &&
+              f.receipts.map((r, k) => (
+                <span key={k} className="w-fit rounded-lg bg-ok-bg px-2 py-1 font-mono text-xs text-ok">
+                  “{r.quote}” · {sourceLabel(sources, r)}
+                </span>
+              ))}
+          </div>
+        ))}
+      </section>
+
+      <p className="border-t border-line-2 pt-4 text-[13px] text-ink-3">
+        Nothing here was added by guessing. Fields marked To be confirmed stay open until the client answers.
+      </p>
+      <div className="no-print flex flex-wrap gap-2">
+        <button onClick={() => copy(briefToText(brief, sources, showReceipts), "Brief copied")} className="flex min-h-11 items-center gap-2 rounded-2xl bg-ink px-5 text-sm font-semibold text-white">
+          <CopyIcon className="h-4 w-4" /> Copy brief
+        </button>
+        <button onClick={() => window.print()} className="flex min-h-11 items-center gap-2 rounded-2xl border border-line bg-white px-5 text-sm font-medium">
+          <PrintIcon className="h-4 w-4" /> Save as PDF
+        </button>
+      </div>
+    </article>
+  );
+}
+
+/* ---------------- Questions tab ---------------- */
+
+const PRIORITY_STYLE: Record<Question["priority"], [string, string]> = {
+  blocker: ["Blocker", "bg-[#ff8a65]"],
+  important: ["Important", "bg-[#ffd66b]"],
+  nice: ["Good to know", "bg-[#c9cbc4]"],
+};
+
+function QuestionsTab({ questions, onQuestions, copy }: { questions: Question[]; onQuestions: (q: Question[]) => void; copy: (t: string, label: string) => void }) {
+  const wa = `https://wa.me/?text=${encodeURIComponent(questionsToText(questions, "whatsapp"))}`;
+  return (
+    <section className="mx-auto flex max-w-3xl flex-col gap-4 rounded-[28px] bg-ink p-6 text-white sm:p-8">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="font-display text-3xl font-bold tracking-tight">Ask the client</h2>
+        <span className="text-sm text-[#b8bbc2]">most important first · edit before sending</span>
+      </div>
+      {questions.length === 0 && <p className="text-[#d4d6db]">Nothing to ask: every key decision is confirmed.</p>}
+      <ol className="flex flex-col gap-2">
+        {questions.map((q, i) => (
+          <li key={q.id} className="flex gap-3 rounded-2xl bg-[#1e1f23] p-3.5">
+            <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[13px] font-bold text-ink ${PRIORITY_STYLE[q.priority][1]}`}>{i + 1}</span>
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <label htmlFor={`q-${q.id}`} className="sr-only">
+                Question {i + 1}
+              </label>
+              <textarea
+                id={`q-${q.id}`}
+                rows={2}
+                value={q.text}
+                onChange={(e) => onQuestions(questions.map((x) => (x.id === q.id ? { ...x, text: e.target.value } : x)))}
+                className="resize-none bg-transparent text-[15px] leading-snug text-white outline-none"
+              />
+              <span className="text-xs text-[#b8bbc2]">
+                {PRIORITY_STYLE[q.priority][0]} · from <span className="font-mono">{q.from}</span>
+              </span>
+            </div>
+            <button onClick={() => onQuestions(questions.filter((x) => x.id !== q.id))} aria-label={`Remove question ${i + 1}`} className="self-start rounded-lg p-1.5 text-[#b8bbc2] hover:bg-[#2a2b2f] hover:text-white">
+              <XIcon className="h-4 w-4" />
+            </button>
+          </li>
+        ))}
+      </ol>
+      {questions.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => copy(questionsToText(questions, "whatsapp"), "Copied for WhatsApp")} className="flex min-h-12 items-center gap-2 rounded-2xl bg-lime px-5 font-semibold text-ink">
+            <CopyIcon className="h-4 w-4" /> Copy for WhatsApp
+          </button>
+          <button onClick={() => copy(questionsToText(questions, "email"), "Copied for email")} className="flex min-h-12 items-center gap-2 rounded-2xl border border-[#3a3b40] px-5 font-medium">
+            <CopyIcon className="h-4 w-4" /> Copy for email
+          </button>
+          <a href={wa} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center gap-2 rounded-2xl border border-[#3a3b40] px-5 font-medium">
+            <ChatIcon className="h-4 w-4" /> Open in WhatsApp
+          </a>
+        </div>
+      )}
+    </section>
+  );
+}
