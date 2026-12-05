@@ -6,6 +6,7 @@ import {
   FEATURE_TERMS,
   PAGES_PATTERN,
   PLATFORM_PATTERN,
+  HINGLISH_DEADLINE_PATTERN,
   STYLE_REF_PATTERN,
   TENSIONS,
   TYPE_TERMS,
@@ -102,9 +103,13 @@ export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate =
   const platform = firstMatch(sources, PLATFORM_PATTERN);
   if (platform) items.push(item("confirmed", "platform", `Platform: ${platform.quote}`, platform));
 
+  const hinglishDeadline = firstMatch(sources, HINGLISH_DEADLINE_PATTERN);
+  if (hinglishDeadline) items.push(item("confirmed", "deadline", `Time given: ${hinglishDeadline.quote}`, hinglishDeadline));
+
   for (const doc of sources) {
+    if (hinglishDeadline) break;
     const dates = chrono.parse(doc.text, refDate, { forwardDate: true });
-    const d = dates.find((x) => x.start.isCertain("day") || x.start.isCertain("month") || x.text.match(/\b(week|month|days?)\b/i));
+    const d = dates.find((x) => x.start.isCertain("day") || x.start.isCertain("month") || x.start.isCertain("weekday") || x.text.match(/\b(week|month|days?)\b/i));
     if (d) {
       items.push(item("confirmed", "deadline", `Date mentioned: ${d.text}`, receiptAt(doc, d.index, d.index + d.text.length)));
       break;
@@ -116,6 +121,8 @@ export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate =
     for (const r of allMatches(sources, v.pattern)) {
       const key = r.quote.toLowerCase();
       if (seenVague.has(key)) continue;
+      // A concrete reference ("like Swiggy", a link) settles the look, so taste words beside it aren't flagged.
+      if (v.decisionKey === "style" && styleRef) continue;
       seenVague.add(key);
       items.push(item("unclear", v.decisionKey, v.title, r, { why: v.why, question: v.question(r.quote) }));
     }

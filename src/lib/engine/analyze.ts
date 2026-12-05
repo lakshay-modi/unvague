@@ -45,9 +45,10 @@ export function buildAnalysis(
   ai: AiResult | null,
   maskMap: Record<string, string> = {},
   aiNote?: string,
+  refDate: Date = new Date(),
 ): Analysis {
   const projectType: ProjectType = ai && TYPES.includes(ai.projectType) ? ai.projectType : detectProjectType(sources);
-  const rules = rulesAnalysis(sources, projectType);
+  const rules = rulesAnalysis(sources, projectType, refDate);
   const decisions = decisionsFor(projectType);
 
   let droppedQuotes = 0;
@@ -79,7 +80,8 @@ export function buildAnalysis(
       if (items.some((i) => i.status === "unclear" && overlaps(i.receipt, r.receipt))) continue;
       items.push(r);
     } else {
-      if (items.some((i) => overlaps(i.receipt, r.receipt))) continue;
+      // Only skip a rule point that repeats one already made about the same decision.
+      if (items.some((i) => i.decisionKey === r.decisionKey && overlaps(i.receipt, r.receipt))) continue;
       if (items.some((i) => i.status === "confirmed" && i.decisionKey === r.decisionKey && i.title.toLowerCase() === r.title.toLowerCase())) continue;
       items.push(r);
     }

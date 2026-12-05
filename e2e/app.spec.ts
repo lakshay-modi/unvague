@@ -1,0 +1,80 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+async function expectNoSeriousA11yIssues(page: Page) {
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+  const serious = violations.filter((v) => v.impact === "serious" || v.impact === "critical");
+  expect(serious.map((v) => `${v.id}: ${v.nodes.length} node(s)`)).toEqual([]);
+}
+
+test("paste → review → brief → questions, rules only", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expectNoSeriousA11yIssues(page);
+
+  await page.getByLabel("Client request").fill(
+    "Hi! We need a modern website for our café, quickly. Should have a menu and online booking. Keep it simple. Budget ₹25,000.",
+  );
+  await page.getByRole("button", { name: "Review request" }).click();
+
+  // Review screen
+  await expect(page.getByText(/% ?clear|percent clear/i).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: /Confirmed/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Unclear/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Missing/ })).toBeVisible();
+  // Every receipt shown is the client's exact words.
+  const text = "Hi! We need a modern website for our café, quickly. Should have a menu and online booking. Keep it simple. Budget ₹25,000.";
+  for (const q of await page.locator("span.font-mono", { hasText: /^“.*”$/ }).allTextContents()) {
+    expect(text).toContain(q.replace(/^“|”$/g, ""));
+  }
+  // The café receipt keeps its accent.
+  await expect(page.getByText("“website for our café”").first()).toBeVisible();
+  await expectNoSeriousA11yIssues(page);
+
+  // Relabel a point via the ⋯ menu
+  const firstMenu = page.getByRole("button", { name: /^Change label for/ }).first();
+  await firstMenu.click();
+  await expect(page.getByRole("menuitem").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Brief
+  await page.getByRole("tab", { name: "Brief" }).click();
+  await expect(page.getByText("Built only from confirmed points")).toBeVisible();
+  await expect(page.locator(".receipt-chip").first()).toBeVisible();
+  // Editing a field marks it as set by you; receipts can be hidden.
+  const editor = page.locator(".field-editor").first();
+  await editor.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" plus delivery");
+  await expect(page.getByText("set by you").first()).toBeVisible();
+  await page.getByLabel("Show receipts").uncheck();
+  await expect(page.locator(".receipt-chip").first()).toBeHidden();
+  await page.getByLabel("Show receipts").check();
+  await expectNoSeriousA11yIssues(page);
+
+  // Questions
+  await page.getByRole("tab", { name: /Questions/ }).click();
+  await expect(page.getByRole("heading", { name: "Ask the client" })).toBeVisible();
+  await expect(page.getByRole("listitem").first()).toBeVisible();
+  await expectNoSeriousA11yIssues(page);
+});
+
+test("how-it-works page shows measured accuracy", async ({ page }) => {
+  await page.goto("/how");
+  await expect(page.getByRole("heading", { name: /How it works/ })).toBeVisible();
+  await expect(page.getByText("Receipts that are exact quotes")).toBeVisible();
+  await expectNoSeriousA11yIssues(page);
+});
+
+test("security headers are set", async ({ request }) => {
+  const res = await request.get("/");
+  expect(res.headers()["x-content-type-options"]).toBe("nosniff");
+  expect(res.headers()["x-frame-options"]).toBe("DENY");
+});
+
+test("API refuses empty input and reports AI availability", async ({ request }) => {
+  const status = await request.get("/api/analyze");
+  expect(await status.json()).toEqual({ ai: false });
+  const bad = await request.post("/api/analyze", { data: { sources: [] } });
+  expect([400, 503]).toContain(bad.status());
+});

@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import type { Draft } from "@/lib/drafts";
 import { ACCEPT, MAX_FILES } from "@/lib/extract";
 import type { SourceDoc, SourceKind } from "@/lib/engine/types";
-import { ArrowIcon, FileIcon, ImageIcon, PaperclipIcon, TrashIcon, XIcon } from "./icons";
+import { ArrowIcon, FileIcon, ImageIcon, LockIcon, PaperclipIcon, TrashIcon, XIcon } from "./icons";
 
 export interface FileEntry {
   id: string;
@@ -147,6 +147,23 @@ export function InputView(props: {
           </button>
         </div>
       </section>
+
+      <details className="w-full rounded-2xl border border-line bg-white px-5 py-3 text-sm text-ink-2">
+        <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 font-medium text-ink">
+          <LockIcon className="h-4 w-4 text-ok" /> What happens to this text?
+          <span className="ml-auto text-xs font-normal text-ink-3">tap to read</span>
+        </summary>
+        <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-5 leading-relaxed">
+          <li>Files are read inside your browser. Screenshots are read with on-device OCR. The files themselves never leave this device; only their text, masked, is analysed.</li>
+          <li>Before anything goes to the AI, emails, phone numbers and UPI IDs are swapped for placeholders like [EMAIL_1]. Only that masked text is sent.</li>
+          <li>The AI service runs on the free tier of Groq (fallback: Cloudflare Workers AI). Unvague stores nothing on a server and keeps no logs of your text.</li>
+          <li>Drafts are saved only in this browser (IndexedDB). Clearing site data deletes them.</li>
+          <li>If the AI is unavailable, the built-in rules still produce a review, and you’ll see a note saying so.</li>
+        </ul>
+        <a href="/how" className="mt-2 inline-block font-medium text-ink underline underline-offset-2">
+          How it works and its limits
+        </a>
+      </details>
 
       {props.error && <p className="w-full rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{props.error}</p>}
 

@@ -31,7 +31,15 @@ export async function saveDraft(d: Draft): Promise<void> {
 
 export async function loadDraft(id: string): Promise<Draft | undefined> {
   try {
-    return await get<Draft>(id, db());
+    const d = await get<Draft>(id, db());
+    if (!d) return undefined;
+    // Drafts saved before receipt chips existed: fill in the newer brief fields.
+    d.brief.fields = d.brief.fields.map((f) => ({
+      ...f,
+      original: f.original ?? (f.status === "confirmed" ? f.value : ""),
+      sourceReceipts: f.sourceReceipts ?? f.receipts ?? [],
+    }));
+    return d;
   } catch {
     return undefined;
   }

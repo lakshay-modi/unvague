@@ -1,0 +1,206 @@
+{
+  "generatedAt": "2026-12-05",
+  "mode": "rules only (no AI), deterministic",
+  "heldout": {
+    "requests": 12,
+    "hinglishRequests": 4,
+    "labels": 46,
+    "receiptValidity": {
+      "valid": 37,
+      "total": 37,
+      "pct": 100
+    },
+    "decisionAccuracy": 82.6,
+    "byLanguage": {
+      "en": {
+        "right": 25,
+        "total": 31,
+        "pct": 80.6
+      },
+      "hinglish": {
+        "right": 13,
+        "total": 15,
+        "pct": 86.7
+      }
+    },
+    "byDecision": {
+      "deliverable": {
+        "right": 10,
+        "total": 11,
+        "pct": 90.9
+      },
+      "platform": {
+        "right": 3,
+        "total": 3,
+        "pct": 100
+      },
+      "style": {
+        "right": 2,
+        "total": 6,
+        "pct": 33.3
+      },
+      "budget": {
+        "right": 11,
+        "total": 11,
+        "pct": 100
+      },
+      "deadline": {
+        "right": 10,
+        "total": 12,
+        "pct": 83.3
+      },
+      "content": {
+        "right": 1,
+        "total": 2,
+        "pct": 50
+      },
+      "scope": {
+        "right": 1,
+        "total": 1,
+        "pct": 100
+      }
+    },
+    "projectTypeAccuracy": 91.7,
+    "tensionRecall": {
+      "found": 2,
+      "total": 2,
+      "pct": 100
+    },
+    "misses": [
+      {
+        "id": "ho-01",
+        "key": "style",
+        "expected": "unclear",
+        "got": "missing"
+      },
+      {
+        "id": "ho-03",
+        "key": "content",
+        "expected": "confirmed",
+        "got": "missing"
+      },
+      {
+        "id": "ho-04",
+        "key": "style",
+        "expected": "unclear",
+        "got": "missing"
+      },
+      {
+        "id": "ho-06",
+        "key": "deadline",
+        "expected": "missing",
+        "got": "confirmed"
+      },
+      {
+        "id": "ho-07",
+        "key": "style",
+        "expected": "confirmed",
+        "got": "missing"
+      },
+      {
+        "id": "ho-09",
+        "key": "deliverable",
+        "expected": "confirmed",
+        "got": "missing"
+      },
+      {
+        "id": "ho-11",
+        "key": "deadline",
+        "expected": "confirmed",
+        "got": "missing"
+      },
+      {
+        "id": "ho-12",
+        "key": "style",
+        "expected": "unclear",
+        "got": "missing"
+      }
+    ]
+  },
+  "dev": {
+    "requests": 26,
+    "hinglishRequests": 8,
+    "labels": 106,
+    "receiptValidity": {
+      "valid": 113,
+      "total": 113,
+      "pct": 100
+    },
+    "decisionAccuracy": 97.2,
+    "byLanguage": {
+      "en": {
+        "right": 73,
+        "total": 76,
+        "pct": 96.1
+      },
+      "hinglish": {
+        "right": 30,
+        "total": 30,
+        "pct": 100
+      }
+    },
+    "byDecision": {
+      "deliverable": {
+        "right": 24,
+        "total": 24,
+        "pct": 100
+      },
+      "budget": {
+        "right": 24,
+        "total": 25,
+        "pct": 96
+      },
+      "deadline": {
+        "right": 25,
+        "total": 25,
+        "pct": 100
+      },
+      "style": {
+        "right": 12,
+        "total": 14,
+        "pct": 85.7
+      },
+      "content": {
+        "right": 9,
+        "total": 9,
+        "pct": 100
+      },
+      "platform": {
+        "right": 5,
+        "total": 5,
+        "pct": 100
+      },
+      "scope": {
+        "right": 4,
+        "total": 4,
+        "pct": 100
+      }
+    },
+    "projectTypeAccuracy": 100,
+    "tensionRecall": {
+      "found": 3,
+      "total": 3,
+      "pct": 100
+    },
+    "misses": [
+      {
+        "id": "en-14",
+        "key": "style",
+        "expected": "confirmed",
+        "got": "unclear"
+      },
+      {
+        "id": "en-16",
+        "key": "style",
+        "expected": "unclear",
+        "got": "missing"
+      },
+      {
+        "id": "en-16",
+        "key": "budget",
+        "expected": "missing",
+        "got": "unclear"
+      }
+    ]
+  }
+}

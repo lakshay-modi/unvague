@@ -1,0 +1,187 @@
+[
+  {
+    "id": "en-01",
+    "lang": "en",
+    "type": "website",
+    "text": "Hi! I need a website for my café in Indiranagar. Something simple but premium, with online ordering and a menu page. Budget is ₹25,000 and we want it live by 20 January.",
+    "expect": { "deliverable": "confirmed", "budget": "confirmed", "deadline": "confirmed", "style": "unclear", "content": "missing", "platform": "missing" }
+  },
+  {
+    "id": "en-02",
+    "lang": "en",
+    "type": "website",
+    "text": "Can you make a modern website for my yoga studio? Needs class booking and a gallery. ASAP please.",
+    "expect": { "deliverable": "confirmed", "style": "unclear", "deadline": "unclear", "budget": "missing", "content": "missing" }
+  },
+  {
+    "id": "en-03",
+    "lang": "en",
+    "type": "website",
+    "text": "We want a 5 page website for our CA firm: Home, About, Services, Team, Contact. We will provide all text and photos. Budget ₹18,000. Deadline 15 February 2027.",
+    "expect": { "deliverable": "confirmed", "scope": "confirmed", "content": "confirmed", "budget": "confirmed", "deadline": "confirmed" }
+  },
+  {
+    "id": "en-04",
+    "lang": "en",
+    "type": "mobile_app",
+    "text": "Looking for someone to build an Android app for my gym. Members should log workouts and see their plans. Clean look like Nike Training Club. Budget around ₹60k.",
+    "expect": { "deliverable": "confirmed", "platform": "confirmed", "style": "confirmed", "budget": "confirmed", "deadline": "missing" }
+  },
+  {
+    "id": "en-05",
+    "lang": "en",
+    "type": "branding",
+    "text": "I need a logo for my bakery, something catchy and fun. Not too expensive.",
+    "expect": { "deliverable": "confirmed", "style": "unclear", "budget": "unclear", "deadline": "missing" }
+  },
+  {
+    "id": "en-06",
+    "lang": "en",
+    "type": "content",
+    "text": "Need 8 Instagram posts a month for my boutique. Brand colours are maroon and gold. We will share product photos. Start next Monday.",
+    "expect": { "deliverable": "confirmed", "content": "confirmed", "deadline": "confirmed", "budget": "missing" }
+  },
+  {
+    "id": "en-07",
+    "lang": "en",
+    "type": "website",
+    "text": "Make a landing page for our webinar. Should look professional. Registration form needed. Budget: Rs 8000.",
+    "expect": { "deliverable": "confirmed", "budget": "confirmed", "style": "unclear", "deadline": "missing" }
+  },
+  {
+    "id": "en-08",
+    "lang": "en",
+    "type": "website",
+    "text": "My shop needs an ecommerce website with payments, user accounts, wishlist and a blog. Keep it simple. Need it by Friday.",
+    "expect": { "deliverable": "confirmed", "deadline": "confirmed", "budget": "missing" },
+    "expectTension": true
+  },
+  {
+    "id": "en-09",
+    "lang": "en",
+    "type": "mobile_app",
+    "text": "Build an iOS and Android app for food delivery in our town, like Swiggy but smaller. Budget ₹1.5 lakh. Launch by March 2027.",
+    "expect": { "deliverable": "confirmed", "platform": "confirmed", "budget": "confirmed", "deadline": "confirmed", "style": "confirmed" }
+  },
+  {
+    "id": "en-10",
+    "lang": "en",
+    "type": "website",
+    "text": "Portfolio website for a wedding photographer. Minimal and elegant. I'll send the photos. Something affordable.",
+    "expect": { "deliverable": "confirmed", "content": "confirmed", "style": "unclear", "budget": "unclear", "deadline": "missing" }
+  },
+  {
+    "id": "en-11",
+    "lang": "en",
+    "type": "branding",
+    "text": "We need a full brand identity: logo, colour palette and business cards for a dental clinic. Calm, trustworthy feel. Budget ₹30,000, needed in 3 weeks.",
+    "expect": { "deliverable": "confirmed", "budget": "confirmed", "deadline": "confirmed", "style": "unclear" }
+  },
+  {
+    "id": "en-12",
+    "lang": "en",
+    "type": "other",
+    "text": "Hey, can you help with some stuff for my business? Want it to look nice. Let me know.",
+    "expect": { "budget": "missing", "deadline": "missing", "style": "unclear" }
+  },
+  {
+    "id": "en-13",
+    "lang": "en",
+    "type": "website",
+    "text": "Website for my coaching institute with course pages, fee details and an enquiry form. 6 pages. We'll give content. Budget ₹20,000 – ₹25,000. By 10 Jan.",
+    "expect": { "deliverable": "confirmed", "scope": "confirmed", "content": "confirmed", "budget": "confirmed", "deadline": "confirmed" }
+  },
+  {
+    "id": "en-14",
+    "lang": "en",
+    "type": "website",
+    "text": "Redo our restaurant website, it looks old. Make it cheap but premium looking. Reference: https://www.bluetokaicoffee.com",
+    "expect": { "deliverable": "confirmed", "style": "confirmed", "deadline": "missing" },
+    "expectTension": true
+  },
+  {
+    "id": "hi-01",
+    "lang": "hinglish",
+    "type": "website",
+    "text": "Bhai mujhe apni dukaan ke liye ek website chahiye, simple sa but premium lagna chahiye. Online order wala feature bhi ho. Budget 15000 hai aur 10 din me chahiye.",
+    "expect": { "deliverable": "confirmed", "budget": "confirmed", "deadline": "confirmed", "style": "unclear", "content": "missing" }
+  },
+  {
+    "id": "hi-02",
+    "lang": "hinglish",
+    "type": "mobile_app",
+    "text": "Ek app banana hai mere tuition classes ke liye, Android pe. Students attendance aur notes dekh sake. Jaldi chahiye yaar.",
+    "expect": { "deliverable": "confirmed", "platform": "confirmed", "deadline": "unclear", "budget": "missing" }
+  },
+  {
+    "id": "hi-03",
+    "lang": "hinglish",
+    "type": "branding",
+    "text": "Logo chahiye mere salon ke liye, kuch accha sa modern type. Paise zyada nahi hain.",
+    "expect": { "deliverable": "confirmed", "style": "unclear", "budget": "unclear", "deadline": "missing" }
+  },
+  {
+    "id": "hi-04",
+    "lang": "hinglish",
+    "type": "website",
+    "text": "Sir hamare NGO ki website banani hai. 4 pages - Home, About, Donate, Contact. Content hum denge. Budget ₹10,000. 25 December tak ho jaye.",
+    "expect": { "deliverable": "confirmed", "scope": "confirmed", "content": "confirmed", "budget": "confirmed", "deadline": "confirmed" }
+  },
+  {
+    "id": "hi-05",
+    "lang": "hinglish",
+    "type": "content",
+    "text": "Instagram ke liye reels aur posts chahiye mere cafe ke, mahine ke 12. Photos hum bhejenge. Rate batao.",
+    "expect": { "deliverable": "confirmed", "content": "confirmed", "budget": "missing", "deadline": "missing" }
+  },
+  {
+    "id": "hi-06",
+    "lang": "hinglish",
+    "type": "website",
+    "text": "Ek ecommerce site chahiye kapdon ki, payment gateway, login, sab kuch. Bas simple rakhna. Budget around 40k.",
+    "expect": { "deliverable": "confirmed", "budget": "confirmed", "deadline": "missing" },
+    "expectTension": true
+  },
+  {
+    "id": "hi-07",
+    "lang": "hinglish",
+    "type": "website",
+    "text": "Mere clinic ki website chahiye jaisi apollo ki hai, appointment booking ke saath. ASAP.",
+    "expect": { "deliverable": "confirmed", "deadline": "unclear", "budget": "missing" }
+  },
+  {
+    "id": "hi-08",
+    "lang": "hinglish",
+    "type": "other",
+    "text": "Kuch digital banwana hai business ke liye, aap batao kya best rahega. Budget flexible hai.",
+    "expect": { "deadline": "missing", "budget": "unclear" }
+  },
+  {
+    "id": "en-15",
+    "lang": "en",
+    "type": "website",
+    "text": "Need a website for my real estate agency with property listings and filters. Please use our existing logo. Payment 50% advance, total ₹45,000. Go-live on 1 March.",
+    "expect": { "deliverable": "confirmed", "budget": "confirmed", "deadline": "confirmed" }
+  },
+  {
+    "id": "en-16",
+    "lang": "en",
+    "type": "mobile_app",
+    "text": "App idea: users share rides to college. Should be user friendly and fast. Both iPhone and Android. Budget not decided yet.",
+    "expect": { "deliverable": "confirmed", "platform": "confirmed", "style": "unclear", "budget": "missing", "deadline": "missing" }
+  },
+  {
+    "id": "en-17",
+    "lang": "en",
+    "type": "website",
+    "text": "Hello, I run a small pickle business from home. I want a website so people can order on WhatsApp. Make it attractive. Can you do it before Diwali?",
+    "expect": { "deliverable": "confirmed", "style": "unclear", "budget": "missing" }
+  },
+  {
+    "id": "en-18",
+    "lang": "en",
+    "type": "content",
+    "text": "Write 4 blog articles of 1200 words each on home loans for our finance website. SEO friendly. ₹2 per word. Due in 2 weeks.",
+    "expect": { "deliverable": "confirmed", "scope": "confirmed", "budget": "confirmed", "deadline": "confirmed" }
+  }
+]

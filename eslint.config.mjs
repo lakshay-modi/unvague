@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Copied from pdfjs-dist at install time.
+    "public/pdf.worker.min.mjs",
+    "test-results/**",
+    "playwright-report/**",
   ]),
 ]);
 

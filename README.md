@@ -42,6 +42,23 @@ npm test
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | No | Free Workers AI fallback |
 | `CLOUDFLARE_MODEL` | No | Default `@cf/meta/llama-3.3-70b-instruct-fp8-fast` |
 
+## Quality checks
+
+Every push to `main` runs [CI](.github/workflows/ci.yml): type-check, lint, unit tests, the evaluation script, a production build, and Playwright end-to-end tests with axe-core accessibility checks on desktop and mobile. Dependabot keeps dependencies current.
+
+```bash
+npm test        # engine, quote checker, masking, mocked-AI tests
+npm run eval    # scores eval/heldout.json and eval/requests.json, writes src/data/eval-results.json
+npm run e2e     # Playwright + axe (set PW_CHROMIUM to use a preinstalled Chromium)
+```
+
+Rules-only results (no AI), shown live on [/how](https://unvague.vercel.app/how):
+
+| Set | Requests | Receipts that are exact quotes | Decisions labelled correctly |
+| --- | --- | --- | --- |
+| Held-out (never used for tuning) | 12 (4 Hinglish) | 100% | 82.6% |
+| Development | 26 (8 Hinglish) | 100% | 97.2% |
+
 ## Disclosures
 
 - Open-source libraries: Next.js, React, Tailwind CSS, Vercel AI SDK, Zod, chrono-node, idb-keyval, pdf.js, Tesseract.js, mammoth.js, Vitest, Fontsource fonts (OFL). Each is used under its own licence.

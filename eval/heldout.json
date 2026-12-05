@@ -1,0 +1,88 @@
+[
+  {
+    "id": "ho-01",
+    "lang": "en",
+    "type": "website",
+    "text": "Need a site for my physiotherapy clinic. Patients should be able to book appointments online. Something warm and welcoming. We already have a domain on GoDaddy.",
+    "expect": { "deliverable": "confirmed", "platform": "confirmed", "style": "unclear", "budget": "missing", "deadline": "missing" }
+  },
+  {
+    "id": "ho-02",
+    "lang": "en",
+    "type": "mobile_app",
+    "text": "We want an app for our housing society: complaints, notices and maintenance payments. Budget ₹80,000. Needed before 31 March.",
+    "expect": { "deliverable": "confirmed", "budget": "confirmed", "deadline": "confirmed", "platform": "missing" }
+  },
+  {
+    "id": "ho-03",
+    "lang": "hinglish",
+    "type": "website",
+    "text": "Bhaiya meri bakery ke liye website bana do, cakes ki photos aur order ka option. Photos main bhej dunga. Budget 12000 tak.",
+    "expect": { "deliverable": "confirmed", "budget": "confirmed", "content": "confirmed", "deadline": "missing" }
+  },
+  {
+    "id": "ho-04",
+    "lang": "en",
+    "type": "branding",
+    "text": "Logo and packaging design for an organic honey brand. Earthy, natural vibe. Need it within 2 weeks. ₹15k.",
+    "expect": { "deliverable": "confirmed", "budget": "confirmed", "deadline": "confirmed", "style": "unclear" }
+  },
+  {
+    "id": "ho-05",
+    "lang": "hinglish",
+    "type": "mobile_app",
+    "text": "Ek simple sa app chahiye jisme customers apna order track kar sake, login aur payment ke saath. iPhone aur Android dono pe.",
+    "expect": { "deliverable": "confirmed", "platform": "confirmed", "budget": "missing", "deadline": "missing" },
+    "expectTension": true
+  },
+  {
+    "id": "ho-06",
+    "lang": "en",
+    "type": "content",
+    "text": "Can you write captions for our Instagram? Around 20 a month, fun tone. Pay is negotiable.",
+    "expect": { "deliverable": "confirmed", "style": "unclear", "deadline": "missing" }
+  },
+  {
+    "id": "ho-07",
+    "lang": "en",
+    "type": "website",
+    "text": "Please build a 3 page website for my interior design firm. Home, Projects, Contact. Inspired by https://www.livspace.com. Budget ₹22,000, deadline 5 January.",
+    "expect": { "deliverable": "confirmed", "scope": "confirmed", "style": "confirmed", "budget": "confirmed", "deadline": "confirmed" }
+  },
+  {
+    "id": "ho-08",
+    "lang": "hinglish",
+    "type": "website",
+    "text": "Hamare school ki website chahiye, admission form, notice board, gallery. Thoda professional dikhna chahiye. 2 hafte mein ho jayega?",
+    "expect": { "deliverable": "confirmed", "deadline": "confirmed", "style": "unclear", "budget": "missing" }
+  },
+  {
+    "id": "ho-09",
+    "lang": "en",
+    "type": "website",
+    "text": "I want an online store for handmade jewellery with Razorpay checkout. Cheap but it must look high-end. We'll provide product photos and descriptions.",
+    "expect": { "deliverable": "confirmed", "content": "confirmed", "budget": "unclear", "deadline": "missing" },
+    "expectTension": true
+  },
+  {
+    "id": "ho-10",
+    "lang": "en",
+    "type": "other",
+    "text": "Need help digitising my shop. Not sure what exactly. Call me.",
+    "expect": { "budget": "missing", "deadline": "missing" }
+  },
+  {
+    "id": "ho-11",
+    "lang": "hinglish",
+    "type": "branding",
+    "text": "Mere startup ke liye logo aur visiting card chahiye. Colour blue rakhna. Budget ₹5000. Kal tak mil sakta hai?",
+    "expect": { "deliverable": "confirmed", "budget": "confirmed", "deadline": "confirmed" }
+  },
+  {
+    "id": "ho-12",
+    "lang": "en",
+    "type": "website",
+    "text": "Landing page for our app launch. Hero, features, pricing, FAQ. Make it pop. Launch is next Thursday.",
+    "expect": { "deliverable": "confirmed", "deadline": "confirmed", "style": "unclear", "budget": "missing" }
+  }
+]

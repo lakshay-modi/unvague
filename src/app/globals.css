@@ -53,3 +53,28 @@ html, body {
   body { background: white; }
   .print-card { border: none !important; box-shadow: none !important; padding: 0 !important; }
 }
+
+.field-editor { font-size: 17px; font-weight: 600; line-height: 1.5; min-height: 1.6em; }
+.field-editor p { margin: 0; }
+.field-editor p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: var(--color-ink);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+.receipt-chip {
+  display: inline-block;
+  margin: 4px 4px 0 0;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--color-ok-bg);
+  color: var(--color-ok);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  vertical-align: middle;
+  user-select: none;
+}
+.receipt-chip.ProseMirror-selectednode { outline: 2px solid var(--color-ink); }
+.hide-receipts .receipt-chip { display: none; }

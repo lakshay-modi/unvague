@@ -7,6 +7,9 @@ export interface BriefField {
   value: string;
   receipts: Receipt[];
   status: "confirmed" | "tbc" | "user";
+  /** What the brief said before any edit, and every receipt it started with. */
+  original: string;
+  sourceReceipts: Receipt[];
 }
 
 export interface BriefDeliverable {
@@ -31,15 +34,11 @@ export function buildBrief(analysis: Analysis): Brief {
     const hits = confirmed.filter((i) => i.decisionKey === d.key);
     const unclear = analysis.items.some((i) => i.decisionKey === d.key && i.status === "unclear");
     if (hits.length === 0 || unclear) {
-      return { key: d.key, label: d.label, value: "", receipts: [], status: "tbc" };
+      return { key: d.key, label: d.label, value: "", receipts: [], status: "tbc", original: "", sourceReceipts: [] };
     }
-    return {
-      key: d.key,
-      label: d.label,
-      value: [...new Set(hits.map((h) => stripPrefix(h.title)))].join("; "),
-      receipts: hits.map((h) => h.receipt!).filter(Boolean),
-      status: "confirmed",
-    };
+    const value = [...new Set(hits.map((h) => stripPrefix(h.title)))].join("; ");
+    const receipts = hits.map((h) => h.receipt!).filter(Boolean);
+    return { key: d.key, label: d.label, value, receipts, status: "confirmed", original: value, sourceReceipts: receipts };
   });
 
   const deliverables: BriefDeliverable[] = confirmed
