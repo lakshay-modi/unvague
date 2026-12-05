@@ -58,9 +58,9 @@ export const TYPE_TERMS: { type: ProjectType; pattern: RegExp }[] = [
 
 /** Phrases that name a deliverable for each project type. */
 export const DELIVERABLE_TERMS: Record<ProjectType, RegExp> = {
-  website: w("(?:new |a |an |our |my )?(?:website|web site|landing page|web app|site|portal)(?: for (?:(?! by | before | within | in \\d| tak)[^.,!?\\n]){2,40})?"),
-  mobile_app: w("(?:an? |our |my )?(?:mobile app|android app|ios app|iphone app|app)(?: for (?:(?! by | before | within | in \\d| tak)[^.,!?\\n]){2,40})?"),
-  branding: w("(?:a |our |my )?(?:logo|brand identity|branding|brand kit|business cards?)(?: for (?:(?! by | before | within | in \\d| tak)[^.,!?\\n]){2,40})?"),
+  website: w("(?:new |a |an |our |my )?(?:website|web site|landing page|web app|site|portal)(?: for (?:(?! by | before | within | in \\d| tak| asap| quickly| urgently| soon| jaldi)[^.,!?\\n]){2,40})?"),
+  mobile_app: w("(?:an? |our |my )?(?:mobile app|android app|ios app|iphone app|app)(?: for (?:(?! by | before | within | in \\d| tak| asap| quickly| urgently| soon| jaldi)[^.,!?\\n]){2,40})?"),
+  branding: w("(?:a |our |my )?(?:logo|brand identity|branding|brand kit|business cards?)(?: for (?:(?! by | before | within | in \\d| tak| asap| quickly| urgently| soon| jaldi)[^.,!?\\n]){2,40})?"),
   content: w("(?:\\d+ )?(?:blog (?:posts?|articles?)|articles?|website copy|captions|social media posts?|instagram (?:posts?|reels?)|reels(?: aur posts)?|posts)"),
   other: /$^/,
 };

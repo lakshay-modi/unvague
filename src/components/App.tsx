@@ -1,12 +1,13 @@
 "use client";
 
+import { motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import { MAX_TOTAL_CHARS } from "@/lib/ai/schema";
 import { buildAnalysis, type AiResult } from "@/lib/engine/analyze";
 import { buildBrief } from "@/lib/engine/brief";
 import { maskText } from "@/lib/engine/mask";
 import type { SourceDoc } from "@/lib/engine/types";
-import { deleteDraft, listDrafts, saveDraft, type Draft } from "@/lib/drafts";
+import { deleteDraft, listDrafts, loadDraft, saveDraft, type Draft } from "@/lib/drafts";
 import { extractFile, kindOf, MAX_FILES } from "@/lib/extract";
 import { ConfirmView } from "./ConfirmView";
 import { Header } from "./Header";
@@ -32,9 +33,43 @@ export default function App() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [error, setError] = useState<string | undefined>();
+  const [analyzingText, setAnalyzingText] = useState("");
 
   useEffect(() => {
     listDrafts().then(setDrafts);
+  }, []);
+
+  // Keep the browser's back and forward buttons inside the app.
+  useEffect(() => {
+    if (!history.state?.view) history.replaceState({ view: "input" }, "", location.pathname);
+    const onPop = async (e: PopStateEvent) => {
+      const st = e.state as { view?: View; draftId?: string } | null;
+      if (st?.view === "review" && st.draftId) {
+        const d = await loadDraft(st.draftId);
+        if (d) {
+          setDraft(d);
+          setView("review");
+          return;
+        }
+      }
+      if (st?.view === "confirm") {
+        setView("confirm");
+        return;
+      }
+      setView("input");
+      setDraft(null);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  const showReview = useCallback((d: Draft) => {
+    setDraft(d);
+    setView("review");
+    const st = { view: "review", draftId: d.id };
+    if (history.state?.view === "confirm") history.replaceState(st, "", "#review");
+    else history.pushState(st, "", "#review");
+    window.scrollTo({ top: 0 });
   }, []);
 
   const addFiles = useCallback(
@@ -56,7 +91,10 @@ export default function App() {
   );
 
   const analyze = useCallback(async (sources: SourceDoc[]) => {
+    setAnalyzingText(sources.map((s) => s.text).join("\n\n").slice(0, 600));
     setView("analyzing");
+    window.scrollTo({ top: 0 });
+    const started = Date.now();
     let maskMap: Record<string, string> = {};
     const masked = sources.map((s) => {
       const m = maskText(s.text, maskMap);
@@ -76,6 +114,9 @@ export default function App() {
     }
 
     const analysis = buildAnalysis(sources, ai, maskMap, note);
+    // Keep the reading screen up long enough to be read, not flash past.
+    const wait = 1400 - (Date.now() - started);
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
     const now = Date.now();
     const d: Draft = {
       id: uid(),
@@ -87,30 +128,41 @@ export default function App() {
       brief: buildBrief(analysis),
       questions: analysis.questions,
     };
-    setDraft(d);
-    setView("review");
     await saveDraft(d);
+    showReview(d);
     setDrafts(await listDrafts());
-  }, []);
+  }, [showReview]);
 
-  const submit = () => {
+  const submit = (textOverride?: string) => {
     setError(undefined);
+    const typed = (textOverride ?? text).trim();
     const sources: SourceDoc[] = [];
-    if (text.trim()) sources.push({ id: "typed", name: "Typed message", kind: "text", text: text.trim() });
+    if (typed) sources.push({ id: "typed", name: "Typed message", kind: "text", text: typed });
     const fileSources = files.filter((f) => f.status === "ready" && f.source).map((f) => f.source!);
     sources.push(...fileSources);
     if (sources.length === 0) return;
     if (fileSources.length > 0) {
       setPending(sources);
       setView("confirm");
+      history.pushState({ view: "confirm" }, "", "#check");
+      window.scrollTo({ top: 0 });
     } else {
       analyze(sources);
     }
   };
 
   const goHome = () => {
+    if (view !== "input") history.pushState({ view: "input" }, "", location.pathname);
     setView("input");
     setDraft(null);
+    window.scrollTo({ top: 0 });
+  };
+
+  const startNew = () => {
+    setText("");
+    setFiles([]);
+    setPending([]);
+    goHome();
   };
 
   const updateDraft = (d: Draft) => {
@@ -120,7 +172,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen">
-      <Header onHome={goHome} />
+      <Header onHome={goHome} onNew={view === "input" ? undefined : startNew} />
       {view === "input" && (
         <InputView
           text={text}
@@ -130,10 +182,7 @@ export default function App() {
           onRemoveFile={(id) => setFiles((fs) => fs.filter((f) => f.id !== id))}
           onSubmit={submit}
           drafts={drafts}
-          onOpenDraft={(d) => {
-            setDraft(d);
-            setView("review");
-          }}
+          onOpenDraft={showReview}
           onDeleteDraft={async (id) => {
             await deleteDraft(id);
             setDrafts(await listDrafts());
@@ -146,43 +195,48 @@ export default function App() {
           sources={pending}
           totalLimit={MAX_TOTAL_CHARS}
           onChange={(id, t) => setPending((ps) => ps.map((p) => (p.id === id ? { ...p, text: t, pages: t === p.text ? p.pages : undefined } : p)))}
-          onBack={() => setView("input")}
+          onBack={() => history.back()}
           onContinue={() => analyze(pending.filter((p) => p.text.trim()))}
         />
       )}
-      {view === "analyzing" && <Analyzing />}
+      {view === "analyzing" && <Analyzing text={analyzingText} />}
       {view === "review" && draft && (
-        <ReviewView
-          draft={draft}
-          onChange={updateDraft}
-          onNew={() => {
-            setText("");
-            setFiles([]);
-            goHome();
-          }}
-        />
+        <ReviewView draft={draft} onChange={updateDraft} />
       )}
     </div>
   );
 }
 
-function Analyzing() {
+function Analyzing({ text }: { text: string }) {
   const steps = ["Masking phone numbers and emails", "Reading every line", "Checking every quote against the request", "Listing what is missing"];
   const [i, setI] = useState(0);
   useEffect(() => {
-    const t = setInterval(() => setI((x) => Math.min(x + 1, steps.length - 1)), 1100);
+    const t = setInterval(() => setI((x) => Math.min(x + 1, steps.length - 1)), 900);
     return () => clearInterval(t);
   }, [steps.length]);
   return (
-    <main className="mx-auto flex max-w-xl flex-col items-center gap-6 px-6 py-24 text-center" aria-live="polite">
-      <div className="h-14 w-14 animate-spin rounded-full border-4 border-line border-t-ink" />
-      <h1 className="font-display text-3xl font-bold tracking-tight">Reviewing the request</h1>
-      <ul className="flex flex-col gap-2 text-left">
+    <main className="mx-auto flex max-w-2xl flex-col items-center gap-8 px-5 py-14 sm:py-20" aria-live="polite" aria-busy="true">
+      <h1 className="text-center font-display text-3xl font-bold tracking-tight sm:text-4xl">Reading the request…</h1>
+      <div className="shadow-card relative w-full overflow-hidden rounded-[26px] border border-line bg-white p-6">
+        <div aria-hidden className="scan-bar pointer-events-none absolute inset-x-0 top-0 h-1/4 bg-gradient-to-b from-transparent via-lime/40 to-transparent" />
+        <p className="relative line-clamp-6 whitespace-pre-wrap text-lg leading-relaxed text-ink-2">{text || "Your files"}</p>
+      </div>
+      <ul className="flex w-full max-w-sm flex-col gap-3">
         {steps.map((s, k) => (
-          <li key={s} className={`flex items-center gap-2 text-[15px] ${k <= i ? "text-ink" : "text-ink-3"}`}>
-            <span className={`h-2 w-2 rounded-full ${k < i ? "bg-ok" : k === i ? "bg-lime ring-2 ring-ink" : "bg-line"}`} />
+          <motion.li
+            key={s}
+            initial={{ opacity: 0, x: -8 }}
+            animate={{ opacity: k <= i ? 1 : 0.45, x: 0 }}
+            transition={{ delay: k * 0.08 }}
+            className="flex items-center gap-3 text-[15px]"
+          >
+            <span
+              className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold transition-colors ${k < i ? "bg-ok text-white" : k === i ? "bg-lime text-ink ring-2 ring-ink" : "bg-line text-ink-3"}`}
+            >
+              {k < i ? "✓" : k + 1}
+            </span>
             {s}
-          </li>
+          </motion.li>
         ))}
       </ul>
     </main>

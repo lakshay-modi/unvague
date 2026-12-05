@@ -22,7 +22,7 @@ export const ReceiptChip = Node.create({
     return [
       "span",
       mergeAttributes(HTMLAttributes, { "data-receipt": "", class: "receipt-chip", contenteditable: "false", title: "The client’s exact words" }),
-      `“${node.attrs.quote}” · ${node.attrs.source}`,
+      node.attrs.source ? `“${node.attrs.quote}” · ${node.attrs.source}` : `“${node.attrs.quote}”`,
     ];
   },
   renderText() {

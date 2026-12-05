@@ -78,3 +78,37 @@ html, body {
 }
 .receipt-chip.ProseMirror-selectednode { outline: 2px solid var(--color-ink); }
 .hide-receipts .receipt-chip { display: none; }
+
+/* ---------- Atmosphere ---------- */
+.bg-grid {
+  background-image: radial-gradient(rgba(18, 18, 18, 0.07) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 40%, transparent 100%);
+}
+.glow-lime { background: radial-gradient(circle, rgba(215, 247, 91, 0.55), transparent 65%); }
+.glow-violet { background: radial-gradient(circle, rgba(91, 75, 255, 0.18), transparent 65%); }
+
+@keyframes scan {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(400%); }
+}
+.scan-bar { animation: scan 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite; }
+
+@keyframes caret { 50% { opacity: 0; } }
+.caret { animation: caret 1s steps(1) infinite; }
+
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.float-y { animation: float-y 5s ease-in-out infinite; }
+
+.shadow-card { box-shadow: 0 1px 0 rgba(18, 18, 18, 0.04), 0 30px 60px -30px rgba(18, 18, 18, 0.28); }
+.shadow-pop { box-shadow: 0 10px 30px -12px rgba(18, 18, 18, 0.45); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

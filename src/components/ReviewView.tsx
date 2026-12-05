@@ -2,9 +2,9 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { DropdownMenu, Tabs, Tooltip } from "radix-ui";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { refreshAnalysis } from "@/lib/engine/analyze";
-import { buildBrief, briefToText, questionsToText, sourceLabel, type Brief, type BriefField } from "@/lib/engine/brief";
+import { buildBrief, briefToText, isInChecklist, questionsToText, sourceLabel, type Brief, type BriefField } from "@/lib/engine/brief";
 import { decisionsFor, PROJECT_TYPE_LABEL } from "@/lib/engine/checklists";
 import type { Analysis, Item, Question, SourceDoc, Tension } from "@/lib/engine/types";
 import type { Draft } from "@/lib/drafts";
@@ -13,7 +13,7 @@ import { AlertIcon, ArrowIcon, ChatIcon, CheckIcon, CopyIcon, PrintIcon, XIcon }
 
 type Tab = "review" | "brief" | "questions";
 
-export function ReviewView({ draft, onChange, onNew }: { draft: Draft; onChange: (d: Draft) => void; onNew: () => void }) {
+export function ReviewView({ draft, onChange }: { draft: Draft; onChange: (d: Draft) => void }) {
   const [tab, setTab] = useState<Tab>("review");
   const [toast, setToast] = useState<string | null>(null);
   const { analysis, sources, brief, questions } = draft;
@@ -39,51 +39,51 @@ export function ReviewView({ draft, onChange, onNew }: { draft: Draft; onChange:
       ...draft,
       analysis: fresh,
       brief: { ...rebuilt, fields, deliverables: rebuilt.deliverables.map((d) => ({ ...d, done: done.has(d.id) })) },
-      questions: fresh.questions,
+      // Keep wording the user already edited for questions that are still open.
+      questions: fresh.questions.map((q) => {
+        const old = draft.questions.find((o) => o.from === q.from && o.priority === q.priority);
+        return old ? { ...q, text: old.text } : q;
+      }),
     });
   };
 
   return (
     <Tooltip.Provider delayDuration={200}>
       <Tabs.Root value={tab} onValueChange={(v) => setTab(v as Tab)} className="mx-auto max-w-6xl px-5 pb-16 sm:px-8">
-        <div className="no-print mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="no-print mb-5 flex flex-col gap-4 pt-2 md:flex-row md:items-end md:justify-between">
           <div className="min-w-0">
-            <div className="text-xs text-ink-3">Draft · saved on this device</div>
-            <h1 className="max-w-xl truncate font-display text-2xl font-bold tracking-tight">{draft.title}</h1>
+            <div className="flex items-center gap-1.5 text-xs text-ink-3">
+              <span className="h-1.5 w-1.5 rounded-full bg-ok" /> Saved on this device
+            </div>
+            <h1 className="line-clamp-2 max-w-2xl font-display text-2xl font-bold leading-tight tracking-tight sm:text-[28px]">{draft.title}</h1>
           </div>
-          <Tabs.List aria-label="Steps" className="flex flex-wrap gap-1 rounded-full border border-line bg-white p-1">
+          <Tabs.List aria-label="Steps" className="grid shrink-0 grid-cols-3 gap-1 rounded-2xl border border-line bg-white p-1 md:flex md:rounded-full">
             {(
               [
-                ["review", "Review"],
-                ["brief", "Brief"],
-                ["questions", `Questions · ${questions.length}`],
-              ] as [Tab, string][]
-            ).map(([k, label]) => (
+                ["review", "Review", null],
+                ["brief", "Brief", null],
+                ["questions", "Questions", questions.length],
+              ] as [Tab, string, number | null][]
+            ).map(([k, label, count]) => (
               <Tabs.Trigger
                 key={k}
                 value={k}
-                className="relative min-h-10 rounded-full px-4 text-sm font-medium data-[state=active]:text-white data-[state=inactive]:hover:bg-paper"
+                className="relative flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold transition-colors data-[state=active]:text-white data-[state=inactive]:text-ink-2 data-[state=inactive]:hover:text-ink md:rounded-full md:px-5"
               >
-                {tab === k && <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-full bg-ink" transition={{ type: "spring", bounce: 0.2, duration: 0.4 }} />}
+                {tab === k && <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-xl bg-ink md:rounded-full" transition={{ type: "spring", bounce: 0.2, duration: 0.45 }} />}
                 <span className="relative">{label}</span>
+                {count !== null && (
+                  <span className={`relative rounded-full px-1.5 text-xs font-bold ${tab === k ? "bg-lime text-ink" : "bg-paper text-ink-2"}`}>{count}</span>
+                )}
               </Tabs.Trigger>
             ))}
           </Tabs.List>
-          <button onClick={onNew} className="min-h-11 rounded-2xl border border-line bg-white px-4 text-sm font-medium">
-            New request
-          </button>
         </div>
 
-        <section className="no-print mb-5 flex flex-wrap items-center gap-6 rounded-[26px] bg-ink px-6 py-5 text-white">
+        <section className="no-print relative isolate mb-6 flex flex-wrap items-center gap-x-8 gap-y-5 overflow-hidden rounded-[28px] bg-ink px-6 py-6 text-white sm:px-8">
+          <div aria-hidden className="glow-lime pointer-events-none absolute -left-32 -top-32 -z-10 h-80 w-80 rounded-full opacity-30 blur-2xl" />
           <div className="flex items-baseline gap-2" role="group" aria-label={`${pct} percent clear`}>
-            <motion.span
-              key={pct}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="font-display text-6xl font-[750] leading-none tracking-[-0.04em] text-lime"
-            >
-              {pct}%
-            </motion.span>
+            <CountUp value={pct} className="font-display text-6xl font-[750] leading-none tracking-[-0.04em] text-lime sm:text-7xl" />
             <span className="text-[15px] text-[#d4d6db]">clear</span>
           </div>
           <div className="flex min-w-[260px] flex-1 flex-col gap-2.5">
@@ -113,7 +113,13 @@ export function ReviewView({ draft, onChange, onNew }: { draft: Draft; onChange:
           <ReviewTab analysis={analysis} sources={sources} onAnalysis={setAnalysis} onNext={() => setTab("brief")} />
         </Tabs.Content>
         <Tabs.Content value="brief" className="outline-none">
-          <BriefTab brief={brief} sources={sources} onBrief={(b) => onChange({ ...draft, brief: b })} copy={copy} />
+          <BriefTab
+            brief={brief}
+            sources={sources}
+            asks={Object.fromEntries(decisionsFor(analysis.projectType).map((d) => [d.key, d.question]))}
+            onBrief={(b) => onChange({ ...draft, brief: b })}
+            copy={copy}
+          />
         </Tabs.Content>
         <Tabs.Content value="questions" className="outline-none">
           <QuestionsTab questions={questions} onQuestions={(q) => onChange({ ...draft, questions: q })} copy={copy} />
@@ -135,6 +141,27 @@ export function ReviewView({ draft, onChange, onNew }: { draft: Draft; onChange:
       </Tabs.Root>
     </Tooltip.Provider>
   );
+}
+
+function CountUp({ value, className }: { value: number; className?: string }) {
+  const [shown, setShown] = useState(0);
+  const from = useRef(0);
+  useEffect(() => {
+    const start = from.current;
+    const t0 = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const k = Math.min(1, (now - t0) / 700);
+      const eased = 1 - Math.pow(1 - k, 3);
+      const v = Math.round(start + (value - start) * eased);
+      setShown(v);
+      if (k < 1) raf = requestAnimationFrame(tick);
+      else from.current = value;
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return <span className={`relative tabular-nums ${className ?? ""}`}>{shown}%</span>;
 }
 
 function Meter({ analysis }: { analysis: Analysis }) {
@@ -229,7 +256,7 @@ function ReviewTab({ analysis, sources, onAnalysis, onNext }: { analysis: Analys
             ))}
           </div>
         </Group>
-        <button onClick={onNext} className="flex min-h-12 items-center justify-center gap-2 self-end rounded-2xl bg-ink px-6 font-semibold text-white">
+        <button onClick={onNext} className="group flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-ink px-6 font-semibold text-white transition-transform hover:-translate-y-px sm:w-auto sm:self-end">
           Build the brief <ArrowIcon className="h-[18px] w-[18px] text-lime" />
         </button>
       </section>
@@ -264,6 +291,7 @@ function ItemCard({
   onRelabel: (id: string, s: "confirmed" | "unclear" | "remove") => void;
 }) {
   const ok = item.status === "confirmed";
+  const many = sources.length > 1;
   return (
     <motion.div
       layout
@@ -272,53 +300,68 @@ function ItemCard({
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.97 }}
       transition={{ duration: 0.2 }}
-      className={`relative overflow-hidden rounded-[18px] bg-white ${selected ? "border-2 border-ink" : "border border-line"}`}
+      onClick={() => onSelect(item.id)}
+      className={`group cursor-pointer overflow-hidden rounded-[20px] bg-white transition-[border-color,box-shadow] ${
+        selected ? "shadow-card border-2 border-ink" : "border border-line hover:border-ink/40"
+      }`}
     >
-      <button onClick={() => onSelect(item.id)} className="block w-full pr-12 text-left">
-        <div className="flex flex-wrap items-start gap-2 px-4 pt-3.5">
-          <span className="text-[17px] font-semibold">{item.title}</span>
-          {item.origin === "user" && <span className="rounded-md bg-lime-soft px-2 py-0.5 text-xs font-semibold text-[#3b4a00]">set by you</span>}
-        </div>
-        {item.why && <p className="px-4 pt-1 text-sm leading-relaxed text-ink-2">{item.why}</p>}
-        {item.receipt ? (
-          <div
-            className={`mt-3 flex flex-wrap items-center justify-between gap-2 border-t-2 border-dashed px-4 py-2.5 ${
-              ok ? "border-[#bfe6ce] bg-[#f3fbf6]" : "border-[#f2d78a] bg-[#fffaeb]"
-            }`}
-          >
-            <span className={`font-mono text-sm ${ok ? "text-ok" : "text-warn"}`}>“{item.receipt.quote}”</span>
-            <span className="font-mono text-[11px] text-ink-2">{sourceLabel(sources, item.receipt)} · found ✓</span>
-          </div>
-        ) : (
-          <div className="pb-3.5" />
-        )}
-      </button>
-      <DropdownMenu.Root>
-        <DropdownMenu.Trigger
-          className="absolute right-2 top-2 flex h-10 w-10 items-center justify-center rounded-xl text-ink-3 hover:bg-paper hover:text-ink"
-          aria-label={`Change label for ${item.title}`}
+      <div className="flex items-start gap-2 py-3 pl-4 pr-2">
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect(item.id);
+          }}
+          className="min-w-0 flex-1 text-left"
         >
-          <span aria-hidden className="text-lg leading-none">
-            ⋯
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="text-[17px] font-semibold leading-snug">{item.title}</span>
+            {item.origin === "user" && <span className="rounded-md bg-lime-soft px-2 py-0.5 text-xs font-semibold text-[#3b4a00]">set by you</span>}
           </span>
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Portal>
-          <DropdownMenu.Content align="end" sideOffset={4} className="z-50 min-w-[190px] rounded-2xl border border-line bg-white p-1.5 text-sm shadow-xl">
-            <DropdownMenu.Item
-              onSelect={() => onRelabel(item.id, ok ? "unclear" : "confirmed")}
-              className="cursor-pointer rounded-xl px-3 py-2.5 outline-none data-[highlighted]:bg-paper"
-            >
-              {ok ? "Mark as unclear" : "Mark as confirmed"}
-            </DropdownMenu.Item>
-            <DropdownMenu.Item
-              onSelect={() => onRelabel(item.id, "remove")}
-              className="cursor-pointer rounded-xl px-3 py-2.5 text-red-700 outline-none data-[highlighted]:bg-red-50"
-            >
-              Remove this point
-            </DropdownMenu.Item>
-          </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Root>
+          {item.why && <span className="mt-1 block text-sm leading-relaxed text-ink-2">{item.why}</span>}
+        </button>
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger
+            onClick={(e) => e.stopPropagation()}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-ink-3 transition-colors hover:bg-paper hover:text-ink data-[state=open]:bg-ink data-[state=open]:text-white"
+            aria-label={`Change label for ${item.title}`}
+          >
+            <span aria-hidden className="text-lg leading-none">
+              ⋯
+            </span>
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content align="end" sideOffset={4} className="z-50 min-w-[200px] rounded-2xl border border-line bg-white p-1.5 text-sm shadow-xl">
+              <DropdownMenu.Item
+                onSelect={() => onRelabel(item.id, ok ? "unclear" : "confirmed")}
+                className="flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2.5 outline-none data-[highlighted]:bg-paper"
+              >
+                <span className={`h-2.5 w-2.5 rounded-full ${ok ? "bg-[#e3a008]" : "bg-[#1e9e57]"}`} />
+                {ok ? "Mark as unclear" : "Mark as confirmed"}
+              </DropdownMenu.Item>
+              <DropdownMenu.Item
+                onSelect={() => onRelabel(item.id, "remove")}
+                className="flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2.5 text-red-700 outline-none data-[highlighted]:bg-red-50"
+              >
+                <XIcon className="h-3.5 w-3.5" />
+                Remove this point
+              </DropdownMenu.Item>
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+      </div>
+      {item.receipt && (
+        <div
+          className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t-2 border-dashed px-4 py-2.5 ${
+            ok ? "border-[#bfe6ce] bg-[#f3fbf6]" : "border-[#f2d78a] bg-[#fffaeb]"
+          }`}
+        >
+          <span className={`font-mono text-[13px] ${ok ? "text-ok" : "text-warn"}`}>“{item.receipt.quote}”</span>
+          <span className="flex items-center gap-1 text-[11px] text-ink-3" title="Found word for word in the request">
+            {many && <span className="font-mono">{sourceLabel(sources, item.receipt)} ·</span>}
+            <CheckIcon className="h-3 w-3" /> in the request
+          </span>
+        </div>
+      )}
     </motion.div>
   );
 }
@@ -411,7 +454,19 @@ function editField(f: BriefField, text: string, kept: number[]): BriefField {
   };
 }
 
-function BriefTab({ brief, sources, onBrief, copy }: { brief: Brief; sources: SourceDoc[]; onBrief: (b: Brief) => void; copy: (t: string, label: string) => void }) {
+function BriefTab({
+  brief,
+  sources,
+  asks,
+  onBrief,
+  copy,
+}: {
+  brief: Brief;
+  sources: SourceDoc[];
+  asks: Record<string, string>;
+  onBrief: (b: Brief) => void;
+  copy: (t: string, label: string) => void;
+}) {
   const [showReceipts, setShowReceipts] = useState(true);
   return (
     <article className={`print-card mx-auto flex max-w-3xl flex-col gap-6 rounded-[28px] border border-line bg-white p-6 sm:p-10 ${showReceipts ? "" : "hide-receipts"}`}>
@@ -433,7 +488,7 @@ function BriefTab({ brief, sources, onBrief, copy }: { brief: Brief; sources: So
 
       {brief.deliverables.length > 0 && (
         <section className="flex flex-col gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-3">Deliverables checklist</h3>
+          <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-3">What gets delivered · tick off as you build</h3>
           {brief.deliverables.map((d) => (
             <label key={d.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line-2 px-4 py-3">
               <input
@@ -442,7 +497,7 @@ function BriefTab({ brief, sources, onBrief, copy }: { brief: Brief; sources: So
                 onChange={(e) => onBrief({ ...brief, deliverables: brief.deliverables.map((x) => (x.id === d.id ? { ...x, done: e.target.checked } : x)) })}
                 className="h-5 w-5 accent-ink"
               />
-              <span className={`flex-1 text-[17px] ${d.done ? "text-ink-3 line-through" : ""}`}>{d.text}</span>
+              <span className={`flex-1 text-[17px] first-letter:uppercase ${d.done ? "text-ink-3 line-through" : ""}`}>{d.text}</span>
               {d.receipt && <span className="receipt-chip">“{d.receipt.quote}”</span>}
             </label>
           ))}
@@ -450,7 +505,7 @@ function BriefTab({ brief, sources, onBrief, copy }: { brief: Brief; sources: So
       )}
 
       <section className="grid gap-3 sm:grid-cols-2">
-        {brief.fields.map((f) => (
+        {brief.fields.filter((f) => !isInChecklist(brief, f)).map((f) => (
           <motion.div
             layout
             key={f.key}
@@ -472,9 +527,10 @@ function BriefTab({ brief, sources, onBrief, copy }: { brief: Brief; sources: So
               chips={f.sourceReceipts
                 .map((r, index) => ({ r, index }))
                 .filter(({ r }) => f.receipts.some((k) => sameReceipt(k, r)))
-                .map(({ r, index }) => ({ quote: r.quote, source: sourceLabel(sources, r), index }))}
+                .map(({ r, index }) => ({ quote: r.quote, source: sources.length > 1 ? sourceLabel(sources, r) : "", index }))}
               onChange={(text, kept) => onBrief({ ...brief, fields: brief.fields.map((x) => (x.key === f.key ? editField(x, text, kept) : x)) })}
             />
+            {f.status === "tbc" && asks[f.key] && <p className="no-print text-[13px] leading-snug text-ink-3">Ask: {asks[f.key]}</p>}
           </motion.div>
         ))}
       </section>
@@ -538,7 +594,8 @@ function QuestionsTab({ questions, onQuestions, copy }: { questions: Question[];
                   className="resize-none bg-transparent text-[15px] leading-snug text-white outline-none"
                 />
                 <span className="text-xs text-[#b8bbc2]">
-                  {PRIORITY_STYLE[q.priority][0]} · from <span className="font-mono">{q.from}</span>
+                  {PRIORITY_STYLE[q.priority][0]} ·{" "}
+                  {/^not mentioned$/i.test(q.from) ? "missing from the request" : <span className="font-mono">from {q.from}</span>}
                 </span>
               </div>
               <button

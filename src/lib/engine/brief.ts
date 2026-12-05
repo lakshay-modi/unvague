@@ -14,6 +14,8 @@ export interface BriefField {
 
 export interface BriefDeliverable {
   id: string;
+  /** Which decision this line comes from ("deliverable" or "features"). */
+  key?: string;
   text: string;
   receipt?: Receipt;
   done: boolean;
@@ -43,9 +45,15 @@ export function buildBrief(analysis: Analysis): Brief {
 
   const deliverables: BriefDeliverable[] = confirmed
     .filter((i) => i.decisionKey === "deliverable" || i.decisionKey === "features")
-    .map((i) => ({ id: i.id, text: stripPrefix(i.title), receipt: i.receipt, done: false }));
+    .map((i) => ({ id: i.id, key: i.decisionKey, text: stripPrefix(i.title), receipt: i.receipt, done: false }));
 
   return { title: `${PROJECT_TYPE_LABEL[analysis.projectType]} brief`, fields, deliverables };
+}
+
+/** Confirmed fields already shown as checklist lines, so the brief doesn't say them twice. */
+export function isInChecklist(brief: Brief, f: BriefField): boolean {
+  if (f.status !== "confirmed") return false;
+  return brief.deliverables.some((d) => (d.key ?? f.key) === f.key) && (f.key === "deliverable" || f.key === "features");
 }
 
 export function sourceLabel(sources: SourceDoc[], r: Receipt): string {
@@ -64,6 +72,7 @@ export function briefToText(brief: Brief, sources: SourceDoc[], withReceipts = t
     lines.push("");
   }
   for (const f of brief.fields) {
+    if (isInChecklist(brief, f)) continue;
     const value = f.value.trim() || "To be confirmed";
     const proof =
       withReceipts && f.receipts.length ? `  (client: ${f.receipts.map((r) => `“${r.quote}” – ${sourceLabel(sources, r)}`).join("; ")})` : "";
