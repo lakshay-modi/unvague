@@ -30,6 +30,11 @@ const KEYS: DecisionKey[] = ["deliverable", "scope", "features", "content", "dea
 const TYPES: ProjectType[] = ["website", "mobile_app", "branding", "content", "other"];
 const PRIORITY_ORDER: Record<Priority, number> = { blocker: 0, important: 1, nice: 2 };
 
+function contains(outer?: Receipt, inner?: Receipt): boolean {
+  if (!outer || !inner || outer.sourceId !== inner.sourceId) return false;
+  return outer.start <= inner.start && outer.end >= inner.end && outer.end - outer.start > inner.end - inner.start;
+}
+
 function overlaps(a?: Receipt, b?: Receipt): boolean {
   if (!a || !b || a.sourceId !== b.sourceId) return false;
   return a.start < b.end && b.start < a.end;
@@ -77,6 +82,12 @@ export function buildAnalysis(
 
   for (const r of rules.items) {
     if (r.status === "unclear") {
+      // Prefer the rule's tighter quote ("ASAP") over an AI quote of the whole sentence.
+      const wide = items.find((i) => i.status === "unclear" && i.decisionKey === r.decisionKey && contains(i.receipt, r.receipt));
+      if (wide && r.receipt) {
+        wide.receipt = r.receipt;
+        continue;
+      }
       if (items.some((i) => i.status === "unclear" && overlaps(i.receipt, r.receipt))) continue;
       items.push(r);
     } else {

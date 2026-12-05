@@ -4,7 +4,7 @@ export const aiItemSchema = z.object({
   status: z.enum(["confirmed", "unclear"]),
   decisionKey: z.enum(["deliverable", "scope", "features", "content", "deadline", "budget", "style", "platform", "done", "other"]),
   title: z.string().describe("Short statement of what the client said, in plain words. No assumptions."),
-  quote: z.string().describe("The client's exact words, copied character for character from the request."),
+  quote: z.string().describe("The shortest exact phrase from the request that proves the point, copied character for character (usually 1-6 words)."),
   why: z.string().describe("For unclear points: why it is unclear. Empty string for confirmed points."),
   question: z.string().describe("For unclear points: one short question to ask the client. Empty string for confirmed points."),
 });
@@ -40,7 +40,7 @@ export const MAX_TOTAL_CHARS = 15000;
 export const SYSTEM_PROMPT = `You review a client's project request for a freelancer. You extract only what the client actually wrote.
 
 Rules you must follow:
-- Every item needs "quote": the client's exact words, copied character for character from the request. Never paraphrase a quote. Never invent one. Keep quotes short (2-12 words).
+- Every item needs "quote": the client's exact words, copied character for character from the request. Never paraphrase a quote. Never invent one. Quote the shortest phrase that proves the point (usually 1-6 words, never a whole sentence): for a vague word, quote just that word ("ASAP", "premium"); for a budget, just the amount.
 - "confirmed" = the client clearly stated it (a named feature, a number of pages, a specific date, a budget amount, who provides content).
 - "unclear" = the client mentioned it but in vague words that two people could read differently ("modern", "quickly", "simple", "some pages", "affordable"). Explain why in "why" and write one short question in "question".
 - Do NOT list things the client did not mention. Missing decisions are handled separately.
