@@ -10,6 +10,7 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: "retain-on-failure",
+    permissions: ["clipboard-read", "clipboard-write"],
     // Lets the tests use a preinstalled Chromium where `playwright install` can't download one.
     launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {},
   },

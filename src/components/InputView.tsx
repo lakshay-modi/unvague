@@ -317,18 +317,8 @@ export function InputView(props: {
 
       <Steps />
       <LiveDemo onTry={() => pick(0)} />
+      <div className="h-16" />
 
-      <footer className="mx-auto mt-6 flex max-w-5xl flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-8 text-[13px] text-ink-3 sm:px-8">
-        <span>Unvague · built by Team O(1) for CodeCrafters India 2026</span>
-        <span className="flex gap-4">
-          <a href="/how" className="hover:text-ink">
-            How it works
-          </a>
-          <a href="https://github.com/lakshay-modi/unvague" target="_blank" rel="noopener noreferrer" className="hover:text-ink">
-            Source code
-          </a>
-        </span>
-      </footer>
     </main>
   );
 }

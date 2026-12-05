@@ -16,17 +16,20 @@ type Tab = "review" | "brief" | "questions";
 export function ReviewView({ draft, onChange }: { draft: Draft; onChange: (d: Draft) => void }) {
   const [tab, setTab] = useState<Tab>("review");
   const [toast, setToast] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
   const { analysis, sources, brief, questions } = draft;
+
+  /** Switch to the Review tab, highlight a point and scroll to it. */
+  const jumpTo = (targetId: string, itemId?: string) => {
+    setTab("review");
+    if (itemId) setSelected(itemId);
+    setTimeout(() => document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+  };
   const pct = Math.round((analysis.clarity.settled / analysis.clarity.total) * 100);
   const open = analysis.clarity.total - analysis.clarity.settled;
 
   const copy = async (text: string, label: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setToast(label);
-    } catch {
-      setToast("Copy failed: select the text and copy it manually");
-    }
+    setToast((await copyText(text)) ? label : "Couldn’t reach the clipboard. Select the text and press Ctrl+C.");
     setTimeout(() => setToast(null), 2200);
   };
 
@@ -92,14 +95,24 @@ export function ReviewView({ draft, onChange }: { draft: Draft; onChange: (d: Dr
               {analysis.clarity.settled} of {analysis.clarity.total} key decisions are settled.
               {open > 0 && <span className="text-[#b8bbc2]"> Starting now means guessing on {open}.</span>}
             </div>
-            <Meter analysis={analysis} />
+            <Meter analysis={analysis} onJump={jumpTo} />
           </div>
           <div className="flex flex-wrap gap-2 text-sm font-semibold">
-            <span className="rounded-xl bg-ok-bg px-3 py-1.5 text-ok">{analysis.items.filter((i) => i.status === "confirmed").length} Confirmed</span>
-            <span className="rounded-xl bg-warn-bg px-3 py-1.5 text-warn">{analysis.items.filter((i) => i.status === "unclear").length} Unclear</span>
-            <span className="rounded-xl border border-dashed border-[#6b6e75] bg-[#2a2b2f] px-3 py-1.5">
-              {analysis.items.filter((i) => i.status === "missing").length} Missing
-            </span>
+            {(
+              [
+                ["confirmed", "Confirmed", "bg-ok-bg text-ok hover:ring-[#7be0a0]"],
+                ["unclear", "Unclear", "bg-warn-bg text-warn hover:ring-[#ffd66b]"],
+                ["missing", "Missing", "border border-dashed border-[#6b6e75] bg-[#2a2b2f] hover:ring-[#9a9da5]"],
+              ] as const
+            ).map(([status, label, cls]) => (
+              <button
+                key={status}
+                onClick={() => jumpTo(`group-${status}`)}
+                className={`min-h-9 rounded-xl px-3 py-1.5 ring-2 ring-transparent transition-shadow ${cls}`}
+              >
+                {analysis.items.filter((i) => i.status === status).length} {label}
+              </button>
+            ))}
           </div>
           <div className="w-full text-xs text-[#b8bbc2]">
             {PROJECT_TYPE_LABEL[analysis.projectType]} request ·{" "}
@@ -110,7 +123,14 @@ export function ReviewView({ draft, onChange }: { draft: Draft; onChange: (d: Dr
         </section>
 
         <Tabs.Content value="review" className="outline-none">
-          <ReviewTab analysis={analysis} sources={sources} onAnalysis={setAnalysis} onNext={() => setTab("brief")} />
+          <ReviewTab
+            analysis={analysis}
+            sources={sources}
+            selected={selected}
+            setSelected={setSelected}
+            onAnalysis={setAnalysis}
+            onNext={() => setTab("brief")}
+          />
         </Tabs.Content>
         <Tabs.Content value="brief" className="outline-none">
           <BriefTab
@@ -164,45 +184,63 @@ function CountUp({ value, className }: { value: number; className?: string }) {
   return <span className={`relative tabular-nums ${className ?? ""}`}>{shown}%</span>;
 }
 
-function Meter({ analysis }: { analysis: Analysis }) {
+function Meter({ analysis, onJump }: { analysis: Analysis; onJump: (targetId: string, itemId?: string) => void }) {
   const decisions = decisionsFor(analysis.projectType);
   return (
-    <div className="flex h-3.5 gap-1">
-      {decisions.map((d, k) => {
-        const items = analysis.items.filter((i) => i.decisionKey === d.key);
-        const state = items.some((i) => i.status === "unclear") ? "Unclear" : items.some((i) => i.status === "confirmed") ? "Confirmed" : "Missing";
-        return (
-          <Tooltip.Root key={d.key}>
-            <Tooltip.Trigger asChild>
-              <motion.span
-                initial={{ scaleX: 0 }}
-                animate={{ scaleX: 1 }}
-                transition={{ delay: k * 0.04 }}
-                style={{ originX: 0 }}
-                tabIndex={0}
-                role="img"
-                aria-label={`${d.label}: ${state}`}
-                className={`flex-1 rounded-md transition-colors ${
-                  state === "Confirmed" ? "bg-[#7be0a0]" : state === "Unclear" ? "bg-[#ffd66b]" : "border border-dashed border-[#6b6e75] bg-[#3a3b40]"
-                }`}
-              />
-            </Tooltip.Trigger>
-            <Tooltip.Portal>
-              <Tooltip.Content sideOffset={6} className="z-50 rounded-lg bg-white px-2.5 py-1.5 text-xs font-medium text-ink shadow-lg">
-                {d.label}: {state}
-              </Tooltip.Content>
-            </Tooltip.Portal>
-          </Tooltip.Root>
-        );
-      })}
+    <div className="flex flex-col gap-1.5">
+      <div className="flex h-4 gap-1" role="group" aria-label="Key decisions">
+        {decisions.map((d, k) => {
+          const items = analysis.items.filter((i) => i.decisionKey === d.key);
+          const target = items.find((i) => i.status === "unclear") ?? items.find((i) => i.status === "confirmed") ?? items.find((i) => i.status === "missing");
+          const state = target?.status === "unclear" ? "Unclear" : target?.status === "confirmed" ? "Confirmed" : "Missing";
+          return (
+            <Tooltip.Root key={d.key}>
+              <Tooltip.Trigger asChild>
+                <motion.button
+                  type="button"
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: 1 }}
+                  transition={{ delay: k * 0.04 }}
+                  whileHover={{ scaleY: 1.5 }}
+                  style={{ originX: 0 }}
+                  onClick={() => target && onJump(`item-${target.id}`, target.id)}
+                  aria-label={`${d.label}: ${state}. Show this point`}
+                  className={`flex-1 cursor-pointer rounded-md transition-colors ${
+                    state === "Confirmed" ? "bg-[#7be0a0]" : state === "Unclear" ? "bg-[#ffd66b]" : "border border-dashed border-[#6b6e75] bg-[#3a3b40] hover:bg-[#4a4b52]"
+                  }`}
+                />
+              </Tooltip.Trigger>
+              <Tooltip.Portal>
+                <Tooltip.Content sideOffset={6} className="z-50 rounded-lg bg-white px-2.5 py-1.5 text-xs font-medium text-ink shadow-lg">
+                  {d.label}: {state} · click to see it
+                </Tooltip.Content>
+              </Tooltip.Portal>
+            </Tooltip.Root>
+          );
+        })}
+      </div>
+      <span className="text-[11px] text-[#9a9da5]">Tap a segment to jump to that point</span>
     </div>
   );
 }
 
 /* ---------------- Review tab ---------------- */
 
-function ReviewTab({ analysis, sources, onAnalysis, onNext }: { analysis: Analysis; sources: SourceDoc[]; onAnalysis: (a: Analysis) => void; onNext: () => void }) {
-  const [selected, setSelected] = useState<string | null>(null);
+function ReviewTab({
+  analysis,
+  sources,
+  selected,
+  setSelected,
+  onAnalysis,
+  onNext,
+}: {
+  analysis: Analysis;
+  sources: SourceDoc[];
+  selected: string | null;
+  setSelected: (id: string) => void;
+  onAnalysis: (a: Analysis) => void;
+  onNext: () => void;
+}) {
   const confirmed = analysis.items.filter((i) => i.status === "confirmed");
   const unclear = analysis.items.filter((i) => i.status === "unclear");
   const missing = analysis.items.filter((i) => i.status === "missing");
@@ -232,29 +270,40 @@ function ReviewTab({ analysis, sources, onAnalysis, onNext }: { analysis: Analys
       </section>
 
       <section className="flex flex-col gap-6">
-        <Group title="Confirmed" count={confirmed.length} dot="bg-[#1e9e57]" empty="Nothing in the request is stated clearly enough to confirm yet.">
+        <Group id="group-confirmed" title="Confirmed" count={confirmed.length} dot="bg-[#1e9e57]" empty="Nothing in the request is stated clearly enough to confirm yet.">
           <AnimatePresence initial={false}>
-            {confirmed.map((i) => (
-              <ItemCard key={i.id} item={i} sources={sources} selected={selected === i.id} onSelect={select} onRelabel={relabel} />
+            {confirmed.map((i, n) => (
+              <ItemCard key={i.id} n={n + 1} item={i} sources={sources} selected={selected === i.id} onSelect={select} onRelabel={relabel} />
             ))}
           </AnimatePresence>
         </Group>
-        <Group title="Unclear" count={unclear.length} dot="bg-[#e3a008]" empty="No vague wording found.">
+        <Group id="group-unclear" title="Unclear" count={unclear.length} dot="bg-[#e3a008]" empty="No vague wording found.">
           <AnimatePresence initial={false}>
-            {unclear.map((i) => (
-              <ItemCard key={i.id} item={i} sources={sources} selected={selected === i.id} onSelect={select} onRelabel={relabel} />
+            {unclear.map((i, n) => (
+              <ItemCard key={i.id} n={n + 1} item={i} sources={sources} selected={selected === i.id} onSelect={select} onRelabel={relabel} />
             ))}
           </AnimatePresence>
         </Group>
-        <Group title="Missing" count={missing.length} note="the request never mentions these" dot="border-2 border-dashed border-ink-3" empty="Every key decision is mentioned.">
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            {missing.map((m) => (
-              <motion.div layout key={m.id} className="rounded-2xl border-[1.5px] border-dashed border-[#b9bcc2] bg-[#fafaf8] px-4 py-3">
-                <div className="font-semibold">{m.title}</div>
-                <div className="text-sm text-ink-2">{m.question}</div>
-              </motion.div>
+        <Group id="group-missing" title="Missing" count={missing.length} note="the request never mentions these" dot="border-2 border-dashed border-ink-3" empty="Every key decision is mentioned.">
+          <ol className="flex flex-col gap-2">
+            {missing.map((m, n) => (
+              <motion.li
+                layout
+                key={m.id}
+                id={`item-${m.id}`}
+                onClick={() => setSelected(m.id)}
+                className={`flex scroll-mt-24 gap-3 rounded-2xl border-[1.5px] border-dashed px-4 py-3 transition-colors ${
+                  selected === m.id ? "border-ink bg-white" : "border-[#b9bcc2] bg-[#fafaf8]"
+                }`}
+              >
+                <Num n={n + 1} tone="missing" />
+                <span>
+                  <span className="block font-semibold">{m.title}</span>
+                  <span className="block text-sm text-ink-2">Ask: {m.question}</span>
+                </span>
+              </motion.li>
             ))}
-          </div>
+          </ol>
         </Group>
         <button onClick={onNext} className="group flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-ink px-6 font-semibold text-white transition-transform hover:-translate-y-px sm:w-auto sm:self-end">
           Build the brief <ArrowIcon className="h-[18px] w-[18px] text-lime" />
@@ -264,12 +313,34 @@ function ReviewTab({ analysis, sources, onAnalysis, onNext }: { analysis: Analys
   );
 }
 
-function Group({ title, note, dot, empty, count, children }: { title: string; note?: string; dot: string; empty: string; count: number; children: React.ReactNode }) {
+function Num({ n, tone }: { n: number; tone: "confirmed" | "unclear" | "missing" }) {
+  const cls = tone === "confirmed" ? "bg-ok-bg text-ok" : tone === "unclear" ? "bg-warn-bg text-warn" : "border border-dashed border-ink-3 text-ink-2";
+  return <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${cls}`}>{n}</span>;
+}
+
+function Group({
+  id,
+  title,
+  note,
+  dot,
+  empty,
+  count,
+  children,
+}: {
+  id: string;
+  title: string;
+  note?: string;
+  dot: string;
+  empty: string;
+  count: number;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="flex flex-col gap-2.5">
+    <div id={id} className="flex scroll-mt-6 flex-col gap-2.5">
       <h2 className="flex items-center gap-2 font-display text-[22px] font-bold tracking-tight">
         <span className={`h-2.5 w-2.5 rounded-full ${dot}`} />
         {title}
+        <span className="rounded-full bg-white px-2 py-0.5 font-sans text-sm font-semibold text-ink-2 ring-1 ring-line">{count}</span>
         {note && <span className="font-sans text-sm font-normal text-ink-3">· {note}</span>}
       </h2>
       {count > 0 ? children : <p className="text-sm text-ink-3">{empty}</p>}
@@ -278,12 +349,14 @@ function Group({ title, note, dot, empty, count, children }: { title: string; no
 }
 
 function ItemCard({
+  n,
   item,
   sources,
   selected,
   onSelect,
   onRelabel,
 }: {
+  n: number;
   item: Item;
   sources: SourceDoc[];
   selected: boolean;
@@ -301,11 +374,14 @@ function ItemCard({
       exit={{ opacity: 0, scale: 0.97 }}
       transition={{ duration: 0.2 }}
       onClick={() => onSelect(item.id)}
-      className={`group cursor-pointer overflow-hidden rounded-[20px] bg-white transition-[border-color,box-shadow] ${
+      className={`group scroll-mt-24 cursor-pointer overflow-hidden rounded-[20px] bg-white transition-[border-color,box-shadow] ${
         selected ? "shadow-card border-2 border-ink" : "border border-line hover:border-ink/40"
       }`}
     >
-      <div className="flex items-start gap-2 py-3 pl-4 pr-2">
+      <div className="flex items-start gap-3 py-3 pl-4 pr-2">
+        <span className="pt-0.5">
+          <Num n={n} tone={ok ? "confirmed" : "unclear"} />
+        </span>
         <button
           onClick={(e) => {
             e.stopPropagation();
@@ -630,4 +706,33 @@ function QuestionsTab({ questions, onQuestions, copy }: { questions: Question[];
       )}
     </section>
   );
+}
+
+/** Clipboard API first; falls back to a hidden textarea where the API is blocked (embedded views, older browsers). */
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    /* fall through */
+  }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.top = "0";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
 }

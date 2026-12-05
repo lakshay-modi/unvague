@@ -11,10 +11,10 @@ export function Logo({ onClick }: { onClick?: () => void }) {
   );
 }
 
-/** Sticky top bar. `onNew` shows a "New request" button (hidden on the home screen). */
+/** Top bar (scrolls with the page). `onNew` shows a "New request" button (hidden on the home screen). */
 export function Header({ onHome, onNew }: { onHome: () => void; onNew?: () => void }) {
   return (
-    <header className="no-print sticky top-0 z-40 border-b border-line/60 bg-paper/90 backdrop-blur-md">
+    <header className="no-print relative z-40">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3 sm:px-8">
         <Logo onClick={onHome} />
         <nav className="flex items-center gap-1">

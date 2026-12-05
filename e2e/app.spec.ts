@@ -33,6 +33,13 @@ test("paste → review → brief → questions, rules only", async ({ page }) =>
   await expect(page.getByText("“website for our café”").first()).toBeVisible();
   await expectNoSeriousA11yIssues(page);
 
+  // Meter segments jump to their point.
+  const seg = page.getByRole("button", { name: /Budget: Confirmed\. Show this point/ });
+  await seg.click();
+  await expect(page.locator(".border-2.border-ink").first()).toBeInViewport();
+  await page.getByRole("button", { name: /\d+ Missing/ }).click();
+  await expect(page.getByRole("heading", { name: /Missing/ })).toBeInViewport();
+
   // Relabel a point via the ⋯ menu
   const firstMenu = page.getByRole("button", { name: /^Change label for/ }).first();
   await firstMenu.click();
@@ -59,6 +66,23 @@ test("paste → review → brief → questions, rules only", async ({ page }) =>
   await expect(page.getByRole("heading", { name: "Ask the client" })).toBeVisible();
   await expect(page.getByRole("listitem").first()).toBeVisible();
   await expectNoSeriousA11yIssues(page);
+
+  // Copy works, with or without the Clipboard API.
+  await page.getByRole("button", { name: "Copy for WhatsApp" }).click();
+  await expect(page.getByRole("status")).toHaveText("Copied for WhatsApp");
+  await page.waitForTimeout(2400);
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true }));
+  await page.getByRole("button", { name: "Copy for email" }).click();
+  await expect(page.getByRole("status")).toHaveText("Copied for email");
+});
+
+test("home has no footer strip and the header scrolls away", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("footer")).toHaveCount(0);
+  await expect(page.getByText("Source code")).toHaveCount(0);
+  await page.mouse.wheel(0, 1500);
+  await page.waitForTimeout(400);
+  await expect(page.getByRole("link", { name: "How it works" }).first()).not.toBeInViewport();
 });
 
 test("how-it-works page shows measured accuracy", async ({ page }) => {
