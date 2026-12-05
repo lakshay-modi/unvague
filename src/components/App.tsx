@@ -31,6 +31,8 @@ function titleFor(sources: SourceDoc[]): string {
   return t.length > 60 ? `${t.slice(0, 57)}…` : t;
 }
 
+const AI_TIMEOUT_MS = 25_000;
+
 export default function App() {
   const [view, setView] = useState<View>("input");
   const [text, setText] = useState("");
@@ -153,17 +155,27 @@ export default function App() {
 
       let ai: AiResult | null = null;
       let note: string | undefined;
+      // A slow or hung AI must not keep people waiting: after 25 s, use the rules alone.
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), AI_TIMEOUT_MS);
       try {
         const res = await fetch("/api/analyze", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ sources: masked }),
+          signal: ctrl.signal,
         });
         const data = await res.json().catch(() => ({}));
         if (res.ok && data.result) ai = data.result as AiResult;
         else note = data.message || "AI unavailable. Read by rules only.";
       } catch {
-        note = "You seem to be offline. Read by rules only.";
+        note = ctrl.signal.aborted
+          ? "The AI took too long, so this was read by rules only."
+          : navigator.onLine === false
+            ? "You seem to be offline. Read by rules only."
+            : "Couldn’t reach the AI. Read by rules only.";
+      } finally {
+        clearTimeout(timer);
       }
 
       const analysis = buildAnalysis(sources, ai, maskMap, note);
