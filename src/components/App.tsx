@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MAX_TOTAL_CHARS } from "@/lib/ai/schema";
 import { buildAnalysis, type AiResult } from "@/lib/engine/analyze";
 import { buildBrief } from "@/lib/engine/brief";
@@ -42,6 +42,8 @@ export default function App() {
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [error, setError] = useState<string | undefined>();
   const [analyzingText, setAnalyzingText] = useState("");
+  // Bumped whenever the user leaves the reading screen, so a late result doesn't pull them back.
+  const run = useRef(0);
 
   useEffect(() => {
     listDrafts().then(setDrafts);
@@ -52,6 +54,7 @@ export default function App() {
     if (!history.state?.view)
       history.replaceState({ view: "input" }, "", location.pathname);
     const onPop = async (e: PopStateEvent) => {
+      run.current++;
       const st = e.state as { view?: View; draftId?: string } | null;
       if (st?.view === "review" && st.draftId) {
         const d = await loadDraft(st.draftId);
@@ -146,6 +149,7 @@ export default function App() {
       setView("analyzing");
       window.scrollTo({ top: 0 });
       const started = Date.now();
+      const myRun = ++run.current;
       let maskMap: Record<string, string> = {};
       const masked = sources.map((s) => {
         const m = maskText(s.text, maskMap);
@@ -194,8 +198,10 @@ export default function App() {
         questions: analysis.questions,
       };
       await saveDraft(d);
-      showReview(d);
       setDrafts(await listDrafts());
+      // The user went elsewhere while we were reading: keep the draft, don't jump.
+      if (myRun !== run.current) return;
+      showReview(d);
     },
     [showReview],
   );
@@ -227,6 +233,7 @@ export default function App() {
   };
 
   const goHome = () => {
+    run.current++;
     if (view !== "input")
       history.pushState({ view: "input" }, "", location.pathname);
     setView("input");
