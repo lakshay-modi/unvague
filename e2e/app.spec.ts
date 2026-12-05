@@ -153,3 +153,11 @@ test.describe("dark theme", () => {
     await page.evaluate(() => localStorage.getItem("unvague-theme")).then((v) => expect(v).toBe("light"));
   });
 });
+
+test("unknown pages show the branded 404", async ({ page }) => {
+  const res = await page.goto("/does-not-exist");
+  expect(res?.status()).toBe(404);
+  await expect(page.getByRole("heading", { name: /This page is unclear/ })).toBeVisible();
+  await page.getByRole("link", { name: "Paste a request" }).click();
+  await expect(page.getByLabel("Client request")).toBeVisible();
+});
