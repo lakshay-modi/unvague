@@ -19,6 +19,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Security audit (production dependencies)
+        run: npm audit --omit=dev --audit-level=high
       - name: Type-check
         run: npx tsc --noEmit
       - name: Lint
