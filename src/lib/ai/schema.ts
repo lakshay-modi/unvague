@@ -35,7 +35,7 @@ export const requestSchema = z.object({
     .max(6),
 });
 
-export const MAX_TOTAL_CHARS = 15000;
+export { MAX_TOTAL_CHARS } from "../limits";
 
 export const SYSTEM_PROMPT = `You review a client's project request for a freelancer. You extract only what the client actually wrote.
 
