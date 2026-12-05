@@ -14,7 +14,11 @@ Built by Team O(1) (Lakshay Modi) for CodeCrafters India 2026, during the offici
 - Phrases that pull against each other ("simple" + "online booking") are called out.
 - The editable brief is built only from Confirmed points; the rest reads *To be confirmed*.
 - A prioritised list of questions, ready to copy for WhatsApp or email.
-- Drafts are saved only in your browser (IndexedDB). No accounts, no database.
+- Drafts are saved only in your browser (IndexedDB). No accounts, no database. Deleted drafts can be restored with Undo.
+- Tap any segment of the clarity meter to jump to that point; points are numbered in each group.
+- Light and dark themes (follows your device, remembers your choice).
+- Long pastes become an attached text file instead of being cut off; a slow AI times out after 25 s and the rules take over.
+- Works on phones, can be added to the home screen, and shows a branded preview card when the link is shared.
 
 ## How it works
 
@@ -23,6 +27,8 @@ Built by Team O(1) (Lakshay Modi) for CodeCrafters India 2026, during the offici
 3. `/api/analyze` asks an open model on Groq (free tier) for confirmed and unclear points with exact quotes, using a Zod schema via the Vercel AI SDK. Cloudflare Workers AI is the fallback.
 4. In the browser, the rules engine adds vague-word flags, checklist gaps and tensions, and the **quote checker** verifies every AI quote against the original text.
 5. If no AI is available, Unvague still works on rules alone.
+
+The home page loads about 237 KB of JavaScript (gzip); the review screens, the TipTap editor and the analysis engine load on demand.
 
 ## Run locally
 
