@@ -161,3 +161,17 @@ test("unknown pages show the branded 404", async ({ page }) => {
   await page.getByRole("link", { name: "Paste a request" }).click();
   await expect(page.getByLabel("Client request")).toBeVisible();
 });
+
+test("a very long paste becomes an attached text file instead of being cut off", async ({ page }) => {
+  await page.goto("/");
+  const long = "We need a website for our coaching institute with course pages and fee details. ".repeat(100);
+  await page.getByLabel("Client request").focus();
+  await page.evaluate((text) => {
+    const dt = new DataTransfer();
+    dt.setData("text/plain", text);
+    document.getElementById("req")!.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+  }, long);
+  await expect(page.getByText("Pasted text 1.txt")).toBeVisible();
+  await expect(page.getByText(/added as a text file. Nothing was cut off/)).toBeVisible();
+  await expect(page.getByLabel("Client request")).toHaveValue("");
+});

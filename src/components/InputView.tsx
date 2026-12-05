@@ -75,6 +75,7 @@ export function InputView(props: {
     target: string;
   } | null>(null);
   const [drag, setDrag] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
   const [picked, setPicked] = useState<number | null>(() => {
     const i = SAMPLES.findIndex((s) => s.text === props.text);
     return i >= 0 ? i : null;
@@ -270,8 +271,21 @@ export function InputView(props: {
                 maxLength={MAX_TEXT}
                 onChange={(e) => {
                   stopTyping();
+                  setNote(null);
                   props.setText(e.target.value);
                   setPicked(null);
+                }}
+                onPaste={(e) => {
+                  // Long chats would be cut at the box limit: attach them as a text file instead.
+                  const pasted = e.clipboardData.getData("text/plain");
+                  const el = e.currentTarget;
+                  const after = props.text.length - (el.selectionEnd - el.selectionStart) + pasted.length;
+                  if (after <= MAX_TEXT || props.files.length >= MAX_FILES) return;
+                  e.preventDefault();
+                  stopTyping();
+                  const n = props.files.filter((f) => f.name.startsWith("Pasted text")).length + 1;
+                  props.onAddFiles([new File([pasted], `Pasted text ${n}.txt`, { type: "text/plain" })]);
+                  setNote(`That paste was longer than ${MAX_TEXT.toLocaleString("en-IN")} characters, so it was added as a text file. Nothing was cut off.`);
                 }}
                 onKeyDown={(e) => {
                   if (
@@ -285,6 +299,11 @@ export function InputView(props: {
                 placeholder="Paste a client message, email or WhatsApp chat… or drop screenshots, PDFs and Word files here."
                 className="block min-h-[160px] w-full resize-y bg-transparent px-5 pb-4 pt-2 text-lg leading-relaxed text-ink caret-[#b07d00] outline-none placeholder:text-[#9a8a55] dark:placeholder:text-[#9a8f6a] focus-visible:outline-none sm:text-xl"
               />
+              {(note || props.text.length >= MAX_TEXT) && (
+                <p role="status" className="mx-5 mb-4 rounded-xl bg-warn-bg px-3 py-2 text-sm text-warn">
+                  {note ?? `The box holds ${MAX_TEXT.toLocaleString("en-IN")} characters. For longer chats, save them as a .txt file and attach it.`}
+                </p>
+              )}
             </div>
           </div>
 
