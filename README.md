@@ -37,7 +37,7 @@ npm test
 
 | Name | Required | Notes |
 | --- | --- | --- |
-| `GROQ_API_KEY` | Recommended | Free key from console.groq.com. Without it, rules-only mode. |
+| `GROQ_API_KEY` | Recommended | Free key from console.groq.com (`Groq_API` also accepted). Without it, rules-only mode. |
 | `GROQ_MODELS` | No | Comma list, default `openai/gpt-oss-120b,openai/gpt-oss-20b` |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | No | Free Workers AI fallback |
 | `CLOUDFLARE_MODEL` | No | Default `@cf/meta/llama-3.3-70b-instruct-fp8-fast` |

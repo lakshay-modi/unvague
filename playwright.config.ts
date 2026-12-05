@@ -23,6 +23,6 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
     // No AI keys in tests: the app must work on rules alone.
-    env: { GROQ_API_KEY: "", CLOUDFLARE_API_TOKEN: "" },
+    env: { GROQ_API_KEY: "", Groq_API: "", GROQ_API: "", CLOUDFLARE_API_TOKEN: "" },
   },
 });

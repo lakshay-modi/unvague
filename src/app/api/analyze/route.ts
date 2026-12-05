@@ -4,6 +4,9 @@ import { buildPrompt, runModel } from "@/lib/ai/run";
 import { MAX_TOTAL_CHARS, requestSchema } from "@/lib/ai/schema";
 import type { AiResult } from "@/lib/engine/analyze";
 
+/** Accept the documented name and the name used in the Vercel dashboard. */
+const groqKey = () => process.env.GROQ_API_KEY || process.env.Groq_API || process.env.GROQ_API || undefined;
+
 export const maxDuration = 60;
 
 // Best-effort per-instance rate limit: 8 reviews per minute per IP.
@@ -21,8 +24,8 @@ type Attempt = { name: string; run: () => Promise<AiResult> };
 
 function attempts(prompt: string): Attempt[] {
   const list: Attempt[] = [];
-  if (process.env.GROQ_API_KEY) {
-    const groq = createGroq({ apiKey: process.env.GROQ_API_KEY });
+  if (groqKey()) {
+    const groq = createGroq({ apiKey: groqKey() });
     const models = (process.env.GROQ_MODELS ?? "openai/gpt-oss-120b,openai/gpt-oss-20b")
       .split(",")
       .map((m) => m.trim())
@@ -46,7 +49,7 @@ function attempts(prompt: string): Attempt[] {
 
 export async function GET() {
   // Lets the app show whether AI is switched on, without exposing any key.
-  return Response.json({ ai: !!process.env.GROQ_API_KEY || !!(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN) });
+  return Response.json({ ai: !!groqKey() || !!(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN) });
 }
 
 export async function POST(req: Request) {
