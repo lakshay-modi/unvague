@@ -229,6 +229,7 @@ export function ReviewView({
               )}
               onBrief={(b) => onChange({ ...draft, brief: b })}
               copy={copy}
+              copied={toast}
             />
           </div>
         )}
@@ -239,6 +240,7 @@ export function ReviewView({
                 questions={questions}
                 onQuestions={(q) => onChange({ ...draft, questions: q })}
                 copy={copy}
+                copied={toast}
               />
               <NextStep
                 onGo={onGoStep}
@@ -963,6 +965,7 @@ function BriefTab({
   asks,
   onBrief,
   copy,
+  copied,
 }: {
   onNext: () => void;
   onGoStep: (k: number) => void;
@@ -972,6 +975,7 @@ function BriefTab({
   asks: Record<string, string>;
   onBrief: (b: Brief) => void;
   copy: (t: string, label: string) => void;
+  copied: string | null;
 }) {
   const [showReceipts, setShowReceipts] = useState(true);
   return (
@@ -1111,7 +1115,8 @@ function BriefTab({
             }
             className="flex min-h-11 items-center gap-2 rounded-2xl bg-ink px-5 text-sm font-semibold text-white"
           >
-            <CopyIcon className="h-4 w-4" /> Copy brief
+            {copied === "Brief copied" ? <CheckIcon className="h-4 w-4" /> : <CopyIcon className="h-4 w-4" />}
+            {copied === "Brief copied" ? "Copied" : "Copy brief"}
           </button>
           <button
             onClick={() => window.print()}
@@ -1153,10 +1158,12 @@ function QuestionsTab({
   questions,
   onQuestions,
   copy,
+  copied,
 }: {
   questions: Question[];
   onQuestions: (q: Question[]) => void;
   copy: (t: string, label: string) => void;
+  copied: string | null;
 }) {
   const wa = `https://wa.me/?text=${encodeURIComponent(questionsToText(questions, "whatsapp"))}`;
   return (
@@ -1240,7 +1247,8 @@ function QuestionsTab({
             }
             className="flex min-h-12 w-full items-center justify-center sm:w-auto gap-2 rounded-2xl bg-lime px-5 font-semibold text-ink"
           >
-            <CopyIcon className="h-4 w-4" /> Copy for WhatsApp
+            {copied === "Copied for WhatsApp" ? <CheckIcon className="h-4 w-4" /> : <CopyIcon className="h-4 w-4" />}
+            {copied === "Copied for WhatsApp" ? "Copied" : "Copy for WhatsApp"}
           </button>
           <button
             onClick={() =>
@@ -1248,7 +1256,8 @@ function QuestionsTab({
             }
             className="flex min-h-12 w-full items-center justify-center sm:w-auto gap-2 rounded-2xl border border-[#3a3b40] px-5 font-medium"
           >
-            <CopyIcon className="h-4 w-4" /> Copy for email
+            {copied === "Copied for email" ? <CheckIcon className="h-4 w-4" /> : <CopyIcon className="h-4 w-4" />}
+            {copied === "Copied for email" ? "Copied" : "Copy for email"}
           </button>
           <a
             href={wa}
