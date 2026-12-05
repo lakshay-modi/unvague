@@ -190,3 +190,35 @@ test("cancelling while reading returns to the request with the text kept", async
   // The late result must not pull the user to the review.
   await expect(page.getByLabel("Client request")).toBeVisible();
 });
+
+test("a deleted draft can be restored with Undo", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Client request").fill("Need a logo for my bakery by 20 December.");
+  await page.getByRole("button", { name: "Review request" }).click();
+  await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "New request", exact: false }).first().click();
+  await page.getByRole("button", { name: /Delete draft/ }).first().click();
+  await expect(page.getByText("Draft deleted")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Delete draft/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("button", { name: /Delete draft/ })).toHaveCount(1);
+});
+
+test("no screen scrolls sideways, even with a long draft title", async ({ page }) => {
+  const fits = async () => {
+    const [sw, iw] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+    expect(sw).toBeLessThanOrEqual(iw);
+  };
+  await page.goto("/");
+  await page.getByLabel("Client request").fill("Supercalifragilistic-website-for-my-extraordinarily-long-named-boutique-business please, by 20 December.");
+  await page.getByRole("button", { name: "Review request" }).click();
+  await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+  await fits();
+  await page.getByRole("button", { name: "Build the brief", exact: true }).click();
+  await fits();
+  await page.getByRole("button", { name: "Go to questions", exact: true }).click();
+  await fits();
+  await page.getByRole("button", { name: "New request" }).first().click();
+  await expect(page.getByRole("button", { name: /Delete draft/ })).toBeVisible();
+  await fits();
+});

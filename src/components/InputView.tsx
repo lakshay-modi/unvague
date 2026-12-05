@@ -513,7 +513,7 @@ function Drafts({
       <h2 className="mb-3 font-display text-xl font-bold tracking-tight">
         Pick up where you left off
       </h2>
-      <ul className="grid gap-2.5 sm:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         <AnimatePresence initial={false}>
           {drafts.slice(0, 6).map((d) => {
             const pct = Math.round(
@@ -524,7 +524,7 @@ function Drafts({
                 layout
                 key={d.id}
                 exit={{ opacity: 0, scale: 0.96 }}
-                className="group flex items-center gap-3 rounded-2xl border border-line bg-white p-3 transition-colors hover:border-ink"
+                className="group flex min-w-0 items-center gap-3 rounded-2xl border border-line bg-white p-3 transition-colors hover:border-ink"
               >
                 <button
                   onClick={() => onOpen(d)}
