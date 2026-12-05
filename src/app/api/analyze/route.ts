@@ -53,11 +53,6 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  if (rateLimited(ip)) {
-    return Response.json({ error: "rate_limited", message: "Too many reviews in a minute. Read by rules only for now." }, { status: 429 });
-  }
-
   let body: unknown;
   try {
     body = await req.json();
@@ -72,6 +67,12 @@ export async function POST(req: Request) {
   const list = attempts(buildPrompt(parsed.data.sources));
   if (list.length === 0) {
     return Response.json({ error: "no_ai", message: "AI is not switched on yet. Read by rules only." }, { status: 503 });
+  }
+
+  // Only requests that will actually use the free AI quota count toward the per-minute limit.
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (rateLimited(ip)) {
+    return Response.json({ error: "rate_limited", message: "Too many reviews in a minute. Read by rules only for now." }, { status: 429 });
   }
 
   const errors: string[] = [];
