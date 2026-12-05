@@ -122,6 +122,12 @@ export function InputView(props: {
 
   return (
     <main className="relative">
+      <a
+        href="#req"
+        className="sr-only z-50 rounded-xl bg-ink px-4 py-3 font-semibold text-white focus:not-sr-only focus:absolute focus:left-4 focus:top-4"
+      >
+        Skip to the request box
+      </a>
       {/* atmosphere */}
       <div
         aria-hidden
@@ -398,6 +404,11 @@ export function InputView(props: {
               className="group flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-2xl bg-ink px-6 text-base font-semibold text-white transition-[opacity,transform] hover:-translate-y-px disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:translate-y-0 sm:w-auto"
             >
               {reading ? "Reading files…" : "Review request"}
+              {!reading && (
+                <kbd className="hidden rounded-md border border-white/25 px-1.5 py-0.5 font-mono text-[11px] font-medium text-white/70 lg:inline">
+                  Ctrl ↵
+                </kbd>
+              )}
               <ArrowIcon className="h-[18px] w-[18px] text-lime transition-transform group-hover:translate-x-0.5" />
             </motion.button>
           </div>
