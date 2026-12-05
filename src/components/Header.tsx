@@ -41,6 +41,7 @@ export function Header({
           {onNew && (
             <button
               onClick={onNew}
+              aria-label="New request"
               className="flex min-h-10 items-center gap-1.5 rounded-full bg-ink px-3.5 text-sm sm:px-4 font-semibold text-white transition-transform hover:-translate-y-px"
             >
               <span aria-hidden className="text-lg leading-none text-lime">

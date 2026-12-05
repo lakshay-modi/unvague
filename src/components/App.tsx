@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { AiResult } from "@/lib/engine/analyze";
@@ -46,6 +46,8 @@ export default function App() {
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [error, setError] = useState<string | undefined>();
   const [analyzingText, setAnalyzingText] = useState("");
+  const [deleted, setDeleted] = useState<Draft | null>(null);
+  const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Bumped whenever the user leaves the reading screen, so a late result doesn't pull them back.
   const run = useRef(0);
 
@@ -280,8 +282,14 @@ export default function App() {
           drafts={drafts}
           onOpenDraft={showReview}
           onDeleteDraft={async (id) => {
+            const gone = drafts.find((d) => d.id === id);
             await deleteDraft(id);
             setDrafts(await listDrafts());
+            if (gone) {
+              if (undoTimer.current) clearTimeout(undoTimer.current);
+              setDeleted(gone);
+              undoTimer.current = setTimeout(() => setDeleted(null), 6000);
+            }
           }}
           error={error}
         />
@@ -303,6 +311,29 @@ export default function App() {
           onContinue={() => analyze(pending.filter((p) => p.text.trim()))}
         />
       )}
+      <AnimatePresence>
+        {deleted && view === "input" && (
+          <motion.div
+            role="status"
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 16 }}
+            className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 rounded-full bg-ink py-2 pl-5 pr-2 text-sm font-medium text-white shadow-lg"
+          >
+            Draft deleted
+            <button
+              onClick={async () => {
+                await saveDraft(deleted);
+                setDrafts(await listDrafts());
+                setDeleted(null);
+              }}
+              className="min-h-9 rounded-full bg-lime px-4 font-semibold text-ink"
+            >
+              Undo
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
       {view === "analyzing" && <Analyzing text={analyzingText} onCancel={goHome} />}
       {view === "review" && draft && (
         <ReviewView draft={draft} onChange={updateDraft} onNew={startNew} />
