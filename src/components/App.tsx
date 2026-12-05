@@ -2,10 +2,9 @@
 
 import { motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MAX_TOTAL_CHARS } from "@/lib/ai/schema";
-import { buildAnalysis, type AiResult } from "@/lib/engine/analyze";
-import { buildBrief } from "@/lib/engine/brief";
-import { maskText } from "@/lib/engine/mask";
+import dynamic from "next/dynamic";
+import type { AiResult } from "@/lib/engine/analyze";
+import { MAX_TOTAL_CHARS } from "@/lib/limits";
 import type { SourceDoc } from "@/lib/engine/types";
 import {
   deleteDraft,
@@ -15,10 +14,15 @@ import {
   type Draft,
 } from "@/lib/drafts";
 import { extractFile, kindOf, MAX_FILES } from "@/lib/extract";
-import { ConfirmView } from "./ConfirmView";
 import { Header } from "./Header";
 import { InputView, type FileEntry } from "./InputView";
-import { ReviewView } from "./ReviewView";
+
+// Loaded only when needed, so the home page stays light.
+const loadReview = () => import("./ReviewView");
+const loadConfirm = () => import("./ConfirmView");
+const loadEngine = () => Promise.all([import("@/lib/engine/analyze"), import("@/lib/engine/brief"), import("@/lib/engine/mask")]);
+const ReviewView = dynamic(() => loadReview().then((m) => m.ReviewView));
+const ConfirmView = dynamic(() => loadConfirm().then((m) => m.ConfirmView));
 
 type View = "input" | "confirm" | "analyzing" | "review";
 
@@ -47,6 +51,14 @@ export default function App() {
 
   useEffect(() => {
     listDrafts().then(setDrafts);
+    // Fetch the review code in the background once the page is idle, so "Review request" feels instant.
+    const warm = () => {
+      loadEngine();
+      loadReview();
+    };
+    const w = window as Window & { requestIdleCallback?: (cb: () => void) => number };
+    if (w.requestIdleCallback) w.requestIdleCallback(warm);
+    else setTimeout(warm, 1500);
   }, []);
 
   // Keep the browser's back and forward buttons inside the app.
@@ -150,6 +162,7 @@ export default function App() {
       window.scrollTo({ top: 0 });
       const started = Date.now();
       const myRun = ++run.current;
+      const [{ buildAnalysis }, { buildBrief }, { maskText }] = await loadEngine();
       let maskMap: Record<string, string> = {};
       const masked = sources.map((s) => {
         const m = maskText(s.text, maskMap);
