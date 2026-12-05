@@ -175,3 +175,18 @@ test("a very long paste becomes an attached text file instead of being cut off",
   await expect(page.getByText(/added as a text file. Nothing was cut off/)).toBeVisible();
   await expect(page.getByLabel("Client request")).toHaveValue("");
 });
+
+test("cancelling while reading returns to the request with the text kept", async ({ page }) => {
+  await page.route("**/api/analyze", async (route) => {
+    if (route.request().method() === "POST") await new Promise((r) => setTimeout(r, 3000));
+    await route.fallback();
+  });
+  await page.goto("/");
+  await page.getByLabel("Client request").fill("Need a logo for my bakery.");
+  await page.getByRole("button", { name: "Review request" }).click();
+  await page.getByRole("button", { name: "Cancel and edit the request" }).click();
+  await expect(page.getByLabel("Client request")).toHaveValue("Need a logo for my bakery.");
+  await page.waitForTimeout(3500);
+  // The late result must not pull the user to the review.
+  await expect(page.getByLabel("Client request")).toBeVisible();
+});

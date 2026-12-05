@@ -290,7 +290,7 @@ export default function App() {
           onContinue={() => analyze(pending.filter((p) => p.text.trim()))}
         />
       )}
-      {view === "analyzing" && <Analyzing text={analyzingText} />}
+      {view === "analyzing" && <Analyzing text={analyzingText} onCancel={goHome} />}
       {view === "review" && draft && (
         <ReviewView draft={draft} onChange={updateDraft} onNew={startNew} />
       )}
@@ -298,7 +298,7 @@ export default function App() {
   );
 }
 
-function Analyzing({ text }: { text: string }) {
+function Analyzing({ text, onCancel }: { text: string; onCancel: () => void }) {
   const steps = [
     "Masking phone numbers and emails",
     "Reading every line",
@@ -349,6 +349,12 @@ function Analyzing({ text }: { text: string }) {
           </motion.li>
         ))}
       </ul>
+      <button
+        onClick={onCancel}
+        className="min-h-11 rounded-2xl border border-line bg-white px-5 text-sm font-medium text-ink-2 transition-colors hover:border-ink hover:text-ink"
+      >
+        Cancel and edit the request
+      </button>
     </main>
   );
 }
