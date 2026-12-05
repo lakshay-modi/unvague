@@ -1195,7 +1195,7 @@ function QuestionsTab({
                 </label>
                 <textarea
                   id={`q-${q.id}`}
-                  rows={2}
+                  rows={Math.max(2, Math.ceil(q.text.length / 34))} // fallback where CSS field-sizing is unsupported (Safari, Firefox)
                   value={q.text}
                   onChange={(e) =>
                     onQuestions(
