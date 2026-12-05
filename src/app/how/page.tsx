@@ -5,7 +5,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import results from "@/data/eval-results.json";
 
 export const metadata: Metadata = {
-  title: "How Unvague works, and its limits",
+  title: "How it works and its limits",
   description:
     "How Unvague reads a client request, how accurate it is on a labelled test set, and what it cannot do.",
 };

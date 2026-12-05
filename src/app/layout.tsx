@@ -2,10 +2,24 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { THEME_SCRIPT } from "@/components/ThemeToggle";
 
+const SITE_URL = "https://unvague.vercel.app";
+const DESCRIPTION =
+  "Paste a client request and get a draft brief where every line quotes the client's exact words. Unclear and missing decisions become questions to send back.";
+
 export const metadata: Metadata = {
-  title: "Unvague · Clear briefs. Zero guesswork.",
-  description:
-    "Paste a client request and get a draft brief where every line quotes the client's exact words. Unclear and missing decisions become questions to send back.",
+  metadataBase: new URL(SITE_URL),
+  title: { default: "Unvague · Clear briefs. Zero guesswork.", template: "%s · Unvague" },
+  applicationName: "Unvague",
+  openGraph: {
+    type: "website",
+    url: SITE_URL,
+    siteName: "Unvague",
+    title: "Unvague · Clear briefs. Zero guesswork.",
+    description: DESCRIPTION,
+    locale: "en_IN",
+  },
+  twitter: { card: "summary_large_image", title: "Unvague · Clear briefs. Zero guesswork.", description: DESCRIPTION },
+  description: DESCRIPTION,
 };
 
 export const viewport: Viewport = {
