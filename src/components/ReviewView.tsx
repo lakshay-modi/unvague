@@ -281,9 +281,10 @@ function CountUp({ value, className }: { value: number; className?: string }) {
   useEffect(() => {
     const start = from.current;
     const t0 = performance.now();
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     let raf = 0;
     const tick = (now: number) => {
-      const k = Math.min(1, (now - t0) / 700);
+      const k = still ? 1 : Math.min(1, (now - t0) / 700);
       const eased = 1 - Math.pow(1 - k, 3);
       const v = Math.round(start + (value - start) * eased);
       setShown(v);

@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { AiResult } from "@/lib/engine/analyze";
@@ -20,7 +20,12 @@ import { InputView, type FileEntry } from "./InputView";
 // Loaded only when needed, so the home page stays light.
 const loadReview = () => import("./ReviewView");
 const loadConfirm = () => import("./ConfirmView");
-const loadEngine = () => Promise.all([import("@/lib/engine/analyze"), import("@/lib/engine/brief"), import("@/lib/engine/mask")]);
+const loadEngine = () =>
+  Promise.all([
+    import("@/lib/engine/analyze"),
+    import("@/lib/engine/brief"),
+    import("@/lib/engine/mask"),
+  ]);
 const ReviewView = dynamic(() => loadReview().then((m) => m.ReviewView));
 const ConfirmView = dynamic(() => loadConfirm().then((m) => m.ConfirmView));
 
@@ -58,7 +63,9 @@ export default function App() {
       loadEngine();
       loadReview();
     };
-    const w = window as Window & { requestIdleCallback?: (cb: () => void) => number };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void) => number;
+    };
     if (w.requestIdleCallback) w.requestIdleCallback(warm);
     else setTimeout(warm, 1500);
   }, []);
@@ -164,7 +171,8 @@ export default function App() {
       window.scrollTo({ top: 0 });
       const started = Date.now();
       const myRun = ++run.current;
-      const [{ buildAnalysis }, { buildBrief }, { maskText }] = await loadEngine();
+      const [{ buildAnalysis }, { buildBrief }, { maskText }] =
+        await loadEngine();
       let maskMap: Record<string, string> = {};
       const masked = sources.map((s) => {
         const m = maskText(s.text, maskMap);
@@ -269,76 +277,89 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen">
-      <Header onHome={goHome} onNew={view === "input" ? undefined : startNew} />
-      {view === "input" && (
-        <InputView
-          text={text}
-          setText={setText}
-          files={files}
-          onAddFiles={addFiles}
-          onRemoveFile={(id) => setFiles((fs) => fs.filter((f) => f.id !== id))}
-          onSubmit={submit}
-          drafts={drafts}
-          onOpenDraft={showReview}
-          onDeleteDraft={async (id) => {
-            const gone = drafts.find((d) => d.id === id);
-            await deleteDraft(id);
-            setDrafts(await listDrafts());
-            if (gone) {
-              if (undoTimer.current) clearTimeout(undoTimer.current);
-              setDeleted(gone);
-              undoTimer.current = setTimeout(() => setDeleted(null), 6000);
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen">
+        <Header
+          onHome={goHome}
+          onNew={view === "input" ? undefined : startNew}
+        />
+        {view === "input" && (
+          <InputView
+            text={text}
+            setText={setText}
+            files={files}
+            onAddFiles={addFiles}
+            onRemoveFile={(id) =>
+              setFiles((fs) => fs.filter((f) => f.id !== id))
             }
-          }}
-          error={error}
-        />
-      )}
-      {view === "confirm" && (
-        <ConfirmView
-          sources={pending}
-          totalLimit={MAX_TOTAL_CHARS}
-          onChange={(id, t) =>
-            setPending((ps) =>
-              ps.map((p) =>
-                p.id === id
-                  ? { ...p, text: t, pages: t === p.text ? p.pages : undefined }
-                  : p,
-              ),
-            )
-          }
-          onBack={() => history.back()}
-          onContinue={() => analyze(pending.filter((p) => p.text.trim()))}
-        />
-      )}
-      <AnimatePresence>
-        {deleted && view === "input" && (
-          <motion.div
-            role="status"
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 16 }}
-            className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 rounded-full bg-ink py-2 pl-5 pr-2 text-sm font-medium text-white shadow-lg"
-          >
-            Draft deleted
-            <button
-              onClick={async () => {
-                await saveDraft(deleted);
-                setDrafts(await listDrafts());
-                setDeleted(null);
-              }}
-              className="min-h-9 rounded-full bg-lime px-4 font-semibold text-ink"
-            >
-              Undo
-            </button>
-          </motion.div>
+            onSubmit={submit}
+            drafts={drafts}
+            onOpenDraft={showReview}
+            onDeleteDraft={async (id) => {
+              const gone = drafts.find((d) => d.id === id);
+              await deleteDraft(id);
+              setDrafts(await listDrafts());
+              if (gone) {
+                if (undoTimer.current) clearTimeout(undoTimer.current);
+                setDeleted(gone);
+                undoTimer.current = setTimeout(() => setDeleted(null), 6000);
+              }
+            }}
+            error={error}
+          />
         )}
-      </AnimatePresence>
-      {view === "analyzing" && <Analyzing text={analyzingText} onCancel={goHome} />}
-      {view === "review" && draft && (
-        <ReviewView draft={draft} onChange={updateDraft} onNew={startNew} />
-      )}
-    </div>
+        {view === "confirm" && (
+          <ConfirmView
+            sources={pending}
+            totalLimit={MAX_TOTAL_CHARS}
+            onChange={(id, t) =>
+              setPending((ps) =>
+                ps.map((p) =>
+                  p.id === id
+                    ? {
+                        ...p,
+                        text: t,
+                        pages: t === p.text ? p.pages : undefined,
+                      }
+                    : p,
+                ),
+              )
+            }
+            onBack={() => history.back()}
+            onContinue={() => analyze(pending.filter((p) => p.text.trim()))}
+          />
+        )}
+        <AnimatePresence>
+          {deleted && view === "input" && (
+            <motion.div
+              role="status"
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 16 }}
+              className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 rounded-full bg-ink py-2 pl-5 pr-2 text-sm font-medium text-white shadow-lg"
+            >
+              Draft deleted
+              <button
+                onClick={async () => {
+                  await saveDraft(deleted);
+                  setDrafts(await listDrafts());
+                  setDeleted(null);
+                }}
+                className="min-h-9 rounded-full bg-lime px-4 font-semibold text-ink"
+              >
+                Undo
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+        {view === "analyzing" && (
+          <Analyzing text={analyzingText} onCancel={goHome} />
+        )}
+        {view === "review" && draft && (
+          <ReviewView draft={draft} onChange={updateDraft} onNew={startNew} />
+        )}
+      </div>
+    </MotionConfig>
   );
 }
 
