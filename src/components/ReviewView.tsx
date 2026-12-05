@@ -4,16 +4,46 @@ import { AnimatePresence, motion } from "motion/react";
 import { DropdownMenu, Tabs, Tooltip } from "radix-ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { refreshAnalysis } from "@/lib/engine/analyze";
-import { buildBrief, briefToText, isInChecklist, questionsToText, sourceLabel, type Brief, type BriefField } from "@/lib/engine/brief";
+import {
+  buildBrief,
+  briefToText,
+  isInChecklist,
+  questionsToText,
+  sourceLabel,
+  type Brief,
+  type BriefField,
+} from "@/lib/engine/brief";
 import { decisionsFor, PROJECT_TYPE_LABEL } from "@/lib/engine/checklists";
-import type { Analysis, Item, Question, SourceDoc, Tension } from "@/lib/engine/types";
+import type {
+  Analysis,
+  Item,
+  Question,
+  SourceDoc,
+  Tension,
+} from "@/lib/engine/types";
 import type { Draft } from "@/lib/drafts";
 import { FieldEditor } from "./FieldEditor";
-import { AlertIcon, ArrowIcon, ChatIcon, CheckIcon, CopyIcon, PrintIcon, XIcon } from "./icons";
+import {
+  AlertIcon,
+  ArrowIcon,
+  ChatIcon,
+  CheckIcon,
+  CopyIcon,
+  PrintIcon,
+  XIcon,
+} from "./icons";
 
 type Tab = "review" | "brief" | "questions";
 
-export function ReviewView({ draft, onChange }: { draft: Draft; onChange: (d: Draft) => void }) {
+export function ReviewView({
+  draft,
+  onChange,
+  onNew,
+}: {
+  draft: Draft;
+  onChange: (d: Draft) => void;
+  onNew?: () => void;
+}) {
   const [tab, setTab] = useState<Tab>("review");
   const [toast, setToast] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -23,28 +53,56 @@ export function ReviewView({ draft, onChange }: { draft: Draft; onChange: (d: Dr
   const jumpTo = (targetId: string, itemId?: string) => {
     setTab("review");
     if (itemId) setSelected(itemId);
-    setTimeout(() => document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+    setTimeout(
+      () =>
+        document
+          .getElementById(targetId)
+          ?.scrollIntoView({ behavior: "smooth", block: "center" }),
+      60,
+    );
   };
-  const pct = Math.round((analysis.clarity.settled / analysis.clarity.total) * 100);
+  const pct = Math.round(
+    (analysis.clarity.settled / analysis.clarity.total) * 100,
+  );
   const open = analysis.clarity.total - analysis.clarity.settled;
 
   const copy = async (text: string, label: string) => {
-    setToast((await copyText(text)) ? label : "Couldn’t reach the clipboard. Select the text and press Ctrl+C.");
+    setToast(
+      (await copyText(text))
+        ? label
+        : "Couldn’t reach the clipboard. Select the text and press Ctrl+C.",
+    );
     setTimeout(() => setToast(null), 2200);
   };
 
   const setAnalysis = (a: Analysis) => {
     const fresh = refreshAnalysis(a);
     const rebuilt = buildBrief(fresh);
-    const fields = rebuilt.fields.map((f) => draft.brief.fields.find((o) => o.key === f.key && o.status === "user") ?? f);
-    const done = new Set(draft.brief.deliverables.filter((d) => d.done).map((d) => d.id));
+    const fields = rebuilt.fields.map(
+      (f) =>
+        draft.brief.fields.find(
+          (o) => o.key === f.key && o.status === "user",
+        ) ?? f,
+    );
+    const done = new Set(
+      draft.brief.deliverables.filter((d) => d.done).map((d) => d.id),
+    );
     onChange({
       ...draft,
       analysis: fresh,
-      brief: { ...rebuilt, fields, deliverables: rebuilt.deliverables.map((d) => ({ ...d, done: done.has(d.id) })) },
+      brief: {
+        ...rebuilt,
+        fields,
+        deliverables: rebuilt.deliverables.map((d) => ({
+          ...d,
+          done: done.has(d.id),
+        })),
+      },
       // Keep wording the user already edited for questions that are still open.
       questions: fresh.questions.map((q) => {
-        const old = draft.questions.find((o) => o.from === q.from && o.priority === q.priority);
+        const old = draft.questions.find(
+          (o) => o.from === q.from && o.priority === q.priority,
+        );
         return old ? { ...q, text: old.text } : q;
       }),
     });
@@ -52,15 +110,25 @@ export function ReviewView({ draft, onChange }: { draft: Draft; onChange: (d: Dr
 
   return (
     <Tooltip.Provider delayDuration={200}>
-      <Tabs.Root value={tab} onValueChange={(v) => setTab(v as Tab)} className="mx-auto max-w-6xl px-5 pb-16 sm:px-8">
+      <Tabs.Root
+        value={tab}
+        onValueChange={(v) => setTab(v as Tab)}
+        className="mx-auto max-w-6xl px-5 pb-16 sm:px-8"
+      >
         <div className="no-print mb-5 flex flex-col gap-4 pt-2 md:flex-row md:items-end md:justify-between">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-xs text-ink-3">
-              <span className="h-1.5 w-1.5 rounded-full bg-ok" /> Saved on this device
+              <span className="h-1.5 w-1.5 rounded-full bg-ok" /> Saved on this
+              device
             </div>
-            <h1 className="line-clamp-2 max-w-2xl font-display text-2xl font-bold leading-tight tracking-tight sm:text-[28px]">{draft.title}</h1>
+            <h1 className="line-clamp-2 max-w-2xl font-display text-2xl font-bold leading-tight tracking-tight sm:text-[28px]">
+              {draft.title}
+            </h1>
           </div>
-          <Tabs.List aria-label="Steps" className="grid shrink-0 grid-cols-3 gap-1 rounded-2xl border border-line bg-white p-1 md:flex md:rounded-full">
+          <Tabs.List
+            aria-label="Steps"
+            className="grid shrink-0 grid-cols-3 gap-1 rounded-2xl border border-line bg-white p-1 md:flex md:rounded-full"
+          >
             {(
               [
                 ["review", "Review", null],
@@ -73,10 +141,20 @@ export function ReviewView({ draft, onChange }: { draft: Draft; onChange: (d: Dr
                 value={k}
                 className="relative flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold transition-colors data-[state=active]:text-white data-[state=inactive]:text-ink-2 data-[state=inactive]:hover:text-ink md:rounded-full md:px-5"
               >
-                {tab === k && <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-xl bg-ink md:rounded-full" transition={{ type: "spring", bounce: 0.2, duration: 0.45 }} />}
+                {tab === k && (
+                  <motion.span
+                    layoutId="tab-pill"
+                    className="absolute inset-0 rounded-xl bg-ink md:rounded-full"
+                    transition={{ type: "spring", bounce: 0.2, duration: 0.45 }}
+                  />
+                )}
                 <span className="relative">{label}</span>
                 {count !== null && (
-                  <span className={`relative rounded-full px-1.5 text-xs font-bold ${tab === k ? "bg-lime text-ink" : "bg-paper text-ink-2"}`}>{count}</span>
+                  <span
+                    className={`relative rounded-full px-1.5 text-xs font-bold ${tab === k ? "bg-lime text-ink" : "bg-paper text-ink-2"}`}
+                  >
+                    {count}
+                  </span>
                 )}
               </Tabs.Trigger>
             ))}
@@ -84,25 +162,57 @@ export function ReviewView({ draft, onChange }: { draft: Draft; onChange: (d: Dr
         </div>
 
         <section className="no-print relative isolate mb-6 flex flex-wrap items-center gap-x-8 gap-y-5 overflow-hidden rounded-[28px] bg-ink px-6 py-6 text-white sm:px-8">
-          <div aria-hidden className="glow-lime pointer-events-none absolute -left-32 -top-32 -z-10 h-80 w-80 rounded-full opacity-30 blur-2xl" />
-          <div className="flex items-baseline gap-2" role="group" aria-label={`${pct} percent clear`}>
-            <CountUp value={pct} className="font-display text-6xl font-[750] leading-none tracking-[-0.04em] text-lime sm:text-7xl" />
+          <div
+            aria-hidden
+            className="glow-lime pointer-events-none absolute -left-32 -top-32 -z-10 h-80 w-80 rounded-full opacity-30 blur-2xl"
+          />
+          <div
+            className="flex items-baseline gap-2"
+            role="group"
+            aria-label={`${pct} percent clear`}
+          >
+            <CountUp
+              value={pct}
+              className="font-display text-6xl font-[750] leading-none tracking-[-0.04em] text-lime sm:text-7xl"
+            />
             <span className="text-[15px] text-[#d4d6db]">clear</span>
           </div>
           <div className="flex min-w-[260px] flex-1 flex-col gap-2.5">
             <div className="text-[15px]">
-              {pct >= 80 ? "Ready to start. " : pct >= 50 ? "Getting there. " : "Still foggy. "}
-              {analysis.clarity.settled} of {analysis.clarity.total} key decisions are settled.
-              {open > 0 && <span className="text-[#b8bbc2]"> Starting now means guessing on {open}.</span>}
+              {pct >= 80
+                ? "Ready to start. "
+                : pct >= 50
+                  ? "Getting there. "
+                  : "Still foggy. "}
+              {analysis.clarity.settled} of {analysis.clarity.total} key
+              decisions are settled.
+              {open > 0 && (
+                <span className="text-[#b8bbc2]">
+                  {" "}
+                  Starting now means guessing on {open}.
+                </span>
+              )}
             </div>
             <Meter analysis={analysis} onJump={jumpTo} />
           </div>
           <div className="flex flex-wrap gap-2 text-sm font-semibold">
             {(
               [
-                ["confirmed", "Confirmed", "bg-ok-bg text-ok hover:ring-[#7be0a0]"],
-                ["unclear", "Unclear", "bg-warn-bg text-warn hover:ring-[#ffd66b]"],
-                ["missing", "Missing", "border border-dashed border-[#6b6e75] bg-[#2a2b2f] hover:ring-[#9a9da5]"],
+                [
+                  "confirmed",
+                  "Confirmed",
+                  "bg-ok-bg text-ok hover:ring-[#7be0a0]",
+                ],
+                [
+                  "unclear",
+                  "Unclear",
+                  "bg-warn-bg text-warn hover:ring-[#ffd66b]",
+                ],
+                [
+                  "missing",
+                  "Missing",
+                  "border border-dashed border-[#6b6e75] bg-[#2a2b2f] hover:ring-[#9a9da5]",
+                ],
               ] as const
             ).map(([status, label, cls]) => (
               <button
@@ -110,13 +220,16 @@ export function ReviewView({ draft, onChange }: { draft: Draft; onChange: (d: Dr
                 onClick={() => jumpTo(`group-${status}`)}
                 className={`min-h-9 rounded-xl px-3 py-1.5 ring-2 ring-transparent transition-shadow ${cls}`}
               >
-                {analysis.items.filter((i) => i.status === status).length} {label}
+                {analysis.items.filter((i) => i.status === status).length}{" "}
+                {label}
               </button>
             ))}
           </div>
           <div className="w-full text-xs text-[#b8bbc2]">
             {PROJECT_TYPE_LABEL[analysis.projectType]} request ·{" "}
-            {analysis.usedAI ? "Read by AI and rules; every quote checked by code" : analysis.aiNote || "Read by rules only"}
+            {analysis.usedAI
+              ? "Read by AI and rules; every quote checked by code"
+              : analysis.aiNote || "Read by rules only"}
             {analysis.droppedQuotes > 0 &&
               ` · ${analysis.droppedQuotes} AI point${analysis.droppedQuotes > 1 ? "s" : ""} dropped because the quote wasn’t in the request`}
           </div>
@@ -134,15 +247,40 @@ export function ReviewView({ draft, onChange }: { draft: Draft; onChange: (d: Dr
         </Tabs.Content>
         <Tabs.Content value="brief" className="outline-none">
           <BriefTab
+            onNext={() => setTab("questions")}
+            openCount={questions.length}
             brief={brief}
             sources={sources}
-            asks={Object.fromEntries(decisionsFor(analysis.projectType).map((d) => [d.key, d.question]))}
+            asks={Object.fromEntries(
+              decisionsFor(analysis.projectType).map((d) => [
+                d.key,
+                d.question,
+              ]),
+            )}
             onBrief={(b) => onChange({ ...draft, brief: b })}
             copy={copy}
           />
         </Tabs.Content>
         <Tabs.Content value="questions" className="outline-none">
-          <QuestionsTab questions={questions} onQuestions={(q) => onChange({ ...draft, questions: q })} copy={copy} />
+          <div className="mx-auto flex max-w-3xl flex-col gap-5">
+            <QuestionsTab
+              questions={questions}
+              onQuestions={(q) => onChange({ ...draft, questions: q })}
+              copy={copy}
+            />
+            <NextStep
+              step={2}
+              title="Sent them? You’re done here"
+              body="This review is saved on this device; open it any time from the home page. When the client replies, start a new request with their answers."
+              action="Back to the brief"
+              onAction={() => setTab("brief")}
+              secondary={
+                onNew
+                  ? { label: "Start a new request", onClick: onNew }
+                  : undefined
+              }
+            />
+          </div>
         </Tabs.Content>
 
         <AnimatePresence>
@@ -181,18 +319,34 @@ function CountUp({ value, className }: { value: number; className?: string }) {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [value]);
-  return <span className={`relative tabular-nums ${className ?? ""}`}>{shown}%</span>;
+  return (
+    <span className={`relative tabular-nums ${className ?? ""}`}>{shown}%</span>
+  );
 }
 
-function Meter({ analysis, onJump }: { analysis: Analysis; onJump: (targetId: string, itemId?: string) => void }) {
+function Meter({
+  analysis,
+  onJump,
+}: {
+  analysis: Analysis;
+  onJump: (targetId: string, itemId?: string) => void;
+}) {
   const decisions = decisionsFor(analysis.projectType);
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex h-4 gap-1" role="group" aria-label="Key decisions">
         {decisions.map((d, k) => {
           const items = analysis.items.filter((i) => i.decisionKey === d.key);
-          const target = items.find((i) => i.status === "unclear") ?? items.find((i) => i.status === "confirmed") ?? items.find((i) => i.status === "missing");
-          const state = target?.status === "unclear" ? "Unclear" : target?.status === "confirmed" ? "Confirmed" : "Missing";
+          const target =
+            items.find((i) => i.status === "unclear") ??
+            items.find((i) => i.status === "confirmed") ??
+            items.find((i) => i.status === "missing");
+          const state =
+            target?.status === "unclear"
+              ? "Unclear"
+              : target?.status === "confirmed"
+                ? "Confirmed"
+                : "Missing";
           return (
             <Tooltip.Root key={d.key}>
               <Tooltip.Trigger asChild>
@@ -203,15 +357,24 @@ function Meter({ analysis, onJump }: { analysis: Analysis; onJump: (targetId: st
                   transition={{ delay: k * 0.04 }}
                   whileHover={{ scaleY: 1.5 }}
                   style={{ originX: 0 }}
-                  onClick={() => target && onJump(`item-${target.id}`, target.id)}
+                  onClick={() =>
+                    target && onJump(`item-${target.id}`, target.id)
+                  }
                   aria-label={`${d.label}: ${state}. Show this point`}
                   className={`flex-1 cursor-pointer rounded-md transition-colors ${
-                    state === "Confirmed" ? "bg-[#7be0a0]" : state === "Unclear" ? "bg-[#ffd66b]" : "border border-dashed border-[#6b6e75] bg-[#3a3b40] hover:bg-[#4a4b52]"
+                    state === "Confirmed"
+                      ? "bg-[#7be0a0]"
+                      : state === "Unclear"
+                        ? "bg-[#ffd66b]"
+                        : "border border-dashed border-[#6b6e75] bg-[#3a3b40] hover:bg-[#4a4b52]"
                   }`}
                 />
               </Tooltip.Trigger>
               <Tooltip.Portal>
-                <Tooltip.Content sideOffset={6} className="z-50 rounded-lg bg-white px-2.5 py-1.5 text-xs font-medium text-ink shadow-lg">
+                <Tooltip.Content
+                  sideOffset={6}
+                  className="z-50 rounded-lg bg-white px-2.5 py-1.5 text-xs font-medium text-ink shadow-lg"
+                >
                   {d.label}: {state} · click to see it
                 </Tooltip.Content>
               </Tooltip.Portal>
@@ -219,7 +382,9 @@ function Meter({ analysis, onJump }: { analysis: Analysis; onJump: (targetId: st
           );
         })}
       </div>
-      <span className="text-[11px] text-[#9a9da5]">Tap a segment to jump to that point</span>
+      <span className="text-[11px] text-[#9a9da5]">
+        Tap a segment to jump to that point
+      </span>
     </div>
   );
 }
@@ -247,22 +412,37 @@ function ReviewTab({
 
   const relabel = (id: string, status: "confirmed" | "unclear" | "remove") => {
     const items =
-      status === "remove" ? analysis.items.filter((i) => i.id !== id) : analysis.items.map((i) => (i.id === id ? { ...i, status, origin: "user" as const } : i));
+      status === "remove"
+        ? analysis.items.filter((i) => i.id !== id)
+        : analysis.items.map((i) =>
+            i.id === id ? { ...i, status, origin: "user" as const } : i,
+          );
     onAnalysis({ ...analysis, items });
   };
 
   const select = (id: string) => {
     setSelected(id);
     const item = analysis.items.find((i) => i.id === id);
-    if (item?.receipt) document.getElementById(`src-${item.receipt.sourceId}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    document.getElementById(`item-${id}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    if (item?.receipt)
+      document
+        .getElementById(`src-${item.receipt.sourceId}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    document
+      .getElementById(`item-${id}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   };
 
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
       <section className="flex flex-col gap-4 lg:sticky lg:top-4">
         {sources.map((s) => (
-          <SourceCard key={s.id} source={s} analysis={analysis} selected={selected} onSelect={select} />
+          <SourceCard
+            key={s.id}
+            source={s}
+            analysis={analysis}
+            selected={selected}
+            onSelect={select}
+          />
         ))}
         {analysis.tensions.map((t) => (
           <TensionCard key={t.id} t={t} />
@@ -270,21 +450,56 @@ function ReviewTab({
       </section>
 
       <section className="flex flex-col gap-6">
-        <Group id="group-confirmed" title="Confirmed" count={confirmed.length} dot="bg-[#1e9e57]" empty="Nothing in the request is stated clearly enough to confirm yet.">
+        <Group
+          id="group-confirmed"
+          title="Confirmed"
+          count={confirmed.length}
+          dot="bg-[#1e9e57]"
+          empty="Nothing in the request is stated clearly enough to confirm yet."
+        >
           <AnimatePresence initial={false}>
             {confirmed.map((i, n) => (
-              <ItemCard key={i.id} n={n + 1} item={i} sources={sources} selected={selected === i.id} onSelect={select} onRelabel={relabel} />
+              <ItemCard
+                key={i.id}
+                n={n + 1}
+                item={i}
+                sources={sources}
+                selected={selected === i.id}
+                onSelect={select}
+                onRelabel={relabel}
+              />
             ))}
           </AnimatePresence>
         </Group>
-        <Group id="group-unclear" title="Unclear" count={unclear.length} dot="bg-[#e3a008]" empty="No vague wording found.">
+        <Group
+          id="group-unclear"
+          title="Unclear"
+          count={unclear.length}
+          dot="bg-[#e3a008]"
+          empty="No vague wording found."
+        >
           <AnimatePresence initial={false}>
             {unclear.map((i, n) => (
-              <ItemCard key={i.id} n={n + 1} item={i} sources={sources} selected={selected === i.id} onSelect={select} onRelabel={relabel} />
+              <ItemCard
+                key={i.id}
+                n={n + 1}
+                item={i}
+                sources={sources}
+                selected={selected === i.id}
+                onSelect={select}
+                onRelabel={relabel}
+              />
             ))}
           </AnimatePresence>
         </Group>
-        <Group id="group-missing" title="Missing" count={missing.length} note="the request never mentions these" dot="border-2 border-dashed border-ink-3" empty="Every key decision is mentioned.">
+        <Group
+          id="group-missing"
+          title="Missing"
+          count={missing.length}
+          note="the request never mentions these"
+          dot="border-2 border-dashed border-ink-3"
+          empty="Every key decision is mentioned."
+        >
           <ol className="flex flex-col gap-2">
             {missing.map((m, n) => (
               <motion.li
@@ -293,29 +508,146 @@ function ReviewTab({
                 id={`item-${m.id}`}
                 onClick={() => setSelected(m.id)}
                 className={`flex scroll-mt-24 gap-3 rounded-2xl border-[1.5px] border-dashed px-4 py-3 transition-colors ${
-                  selected === m.id ? "border-ink bg-white" : "border-[#b9bcc2] bg-[#fafaf8]"
+                  selected === m.id
+                    ? "border-ink bg-white"
+                    : "border-[#b9bcc2] bg-[#fafaf8]"
                 }`}
               >
                 <Num n={n + 1} tone="missing" />
                 <span>
                   <span className="block font-semibold">{m.title}</span>
-                  <span className="block text-sm text-ink-2">Ask: {m.question}</span>
+                  <span className="block text-sm text-ink-2">
+                    Ask: {m.question}
+                  </span>
                 </span>
               </motion.li>
             ))}
           </ol>
         </Group>
-        <button onClick={onNext} className="group flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-ink px-6 font-semibold text-white transition-transform hover:-translate-y-px sm:w-auto sm:self-end">
-          Build the brief <ArrowIcon className="h-[18px] w-[18px] text-lime" />
-        </button>
+        <NextStep
+          step={0}
+          title={
+            missing.length + unclear.length > 0
+              ? `${missing.length + unclear.length} points still open`
+              : "Everything checks out"
+          }
+          body="Next, turn the confirmed points into a brief you can edit, print or share."
+          action="Build the brief"
+          onAction={onNext}
+        />
       </section>
     </div>
   );
 }
 
-function Num({ n, tone }: { n: number; tone: "confirmed" | "unclear" | "missing" }) {
-  const cls = tone === "confirmed" ? "bg-ok-bg text-ok" : tone === "unclear" ? "bg-warn-bg text-warn" : "border border-dashed border-ink-3 text-ink-2";
-  return <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${cls}`}>{n}</span>;
+const STEPS = ["Review", "Brief", "Questions"];
+
+function NextStep({
+  step,
+  title,
+  body,
+  action,
+  onAction,
+  secondary,
+}: {
+  step: number;
+  title: string;
+  body: string;
+  action: string;
+  onAction: () => void;
+  secondary?: { label: string; onClick: () => void };
+}) {
+  return (
+    <motion.section
+      initial={{ opacity: 0, y: 14 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true }}
+      className="no-print flex flex-col gap-5 rounded-[26px] border border-line bg-white p-6 sm:p-7"
+    >
+      <ol
+        className="flex items-center gap-2 text-[13px] font-semibold"
+        aria-label="Progress"
+      >
+        {STEPS.map((label, k) => (
+          <li key={label} className="flex items-center gap-2">
+            <span
+              aria-current={k === step ? "step" : undefined}
+              className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 sm:px-3 ${
+                k < step || k === step
+                  ? "bg-ink text-white"
+                  : "bg-paper text-ink-3"
+              }`}
+            >
+              <span className={k <= step ? "text-lime" : ""}>
+                {k < step || (k === step && step === STEPS.length - 1)
+                  ? "✓"
+                  : k + 1}
+              </span>
+              {label}
+            </span>
+            {k < STEPS.length - 1 && (
+              <span
+                aria-hidden
+                className={`h-px w-4 sm:w-8 ${k < step ? "bg-ink" : "bg-line"}`}
+              />
+            )}
+          </li>
+        ))}
+      </ol>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h2 className="font-display text-2xl font-bold tracking-tight">
+            {title}
+          </h2>
+          <p className="mt-1 max-w-md text-[15px] leading-relaxed text-ink-2">
+            {body}
+          </p>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          {secondary && (
+            <button
+              onClick={secondary.onClick}
+              className="min-h-12 rounded-2xl border border-line px-5 font-medium transition-colors hover:border-ink"
+            >
+              {secondary.label}
+            </button>
+          )}
+          <button
+            onClick={() => {
+              onAction();
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            className="group flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-ink px-6 font-semibold text-white transition-transform hover:-translate-y-px"
+          >
+            {action}{" "}
+            <ArrowIcon className="h-[18px] w-[18px] text-lime transition-transform group-hover:translate-x-0.5" />
+          </button>
+        </div>
+      </div>
+    </motion.section>
+  );
+}
+
+function Num({
+  n,
+  tone,
+}: {
+  n: number;
+  tone: "confirmed" | "unclear" | "missing";
+}) {
+  const cls =
+    tone === "confirmed"
+      ? "bg-ok-bg text-ok"
+      : tone === "unclear"
+        ? "bg-warn-bg text-warn"
+        : "border border-dashed border-ink-3 text-ink-2";
+  return (
+    <span
+      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${cls}`}
+    >
+      {n}
+    </span>
+  );
 }
 
 function Group({
@@ -340,8 +672,14 @@ function Group({
       <h2 className="flex items-center gap-2 font-display text-[22px] font-bold tracking-tight">
         <span className={`h-2.5 w-2.5 rounded-full ${dot}`} />
         {title}
-        <span className="rounded-full bg-white px-2 py-0.5 font-sans text-sm font-semibold text-ink-2 ring-1 ring-line">{count}</span>
-        {note && <span className="font-sans text-sm font-normal text-ink-3">· {note}</span>}
+        <span className="rounded-full bg-white px-2 py-0.5 font-sans text-sm font-semibold text-ink-2 ring-1 ring-line">
+          {count}
+        </span>
+        {note && (
+          <span className="font-sans text-sm font-normal text-ink-3">
+            · {note}
+          </span>
+        )}
       </h2>
       {count > 0 ? children : <p className="text-sm text-ink-3">{empty}</p>}
     </div>
@@ -375,7 +713,9 @@ function ItemCard({
       transition={{ duration: 0.2 }}
       onClick={() => onSelect(item.id)}
       className={`group scroll-mt-24 cursor-pointer overflow-hidden rounded-[20px] bg-white transition-[border-color,box-shadow] ${
-        selected ? "shadow-card border-2 border-ink" : "border border-line hover:border-ink/40"
+        selected
+          ? "shadow-card border-2 border-ink"
+          : "border border-line hover:border-ink/40"
       }`}
     >
       <div className="flex items-start gap-3 py-3 pl-4 pr-2">
@@ -390,10 +730,20 @@ function ItemCard({
           className="min-w-0 flex-1 text-left"
         >
           <span className="flex flex-wrap items-center gap-2">
-            <span className="text-[17px] font-semibold leading-snug">{item.title}</span>
-            {item.origin === "user" && <span className="rounded-md bg-lime-soft px-2 py-0.5 text-xs font-semibold text-[#3b4a00]">set by you</span>}
+            <span className="text-[17px] font-semibold leading-snug">
+              {item.title}
+            </span>
+            {item.origin === "user" && (
+              <span className="rounded-md bg-lime-soft px-2 py-0.5 text-xs font-semibold text-[#3b4a00]">
+                set by you
+              </span>
+            )}
           </span>
-          {item.why && <span className="mt-1 block text-sm leading-relaxed text-ink-2">{item.why}</span>}
+          {item.why && (
+            <span className="mt-1 block text-sm leading-relaxed text-ink-2">
+              {item.why}
+            </span>
+          )}
         </button>
         <DropdownMenu.Root>
           <DropdownMenu.Trigger
@@ -406,12 +756,20 @@ function ItemCard({
             </span>
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
-            <DropdownMenu.Content align="end" sideOffset={4} className="z-50 min-w-[200px] rounded-2xl border border-line bg-white p-1.5 text-sm shadow-xl">
+            <DropdownMenu.Content
+              align="end"
+              sideOffset={4}
+              className="z-50 min-w-[200px] rounded-2xl border border-line bg-white p-1.5 text-sm shadow-xl"
+            >
               <DropdownMenu.Item
-                onSelect={() => onRelabel(item.id, ok ? "unclear" : "confirmed")}
+                onSelect={() =>
+                  onRelabel(item.id, ok ? "unclear" : "confirmed")
+                }
                 className="flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2.5 outline-none data-[highlighted]:bg-paper"
               >
-                <span className={`h-2.5 w-2.5 rounded-full ${ok ? "bg-[#e3a008]" : "bg-[#1e9e57]"}`} />
+                <span
+                  className={`h-2.5 w-2.5 rounded-full ${ok ? "bg-[#e3a008]" : "bg-[#1e9e57]"}`}
+                />
                 {ok ? "Mark as unclear" : "Mark as confirmed"}
               </DropdownMenu.Item>
               <DropdownMenu.Item
@@ -428,12 +786,25 @@ function ItemCard({
       {item.receipt && (
         <div
           className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t-2 border-dashed px-4 py-2.5 ${
-            ok ? "border-[#bfe6ce] bg-[#f3fbf6]" : "border-[#f2d78a] bg-[#fffaeb]"
+            ok
+              ? "border-[#bfe6ce] bg-[#f3fbf6]"
+              : "border-[#f2d78a] bg-[#fffaeb]"
           }`}
         >
-          <span className={`font-mono text-[13px] ${ok ? "text-ok" : "text-warn"}`}>“{item.receipt.quote}”</span>
-          <span className="flex items-center gap-1 text-[11px] text-ink-3" title="Found word for word in the request">
-            {many && <span className="font-mono">{sourceLabel(sources, item.receipt)} ·</span>}
+          <span
+            className={`font-mono text-[13px] ${ok ? "text-ok" : "text-warn"}`}
+          >
+            “{item.receipt.quote}”
+          </span>
+          <span
+            className="flex items-center gap-1 text-[11px] text-ink-3"
+            title="Found word for word in the request"
+          >
+            {many && (
+              <span className="font-mono">
+                {sourceLabel(sources, item.receipt)} ·
+              </span>
+            )}
             <CheckIcon className="h-3 w-3" /> in the request
           </span>
         </div>
@@ -442,32 +813,72 @@ function ItemCard({
   );
 }
 
-function SourceCard({ source, analysis, selected, onSelect }: { source: SourceDoc; analysis: Analysis; selected: string | null; onSelect: (id: string) => void }) {
+function SourceCard({
+  source,
+  analysis,
+  selected,
+  onSelect,
+}: {
+  source: SourceDoc;
+  analysis: Analysis;
+  selected: string | null;
+  onSelect: (id: string) => void;
+}) {
   const segments = useMemo(() => {
     const marks = analysis.items
-      .filter((i) => i.receipt && i.receipt.sourceId === source.id && i.status !== "missing")
-      .map((i) => ({ start: i.receipt!.start, end: i.receipt!.end, id: i.id, status: i.status }));
+      .filter(
+        (i) =>
+          i.receipt &&
+          i.receipt.sourceId === source.id &&
+          i.status !== "missing",
+      )
+      .map((i) => ({
+        start: i.receipt!.start,
+        end: i.receipt!.end,
+        id: i.id,
+        status: i.status,
+      }));
     const cuts = new Set<number>([0, source.text.length]);
     for (const m of marks) {
       cuts.add(m.start);
       cuts.add(m.end);
     }
     const points = [...cuts].sort((a, b) => a - b);
-    const out: { text: string; status?: Item["status"]; id?: string; sel: boolean }[] = [];
+    const out: {
+      text: string;
+      status?: Item["status"];
+      id?: string;
+      sel: boolean;
+    }[] = [];
     for (let k = 0; k < points.length - 1; k++) {
       const [a, b] = [points[k], points[k + 1]];
       const covering = marks.filter((m) => m.start <= a && m.end >= b);
-      const pick = covering.find((m) => m.id === selected) ?? covering.find((m) => m.status === "unclear") ?? covering[0];
-      out.push({ text: source.text.slice(a, b), status: pick?.status, id: pick?.id, sel: covering.some((m) => m.id === selected) });
+      const pick =
+        covering.find((m) => m.id === selected) ??
+        covering.find((m) => m.status === "unclear") ??
+        covering[0];
+      out.push({
+        text: source.text.slice(a, b),
+        status: pick?.status,
+        id: pick?.id,
+        sel: covering.some((m) => m.id === selected),
+      });
     }
     return out;
   }, [analysis.items, source, selected]);
 
   return (
-    <div id={`src-${source.id}`} className="rounded-[26px] border border-line bg-white p-6">
+    <div
+      id={`src-${source.id}`}
+      className="rounded-[26px] border border-line bg-white p-6"
+    >
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-3">{source.kind === "text" ? "What the client said" : source.name}</h2>
-        <span className="font-mono text-xs text-ink-3">original · unedited</span>
+        <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-3">
+          {source.kind === "text" ? "What the client said" : source.name}
+        </h2>
+        <span className="font-mono text-xs text-ink-3">
+          original · unedited
+        </span>
       </div>
       <p className="max-h-[60vh] overflow-auto whitespace-pre-wrap text-[19px] leading-[1.75]">
         {segments.map((s, k) =>
@@ -476,7 +887,13 @@ function SourceCard({ source, analysis, selected, onSelect }: { source: SourceDo
               key={k}
               onClick={() => onSelect(s.id!)}
               className={`rounded-md px-0.5 text-left transition-colors ${
-                s.status === "confirmed" ? (s.sel ? "bg-[#9fe3b8]" : "bg-ok-mark") : s.sel ? "mark-unclear bg-[#ffd66b]" : "mark-unclear bg-warn-mark"
+                s.status === "confirmed"
+                  ? s.sel
+                    ? "bg-[#9fe3b8]"
+                    : "bg-ok-mark"
+                  : s.sel
+                    ? "mark-unclear bg-[#ffd66b]"
+                    : "mark-unclear bg-warn-mark"
               } ${s.sel ? "ring-2 ring-ink" : ""}`}
             >
               {s.text}
@@ -501,13 +918,25 @@ function SourceCard({ source, analysis, selected, onSelect }: { source: SourceDo
 
 function TensionCard({ t }: { t: Tension }) {
   return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="flex gap-3.5 rounded-[22px] border border-[#f2d78a] bg-[#fff8e1] px-5 py-4">
+    <motion.div
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="flex gap-3.5 rounded-[22px] border border-[#f2d78a] bg-[#fff8e1] px-5 py-4"
+    >
       <AlertIcon className="mt-0.5 h-5 w-5 shrink-0 text-warn" />
       <div className="flex flex-col gap-1.5">
-        <div className="font-semibold text-[#6b3e00]">Two phrases pull in different directions</div>
+        <div className="font-semibold text-[#6b3e00]">
+          Two phrases pull in different directions
+        </div>
         <div className="text-sm leading-relaxed text-[#5a3a05]">
-          <span className="rounded bg-warn-bg px-1.5 py-0.5 font-mono">“{t.a.quote}”</span> and{" "}
-          <span className="rounded bg-warn-bg px-1.5 py-0.5 font-mono">“{t.b.quote}”</span>. {t.why}
+          <span className="rounded bg-warn-bg px-1.5 py-0.5 font-mono">
+            “{t.a.quote}”
+          </span>{" "}
+          and{" "}
+          <span className="rounded bg-warn-bg px-1.5 py-0.5 font-mono">
+            “{t.b.quote}”
+          </span>
+          . {t.why}
         </div>
       </div>
     </motion.div>
@@ -516,27 +945,40 @@ function TensionCard({ t }: { t: Tension }) {
 
 /* ---------------- Brief tab ---------------- */
 
-const sameReceipt = (a: { sourceId: string; start: number; end: number }, b: { sourceId: string; start: number; end: number }) =>
-  a.sourceId === b.sourceId && a.start === b.start && a.end === b.end;
+const sameReceipt = (
+  a: { sourceId: string; start: number; end: number },
+  b: { sourceId: string; start: number; end: number },
+) => a.sourceId === b.sourceId && a.start === b.start && a.end === b.end;
 
 function editField(f: BriefField, text: string, kept: number[]): BriefField {
   const receipts = kept.map((i) => f.sourceReceipts[i]).filter(Boolean);
-  const untouched = text === f.original && receipts.length === f.sourceReceipts.length;
+  const untouched =
+    text === f.original && receipts.length === f.sourceReceipts.length;
   return {
     ...f,
     value: text,
     receipts,
-    status: untouched ? (f.original ? "confirmed" : "tbc") : text.trim() ? "user" : "tbc",
+    status: untouched
+      ? f.original
+        ? "confirmed"
+        : "tbc"
+      : text.trim()
+        ? "user"
+        : "tbc",
   };
 }
 
 function BriefTab({
+  onNext,
+  openCount,
   brief,
   sources,
   asks,
   onBrief,
   copy,
 }: {
+  onNext: () => void;
+  openCount: number;
   brief: Brief;
   sources: SourceDoc[];
   asks: Record<string, string>;
@@ -545,87 +987,168 @@ function BriefTab({
 }) {
   const [showReceipts, setShowReceipts] = useState(true);
   return (
-    <article className={`print-card mx-auto flex max-w-3xl flex-col gap-6 rounded-[28px] border border-line bg-white p-6 sm:p-10 ${showReceipts ? "" : "hide-receipts"}`}>
-      <div className="no-print flex flex-wrap items-center justify-between gap-3">
-        <span className="flex items-center gap-2 rounded-full bg-lime-soft px-3 py-1.5 text-[13px] font-semibold text-[#3b4a00]">
-          <CheckIcon className="h-3.5 w-3.5" /> Built only from confirmed points
-        </span>
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          <input type="checkbox" checked={showReceipts} onChange={(e) => setShowReceipts(e.target.checked)} className="h-4 w-4 accent-ink" />
-          Show receipts
-        </label>
-      </div>
-      <div>
-        <h2 className="font-display text-4xl font-[750] leading-tight tracking-tight">{brief.title}</h2>
-        <p className="no-print mt-2 text-[15px] text-ink-3">
-          Click any field to edit. Green chips are the client’s exact words; delete one if it doesn’t apply. Dotted fields wait for the client’s answer.
-        </p>
-      </div>
-
-      {brief.deliverables.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-3">What gets delivered · tick off as you build</h3>
-          {brief.deliverables.map((d) => (
-            <label key={d.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line-2 px-4 py-3">
-              <input
-                type="checkbox"
-                checked={d.done}
-                onChange={(e) => onBrief({ ...brief, deliverables: brief.deliverables.map((x) => (x.id === d.id ? { ...x, done: e.target.checked } : x)) })}
-                className="h-5 w-5 accent-ink"
-              />
-              <span className={`flex-1 text-[17px] first-letter:uppercase ${d.done ? "text-ink-3 line-through" : ""}`}>{d.text}</span>
-              {d.receipt && <span className="receipt-chip">“{d.receipt.quote}”</span>}
-            </label>
-          ))}
-        </section>
-      )}
-
-      <section className="grid gap-3 sm:grid-cols-2">
-        {brief.fields.filter((f) => !isInChecklist(brief, f)).map((f) => (
-          <motion.div
-            layout
-            key={f.key}
-            className={`flex flex-col gap-1.5 rounded-2xl p-4 transition-colors ${
-              f.status === "tbc" ? "fog border-[1.5px] border-dashed border-[#b9bcc2]" : "border border-line bg-white"
-            }`}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <label htmlFor={`f-${f.key}`} className="text-xs font-semibold uppercase tracking-[0.05em] text-ink-3">
-                {f.label}
-              </label>
-              {f.status === "user" && <span className="rounded-md bg-lime-soft px-2 py-0.5 text-xs font-semibold text-[#3b4a00]">set by you</span>}
-            </div>
-            <FieldEditor
-              key={`${f.key}|${f.original}|${f.sourceReceipts.length}`}
-              id={`f-${f.key}`}
-              label={f.label}
-              value={f.value}
-              chips={f.sourceReceipts
-                .map((r, index) => ({ r, index }))
-                .filter(({ r }) => f.receipts.some((k) => sameReceipt(k, r)))
-                .map(({ r, index }) => ({ quote: r.quote, source: sources.length > 1 ? sourceLabel(sources, r) : "", index }))}
-              onChange={(text, kept) => onBrief({ ...brief, fields: brief.fields.map((x) => (x.key === f.key ? editField(x, text, kept) : x)) })}
+    <div className="mx-auto flex max-w-3xl flex-col gap-5">
+      <article
+        className={`print-card flex w-full flex-col gap-6 rounded-[28px] border border-line bg-white p-6 sm:p-10 ${showReceipts ? "" : "hide-receipts"}`}
+      >
+        <div className="no-print flex flex-wrap items-center justify-between gap-3">
+          <span className="flex items-center gap-2 rounded-full bg-lime-soft px-3 py-1.5 text-[13px] font-semibold text-[#3b4a00]">
+            <CheckIcon className="h-3.5 w-3.5" /> Built only from confirmed
+            points
+          </span>
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={showReceipts}
+              onChange={(e) => setShowReceipts(e.target.checked)}
+              className="h-4 w-4 accent-ink"
             />
-            {f.status === "tbc" && asks[f.key] && <p className="no-print text-[13px] leading-snug text-ink-3">Ask: {asks[f.key]}</p>}
-          </motion.div>
-        ))}
-      </section>
+            Show receipts
+          </label>
+        </div>
+        <div>
+          <h2 className="font-display text-4xl font-[750] leading-tight tracking-tight">
+            {brief.title}
+          </h2>
+          <p className="no-print mt-2 text-[15px] text-ink-3">
+            Click any field to edit. Green chips are the client’s exact words;
+            delete one if it doesn’t apply. Dotted fields wait for the client’s
+            answer.
+          </p>
+        </div>
 
-      <p className="border-t border-line-2 pt-4 text-[13px] text-ink-3">
-        Nothing here was added by guessing. Fields marked To be confirmed stay open until the client answers.
-      </p>
-      <div className="no-print flex flex-wrap gap-2">
-        <button
-          onClick={() => copy(briefToText(brief, sources, showReceipts), "Brief copied")}
-          className="flex min-h-11 items-center gap-2 rounded-2xl bg-ink px-5 text-sm font-semibold text-white"
-        >
-          <CopyIcon className="h-4 w-4" /> Copy brief
-        </button>
-        <button onClick={() => window.print()} className="flex min-h-11 items-center gap-2 rounded-2xl border border-line bg-white px-5 text-sm font-medium">
-          <PrintIcon className="h-4 w-4" /> Save as PDF
-        </button>
-      </div>
-    </article>
+        {brief.deliverables.length > 0 && (
+          <section className="flex flex-col gap-2">
+            <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-3">
+              What gets delivered · tick off as you build
+            </h3>
+            {brief.deliverables.map((d) => (
+              <label
+                key={d.id}
+                className="flex flex-wrap items-center gap-3 rounded-2xl border border-line-2 px-4 py-3"
+              >
+                <input
+                  type="checkbox"
+                  checked={d.done}
+                  onChange={(e) =>
+                    onBrief({
+                      ...brief,
+                      deliverables: brief.deliverables.map((x) =>
+                        x.id === d.id ? { ...x, done: e.target.checked } : x,
+                      ),
+                    })
+                  }
+                  className="h-5 w-5 accent-ink"
+                />
+                <span
+                  className={`flex-1 text-[17px] first-letter:uppercase ${d.done ? "text-ink-3 line-through" : ""}`}
+                >
+                  {d.text}
+                </span>
+                {d.receipt && (
+                  <span className="receipt-chip">“{d.receipt.quote}”</span>
+                )}
+              </label>
+            ))}
+          </section>
+        )}
+
+        <section className="grid gap-3 sm:grid-cols-2">
+          {brief.fields
+            .filter((f) => !isInChecklist(brief, f))
+            .map((f) => (
+              <motion.div
+                layout
+                key={f.key}
+                className={`flex flex-col gap-1.5 rounded-2xl p-4 transition-colors ${
+                  f.status === "tbc"
+                    ? "fog border-[1.5px] border-dashed border-[#b9bcc2]"
+                    : "border border-line bg-white"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor={`f-${f.key}`}
+                    className="text-xs font-semibold uppercase tracking-[0.05em] text-ink-3"
+                  >
+                    {f.label}
+                  </label>
+                  {f.status === "user" && (
+                    <span className="rounded-md bg-lime-soft px-2 py-0.5 text-xs font-semibold text-[#3b4a00]">
+                      set by you
+                    </span>
+                  )}
+                </div>
+                <FieldEditor
+                  key={`${f.key}|${f.original}|${f.sourceReceipts.length}`}
+                  id={`f-${f.key}`}
+                  label={f.label}
+                  value={f.value}
+                  chips={f.sourceReceipts
+                    .map((r, index) => ({ r, index }))
+                    .filter(({ r }) =>
+                      f.receipts.some((k) => sameReceipt(k, r)),
+                    )
+                    .map(({ r, index }) => ({
+                      quote: r.quote,
+                      source: sources.length > 1 ? sourceLabel(sources, r) : "",
+                      index,
+                    }))}
+                  onChange={(text, kept) =>
+                    onBrief({
+                      ...brief,
+                      fields: brief.fields.map((x) =>
+                        x.key === f.key ? editField(x, text, kept) : x,
+                      ),
+                    })
+                  }
+                />
+                {f.status === "tbc" && asks[f.key] && (
+                  <p className="no-print text-[13px] leading-snug text-ink-3">
+                    Ask: {asks[f.key]}
+                  </p>
+                )}
+              </motion.div>
+            ))}
+        </section>
+
+        <p className="border-t border-line-2 pt-4 text-[13px] text-ink-3">
+          Nothing here was added by guessing. Fields marked To be confirmed stay
+          open until the client answers.
+        </p>
+        <div className="no-print flex flex-wrap gap-2">
+          <button
+            onClick={() =>
+              copy(briefToText(brief, sources, showReceipts), "Brief copied")
+            }
+            className="flex min-h-11 items-center gap-2 rounded-2xl bg-ink px-5 text-sm font-semibold text-white"
+          >
+            <CopyIcon className="h-4 w-4" /> Copy brief
+          </button>
+          <button
+            onClick={() => window.print()}
+            className="flex min-h-11 items-center gap-2 rounded-2xl border border-line bg-white px-5 text-sm font-medium"
+          >
+            <PrintIcon className="h-4 w-4" /> Save as PDF
+          </button>
+        </div>
+      </article>
+      <NextStep
+        step={1}
+        title={
+          openCount > 0
+            ? `${openCount} question${openCount > 1 ? "s" : ""} to send before you start`
+            : "Nothing left to ask"
+        }
+        body={
+          openCount > 0
+            ? "Fields marked To be confirmed stay open until the client answers. The questions are ready to send."
+            : "Every key decision is confirmed. You can start the work."
+        }
+        action="Go to questions"
+        onAction={onNext}
+      />
+    </div>
   );
 }
 
@@ -637,15 +1160,31 @@ const PRIORITY_STYLE: Record<Question["priority"], [string, string]> = {
   nice: ["Good to know", "bg-[#c9cbc4]"],
 };
 
-function QuestionsTab({ questions, onQuestions, copy }: { questions: Question[]; onQuestions: (q: Question[]) => void; copy: (t: string, label: string) => void }) {
+function QuestionsTab({
+  questions,
+  onQuestions,
+  copy,
+}: {
+  questions: Question[];
+  onQuestions: (q: Question[]) => void;
+  copy: (t: string, label: string) => void;
+}) {
   const wa = `https://wa.me/?text=${encodeURIComponent(questionsToText(questions, "whatsapp"))}`;
   return (
-    <section className="mx-auto flex max-w-3xl flex-col gap-4 rounded-[28px] bg-ink p-6 text-white sm:p-8">
+    <section className="flex flex-col gap-4 rounded-[28px] bg-ink p-6 text-white sm:p-8">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-display text-3xl font-bold tracking-tight">Ask the client</h2>
-        <span className="text-sm text-[#b8bbc2]">most important first · edit before sending</span>
+        <h2 className="font-display text-3xl font-bold tracking-tight">
+          Ask the client
+        </h2>
+        <span className="text-sm text-[#b8bbc2]">
+          most important first · edit before sending
+        </span>
       </div>
-      {questions.length === 0 && <p className="text-[#d4d6db]">Nothing to ask: every key decision is confirmed.</p>}
+      {questions.length === 0 && (
+        <p className="text-[#d4d6db]">
+          Nothing to ask: every key decision is confirmed.
+        </p>
+      )}
       <ol className="flex flex-col gap-2">
         <AnimatePresence initial={false}>
           {questions.map((q, i) => (
@@ -657,7 +1196,11 @@ function QuestionsTab({ questions, onQuestions, copy }: { questions: Question[];
               exit={{ opacity: 0, x: -20 }}
               className="flex gap-3 rounded-2xl bg-[#1e1f23] p-3.5"
             >
-              <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[13px] font-bold text-ink ${PRIORITY_STYLE[q.priority][1]}`}>{i + 1}</span>
+              <span
+                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[13px] font-bold text-ink ${PRIORITY_STYLE[q.priority][1]}`}
+              >
+                {i + 1}
+              </span>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <label htmlFor={`q-${q.id}`} className="sr-only">
                   Question {i + 1}
@@ -666,16 +1209,28 @@ function QuestionsTab({ questions, onQuestions, copy }: { questions: Question[];
                   id={`q-${q.id}`}
                   rows={2}
                   value={q.text}
-                  onChange={(e) => onQuestions(questions.map((x) => (x.id === q.id ? { ...x, text: e.target.value } : x)))}
-                  className="resize-none bg-transparent text-[15px] leading-snug text-white outline-none"
+                  onChange={(e) =>
+                    onQuestions(
+                      questions.map((x) =>
+                        x.id === q.id ? { ...x, text: e.target.value } : x,
+                      ),
+                    )
+                  }
+                  className="resize-none bg-transparent text-[15px] leading-snug text-white outline-none [field-sizing:content]"
                 />
                 <span className="text-xs text-[#b8bbc2]">
                   {PRIORITY_STYLE[q.priority][0]} ·{" "}
-                  {/^not mentioned$/i.test(q.from) ? "missing from the request" : <span className="font-mono">from {q.from}</span>}
+                  {/^not mentioned$/i.test(q.from) ? (
+                    "missing from the request"
+                  ) : (
+                    <span className="font-mono">from {q.from}</span>
+                  )}
                 </span>
               </div>
               <button
-                onClick={() => onQuestions(questions.filter((x) => x.id !== q.id))}
+                onClick={() =>
+                  onQuestions(questions.filter((x) => x.id !== q.id))
+                }
                 aria-label={`Remove question ${i + 1}`}
                 className="flex h-10 w-10 items-center justify-center self-start rounded-lg text-[#b8bbc2] hover:bg-[#2a2b2f] hover:text-white"
               >
@@ -688,18 +1243,30 @@ function QuestionsTab({ questions, onQuestions, copy }: { questions: Question[];
       {questions.length > 0 && (
         <div className="flex flex-wrap gap-2">
           <button
-            onClick={() => copy(questionsToText(questions, "whatsapp"), "Copied for WhatsApp")}
-            className="flex min-h-12 items-center gap-2 rounded-2xl bg-lime px-5 font-semibold text-ink"
+            onClick={() =>
+              copy(
+                questionsToText(questions, "whatsapp"),
+                "Copied for WhatsApp",
+              )
+            }
+            className="flex min-h-12 w-full items-center justify-center sm:w-auto gap-2 rounded-2xl bg-lime px-5 font-semibold text-ink"
           >
             <CopyIcon className="h-4 w-4" /> Copy for WhatsApp
           </button>
           <button
-            onClick={() => copy(questionsToText(questions, "email"), "Copied for email")}
-            className="flex min-h-12 items-center gap-2 rounded-2xl border border-[#3a3b40] px-5 font-medium"
+            onClick={() =>
+              copy(questionsToText(questions, "email"), "Copied for email")
+            }
+            className="flex min-h-12 w-full items-center justify-center sm:w-auto gap-2 rounded-2xl border border-[#3a3b40] px-5 font-medium"
           >
             <CopyIcon className="h-4 w-4" /> Copy for email
           </button>
-          <a href={wa} target="_blank" rel="noopener noreferrer" className="flex min-h-12 items-center gap-2 rounded-2xl border border-[#3a3b40] px-5 font-medium">
+          <a
+            href={wa}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex min-h-12 w-full items-center justify-center sm:w-auto gap-2 rounded-2xl border border-[#3a3b40] px-5 font-medium"
+          >
             <ChatIcon className="h-4 w-4" /> Open in WhatsApp
           </a>
         </div>

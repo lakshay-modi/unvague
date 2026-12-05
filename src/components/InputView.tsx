@@ -1,11 +1,13 @@
 "use client";
 
 import { AnimatePresence, motion, useInView } from "motion/react";
+import { Accordion } from "radix-ui";
+import evalResults from "@/data/eval-results.json";
 import { useEffect, useRef, useState } from "react";
 import type { Draft } from "@/lib/drafts";
 import { ACCEPT, MAX_FILES } from "@/lib/extract";
 import type { SourceDoc, SourceKind } from "@/lib/engine/types";
-import { ArrowIcon, ChatIcon, CheckIcon, FileIcon, ImageIcon, LockIcon, PaperclipIcon, TrashIcon, XIcon } from "./icons";
+import { ArrowIcon, ChatIcon, CheckIcon, FileIcon, ImageIcon, LockIcon, PaperclipIcon, ReceiptIcon, TrashIcon, XIcon } from "./icons";
 
 export interface FileEntry {
   id: string;
@@ -317,7 +319,13 @@ export function InputView(props: {
 
       <Steps />
       <LiveDemo onTry={() => pick(0)} />
-      <div className="h-16" />
+      <Faq />
+      <ClosingBand
+        onStart={() => {
+          cardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+          setTimeout(() => areaRef.current?.focus({ preventScroll: true }), 500);
+        }}
+      />
 
     </main>
   );
@@ -543,5 +551,114 @@ function LiveDemo({ onTry }: { onTry: () => void }) {
         </div>
       </div>
     </section>
+  );
+}
+
+/* ---------------- FAQ ---------------- */
+
+const FAQS: { q: string; a: React.ReactNode }[] = [
+  {
+    q: "Is it free?",
+    a: "Yes. There is no sign-up and no payment. Unvague runs on free tiers, so you can use it for every client message you get.",
+  },
+  {
+    q: "Do you store my client’s messages?",
+    a: "No. Unvague has no database. Your drafts are saved only in your own browser, and the server keeps no copy or log of your text. Emails, phone numbers and UPI IDs are hidden before the text is sent to the AI for reading.",
+  },
+  {
+    q: "Can I edit the brief?",
+    a: "Yes, all of it. Click any field to change it, remove a quote that doesn’t apply, mark a point as confirmed or unclear, and edit or delete any question before you send it. Fields you change are marked “set by you”.",
+  },
+  {
+    q: "Does it work on my phone?",
+    a: "Yes. It works in your phone’s browser, nothing to install. You can attach screenshots of a chat straight from your gallery; they are read on your phone. When the questions are ready, one tap opens them in WhatsApp.",
+  },
+  {
+    q: "Does it understand Hinglish?",
+    a: `Yes. Messages like “10 din me chahiye” or “budget 15000 hai” are read as a deadline and a budget, and words like “jaldi” are flagged as unclear. On our held-out test messages, the built-in rules alone label ${evalResults.heldout.byLanguage.hinglish?.pct ?? 0}% of Hinglish decisions correctly. Hindi text in screenshots is read too.`,
+  },
+  {
+    q: "How do I know the AI didn’t make something up?",
+    a: "Every point comes with a quote, and code checks that quote against the original message, word for word. If the quote isn’t there, the point is dropped and the screen tells you how many were dropped. The brief is built only from points that passed this check.",
+  },
+  {
+    q: "What happens if the AI is down?",
+    a: "You still get a review. Unvague has built-in rules that find budgets, dates, platforms, vague words and missing decisions on their own. The screen tells you when only the rules were used.",
+  },
+];
+
+function Faq() {
+  return (
+    <section className="mx-auto mt-20 max-w-3xl px-5 sm:px-8" aria-labelledby="faq-title">
+      <div className="mb-6 flex flex-col items-center gap-2 text-center">
+        <span className="font-mono text-xs uppercase tracking-[0.12em] text-ink-3">Questions</span>
+        <h2 id="faq-title" className="font-display text-3xl font-bold tracking-tight sm:text-[44px] sm:leading-[1.05]">
+          Before you paste your first message
+        </h2>
+      </div>
+      <Accordion.Root type="single" collapsible className="flex flex-col gap-2.5">
+        {FAQS.map((f, i) => (
+          <Accordion.Item
+            key={f.q}
+            value={`q${i}`}
+            className="group overflow-hidden rounded-2xl border border-line bg-white transition-colors data-[state=open]:border-ink"
+          >
+            <Accordion.Header>
+              <Accordion.Trigger className="flex min-h-14 w-full items-center justify-between gap-4 px-5 py-4 text-left text-[17px] font-semibold">
+                {f.q}
+                <span
+                  aria-hidden
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-paper text-xl leading-none transition-[transform,background-color,color] duration-300 group-data-[state=open]:rotate-45 group-data-[state=open]:bg-ink group-data-[state=open]:text-lime"
+                >
+                  +
+                </span>
+              </Accordion.Trigger>
+            </Accordion.Header>
+            <Accordion.Content className="faq-content overflow-hidden">
+              <p className="px-5 pb-5 text-[15px] leading-relaxed text-ink-2">{f.a}</p>
+            </Accordion.Content>
+          </Accordion.Item>
+        ))}
+      </Accordion.Root>
+    </section>
+  );
+}
+
+/* ---------------- Closing band + sign-off ---------------- */
+
+function ClosingBand({ onStart }: { onStart: () => void }) {
+  return (
+    <>
+      <section className="mx-auto mt-20 max-w-5xl px-5 sm:px-8">
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-60px" }}
+          className="relative isolate overflow-hidden rounded-[32px] bg-lime px-6 py-12 text-center sm:px-12 sm:py-16"
+        >
+          <div aria-hidden className="bg-grid absolute inset-0 -z-10 opacity-60" />
+          <h2 className="mx-auto max-w-2xl font-display text-[34px] font-[750] leading-[1.02] tracking-[-0.03em] sm:text-[56px]">
+            Got a vague message sitting in your WhatsApp?
+          </h2>
+          <p className="mx-auto mt-4 max-w-lg text-[17px] text-ink/75">Paste it. In a few seconds you’ll know what’s settled, what isn’t, and what to ask.</p>
+          <button
+            onClick={onStart}
+            className="group shadow-pop mx-auto mt-8 flex min-h-14 items-center gap-2.5 rounded-2xl bg-ink px-8 text-lg font-semibold text-white transition-transform hover:-translate-y-0.5"
+          >
+            Start now
+            <ArrowIcon className="h-5 w-5 text-lime transition-transform group-hover:translate-x-0.5" />
+          </button>
+        </motion.div>
+      </section>
+      <div className="mx-auto flex max-w-5xl flex-col items-center gap-2 px-5 pb-12 pt-14 text-center sm:px-8">
+        <span className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-ink">
+            <ReceiptIcon className="h-4 w-4 text-lime" />
+          </span>
+          <span className="font-display text-xl font-bold tracking-tight">Unvague</span>
+        </span>
+        <span className="text-sm text-ink-3">Clear briefs. Zero guesswork.</span>
+      </div>
+    </>
   );
 }

@@ -112,3 +112,9 @@ html, body {
 
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* FAQ open/close */
+@keyframes faq-down { from { height: 0; opacity: 0; } to { height: var(--radix-accordion-content-height); opacity: 1; } }
+@keyframes faq-up { from { height: var(--radix-accordion-content-height); opacity: 1; } to { height: 0; opacity: 0; } }
+.faq-content[data-state="open"] { animation: faq-down 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.faq-content[data-state="closed"] { animation: faq-up 0.22s ease-in; }

@@ -201,7 +201,7 @@ export default function App() {
       )}
       {view === "analyzing" && <Analyzing text={analyzingText} />}
       {view === "review" && draft && (
-        <ReviewView draft={draft} onChange={updateDraft} />
+        <ReviewView draft={draft} onChange={updateDraft} onNew={startNew} />
       )}
     </div>
   );
