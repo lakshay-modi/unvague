@@ -47,7 +47,7 @@ test("paste → review → brief → questions, rules only", async ({ page }) =>
   await page.keyboard.press("Escape");
 
   // Brief
-  await page.getByRole("tab", { name: "Brief" }).click();
+  await page.getByRole("button", { name: "Build the brief", exact: true }).click();
   await expect(page.getByText("Built only from confirmed points")).toBeVisible();
   await expect(page.locator(".receipt-chip").first()).toBeVisible();
   // Editing a field marks it as set by you; receipts can be hidden.
@@ -62,7 +62,7 @@ test("paste → review → brief → questions, rules only", async ({ page }) =>
   await expectNoSeriousA11yIssues(page);
 
   // Questions
-  await page.getByRole("tab", { name: /Questions/ }).click();
+  await page.getByRole("button", { name: "Go to questions", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Ask the client" })).toBeVisible();
   await expect(page.getByRole("listitem").first()).toBeVisible();
   await expectNoSeriousA11yIssues(page);
@@ -74,6 +74,18 @@ test("paste → review → brief → questions, rules only", async ({ page }) =>
   await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true }));
   await page.getByRole("button", { name: "Copy for email" }).click();
   await expect(page.getByRole("status")).toHaveText("Copied for email");
+});
+
+test("no tab switcher at the top; progress pills navigate", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Client request").fill("Need a logo for my bakery by 20 December.");
+  await page.getByRole("button", { name: "Review request" }).click();
+  await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  await page.getByRole("button", { name: "Go to Questions", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Ask the client" })).toBeVisible();
+  await page.getByRole("button", { name: "Go to Review", exact: true }).click();
+  await expect(page.getByRole("heading", { name: /Missing/ })).toBeVisible();
 });
 
 test("home has no footer strip and the header scrolls away", async ({ page }) => {

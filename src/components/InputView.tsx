@@ -1,13 +1,23 @@
 "use client";
 
 import { AnimatePresence, motion, useInView } from "motion/react";
-import { Accordion } from "radix-ui";
 import evalResults from "@/data/eval-results.json";
 import { useEffect, useRef, useState } from "react";
 import type { Draft } from "@/lib/drafts";
 import { ACCEPT, MAX_FILES } from "@/lib/extract";
 import type { SourceDoc, SourceKind } from "@/lib/engine/types";
-import { ArrowIcon, ChatIcon, CheckIcon, FileIcon, ImageIcon, LockIcon, PaperclipIcon, ReceiptIcon, TrashIcon, XIcon } from "./icons";
+import {
+  ArrowIcon,
+  ChatIcon,
+  CheckIcon,
+  FileIcon,
+  ImageIcon,
+  LockIcon,
+  PaperclipIcon,
+  ReceiptIcon,
+  TrashIcon,
+  XIcon,
+} from "./icons";
 
 export interface FileEntry {
   id: string;
@@ -21,11 +31,26 @@ export interface FileEntry {
 export const MAX_TEXT = 6000;
 
 const SAMPLES = [
-  { label: "Café website, “quickly”", text: "Hi! We need a modern website for our café, quickly. Should have a menu and online booking. Keep it simple." },
-  { label: "Build a modern website quickly", text: "Build a modern website quickly." },
-  { label: "Gym app, “ASAP”", text: "Need an app for my gym ASAP. Members should book classes and pay online. Make it look premium. Budget around ₹40,000." },
-  { label: "Hinglish: dukaan ki website", text: "Bhai mujhe apni dukaan ke liye ek website chahiye, simple sa but premium lagna chahiye. Online order wala feature bhi ho. Budget 15000 hai aur 10 din me chahiye." },
-  { label: "Logo for a bakery", text: "Can you design a nice logo for my bakery Sweet Crumbs? Something clean and fresh, I need it by 20 December. We will provide the brand name and colours." },
+  {
+    label: "Café website, “quickly”",
+    text: "Hi! We need a modern website for our café, quickly. Should have a menu and online booking. Keep it simple.",
+  },
+  {
+    label: "Build a modern website quickly",
+    text: "Build a modern website quickly.",
+  },
+  {
+    label: "Gym app, “ASAP”",
+    text: "Need an app for my gym ASAP. Members should book classes and pay online. Make it look premium. Budget around ₹40,000.",
+  },
+  {
+    label: "Hinglish: dukaan ki website",
+    text: "Bhai mujhe apni dukaan ke liye ek website chahiye, simple sa but premium lagna chahiye. Online order wala feature bhi ho. Budget 15000 hai aur 10 din me chahiye.",
+  },
+  {
+    label: "Logo for a bakery",
+    text: "Can you design a nice logo for my bakery Sweet Crumbs? Something clean and fresh, I need it by 20 December. We will provide the brand name and colours.",
+  },
 ];
 
 const fadeUp = { hidden: { opacity: 0, y: 14 }, show: { opacity: 1, y: 0 } };
@@ -45,14 +70,19 @@ export function InputView(props: {
   const inputRef = useRef<HTMLInputElement>(null);
   const cardRef = useRef<HTMLElement>(null);
   const areaRef = useRef<HTMLTextAreaElement>(null);
-  const typing = useRef<{ timer: ReturnType<typeof setInterval>; target: string } | null>(null);
+  const typing = useRef<{
+    timer: ReturnType<typeof setInterval>;
+    target: string;
+  } | null>(null);
   const [drag, setDrag] = useState(false);
   const [picked, setPicked] = useState<number | null>(() => {
     const i = SAMPLES.findIndex((s) => s.text === props.text);
     return i >= 0 ? i : null;
   });
   const reading = props.files.some((f) => f.status === "reading");
-  const hasInput = props.text.trim().length > 0 || props.files.some((f) => f.status === "ready");
+  const hasInput =
+    props.text.trim().length > 0 ||
+    props.files.some((f) => f.status === "ready");
   const { setText } = props;
 
   const stopTyping = () => {
@@ -92,7 +122,10 @@ export function InputView(props: {
   return (
     <main className="relative">
       {/* atmosphere */}
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[900px] overflow-hidden">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[900px] overflow-hidden"
+      >
         <div className="bg-grid absolute inset-0" />
         <div className="glow-lime absolute -top-40 left-1/2 h-[620px] w-[620px] -translate-x-[85%] rounded-full blur-2xl" />
         <div className="glow-violet absolute -top-20 left-1/2 h-[560px] w-[560px] translate-x-[5%] rounded-full blur-2xl" />
@@ -108,8 +141,13 @@ export function InputView(props: {
           variants={fadeUp}
           className="inline-flex items-center gap-2 rounded-full border border-line bg-white/80 py-1.5 pl-1.5 pr-3.5 text-[13px] text-ink-2 backdrop-blur"
         >
-          <span className="rounded-full bg-ink px-2.5 py-0.5 text-xs font-semibold text-lime">Free</span>
-          <span className="sm:hidden">English + Hinglish · no sign-up</span><span className="hidden sm:inline">English, Hinglish, screenshots and PDFs · no sign-up</span>
+          <span className="rounded-full bg-ink px-2.5 py-0.5 text-xs font-semibold text-lime">
+            Free
+          </span>
+          <span className="sm:hidden">English + Hinglish · no sign-up</span>
+          <span className="hidden sm:inline">
+            English, Hinglish, screenshots and PDFs · no sign-up
+          </span>
         </motion.div>
         <motion.h1
           variants={fadeUp}
@@ -124,15 +162,23 @@ export function InputView(props: {
               aria-hidden
               initial={{ scaleX: 0 }}
               animate={{ scaleX: 1 }}
-              transition={{ delay: 0.45, duration: 0.5, ease: [0.2, 0.8, 0.2, 1] }}
+              transition={{
+                delay: 0.45,
+                duration: 0.5,
+                ease: [0.2, 0.8, 0.2, 1],
+              }}
               style={{ originX: 0 }}
               className="absolute inset-x-[-0.12em] inset-y-[0.06em] -z-10 rounded-2xl bg-lime"
             />
             No guessing.
           </span>
         </motion.h1>
-        <motion.p variants={fadeUp} className="max-w-xl text-center text-[17px] leading-relaxed text-ink-2 sm:text-lg">
-          Unvague reads what your client actually said, marks what is still unclear or missing, and writes the questions to send back.
+        <motion.p
+          variants={fadeUp}
+          className="max-w-xl text-center text-[17px] leading-relaxed text-ink-2 sm:text-lg"
+        >
+          Unvague reads what your client actually said, marks what is still
+          unclear or missing, and writes the questions to send back.
         </motion.p>
 
         {/* ---------- Input card ---------- */}
@@ -140,7 +186,7 @@ export function InputView(props: {
           variants={fadeUp}
           ref={cardRef}
           className={`shadow-card relative mt-2 w-full scroll-mt-24 overflow-hidden rounded-[30px] border bg-white transition-[border-color,box-shadow] ${
-            drag ? "border-violet ring-4 ring-violet/15" : "border-line focus-within:border-ink focus-within:ring-4 focus-within:ring-lime/50"
+            drag ? "border-violet ring-4 ring-violet/15" : "border-line"
           }`}
           onDragOver={(e) => {
             e.preventDefault();
@@ -155,10 +201,18 @@ export function InputView(props: {
         >
           <div className="flex flex-col gap-3 border-b border-line-2 px-4 pb-4 pt-4 sm:px-6">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-3">Try an example</span>
-              <span className="hidden text-xs text-ink-3 sm:inline">or paste your own below</span>
+              <span className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-3">
+                Try an example
+              </span>
+              <span className="hidden text-xs text-ink-3 sm:inline">
+                or paste your own below
+              </span>
             </div>
-            <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 [mask-image:linear-gradient(90deg,#000_85%,transparent)] sm:mx-0 sm:flex-wrap sm:px-0 sm:[mask-image:none]" role="group" aria-label="Example requests">
+            <div
+              className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 [mask-image:linear-gradient(90deg,#000_85%,transparent)] sm:mx-0 sm:flex-wrap sm:px-0 sm:[mask-image:none]"
+              role="group"
+              aria-label="Example requests"
+            >
               {SAMPLES.map((s, i) => {
                 const on = picked === i;
                 return (
@@ -169,12 +223,19 @@ export function InputView(props: {
                     onClick={() => pick(i)}
                     aria-pressed={on}
                     className={`flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors duration-200 ${
-                      on ? "shadow-pop border-ink bg-ink text-white" : "border-line bg-white text-ink hover:border-ink hover:bg-ink hover:text-white"
+                      on
+                        ? "shadow-pop border-ink bg-ink text-white"
+                        : "border-line bg-white text-ink hover:border-ink hover:bg-ink hover:text-white"
                     }`}
                   >
                     <AnimatePresence initial={false}>
                       {on && (
-                        <motion.span initial={{ width: 0, opacity: 0 }} animate={{ width: "auto", opacity: 1 }} exit={{ width: 0, opacity: 0 }} className="overflow-hidden">
+                        <motion.span
+                          initial={{ width: 0, opacity: 0 }}
+                          animate={{ width: "auto", opacity: 1 }}
+                          exit={{ width: 0, opacity: 0 }}
+                          className="overflow-hidden"
+                        >
                           <CheckIcon className="h-3.5 w-3.5 text-lime" />
                         </motion.span>
                       )}
@@ -186,34 +247,55 @@ export function InputView(props: {
             </div>
           </div>
 
-          <div className="flex items-center justify-between px-6 pt-4">
-            <label htmlFor="req" className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-3">
-              Client request
-            </label>
-            <span className={`font-mono text-xs ${props.text.length > MAX_TEXT * 0.9 ? "text-warn" : "text-ink-3"}`}>
-              {props.text.length} / {MAX_TEXT}
-            </span>
+          <div className="px-4 pt-4 sm:px-5">
+            <div className="group/box rounded-[22px] border-2 border-[#f1e3a6] bg-[#fffbea] transition-[border-color,background-color,box-shadow] focus-within:border-[#e3c65a] focus-within:bg-[#fff8db] focus-within:shadow-[0_0_0_5px_rgba(255,214,107,0.25)]">
+              <div className="flex items-center justify-between px-5 pt-3.5">
+                <label
+                  htmlFor="req"
+                  className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.06em] text-[#7a5d00]"
+                >
+                  <span className="h-2 w-2 rounded-full bg-[#e3a008] transition-transform group-focus-within/box:scale-125" />
+                  Client request
+                </label>
+                <span
+                  className={`font-mono text-xs ${props.text.length > MAX_TEXT * 0.9 ? "text-warn" : "text-[#6b5a1e]"}`}
+                >
+                  {props.text.length} / {MAX_TEXT}
+                </span>
+              </div>
+              <textarea
+                id="req"
+                ref={areaRef}
+                value={props.text}
+                maxLength={MAX_TEXT}
+                onChange={(e) => {
+                  stopTyping();
+                  props.setText(e.target.value);
+                  setPicked(null);
+                }}
+                onKeyDown={(e) => {
+                  if (
+                    e.key === "Enter" &&
+                    (e.metaKey || e.ctrlKey) &&
+                    hasInput &&
+                    !reading
+                  )
+                    submit();
+                }}
+                placeholder="Paste a client message, email or WhatsApp chat… or drop screenshots, PDFs and Word files here."
+                className="block min-h-[160px] w-full resize-y bg-transparent px-5 pb-4 pt-2 text-lg leading-relaxed text-ink caret-[#b07d00] outline-none placeholder:text-[#9a8a55] focus-visible:outline-none sm:text-xl"
+              />
+            </div>
           </div>
-          <textarea
-            id="req"
-            ref={areaRef}
-            value={props.text}
-            maxLength={MAX_TEXT}
-            onChange={(e) => {
-              stopTyping();
-              props.setText(e.target.value);
-              setPicked(null);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && hasInput && !reading) submit();
-            }}
-            placeholder="Paste a client message, email or WhatsApp chat… or drop screenshots, PDFs and Word files here."
-            className="block min-h-[170px] w-full resize-y bg-transparent px-6 pb-4 pt-2 text-lg leading-relaxed outline-none placeholder:text-ink-3 focus-visible:outline-none sm:text-xl"
-          />
 
           <AnimatePresence initial={false}>
             {props.files.length > 0 && (
-              <motion.ul initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="flex flex-wrap gap-2 px-5 pb-4">
+              <motion.ul
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                className="flex flex-wrap gap-2 px-5 pt-3"
+              >
                 {props.files.map((f) => (
                   <motion.li
                     layout
@@ -221,19 +303,42 @@ export function InputView(props: {
                     initial={{ opacity: 0, scale: 0.9 }}
                     animate={{ opacity: 1, scale: 1 }}
                     className={`relative flex max-w-full items-center gap-2 overflow-hidden rounded-2xl border px-3 py-2 text-sm ${
-                      f.status === "error" ? "border-red-300 bg-red-50 text-red-800" : "border-line bg-paper"
+                      f.status === "error"
+                        ? "border-red-300 bg-red-50 text-red-800"
+                        : "border-line bg-paper"
                     }`}
                   >
-                    {f.status === "reading" && <span aria-hidden className="absolute inset-y-0 left-0 w-1/3 animate-pulse bg-lime/40" />}
+                    {f.status === "reading" && (
+                      <span
+                        aria-hidden
+                        className="absolute inset-y-0 left-0 w-1/3 animate-pulse bg-lime/40"
+                      />
+                    )}
                     <span className="relative flex items-center gap-2">
-                      {f.kind === "image" ? <ImageIcon className="h-4 w-4 shrink-0" /> : <FileIcon className="h-4 w-4 shrink-0" />}
-                      <span className="max-w-[180px] truncate font-medium">{f.name}</span>
-                      <span className="text-xs text-ink-3">
-                        {f.status === "reading" ? f.message || "Reading…" : f.status === "error" ? f.message : `${f.source?.text.length ?? 0} chars`}
+                      {f.kind === "image" ? (
+                        <ImageIcon className="h-4 w-4 shrink-0" />
+                      ) : (
+                        <FileIcon className="h-4 w-4 shrink-0" />
+                      )}
+                      <span className="max-w-[180px] truncate font-medium">
+                        {f.name}
                       </span>
-                      {f.status === "ready" && <CheckIcon className="h-3.5 w-3.5 text-ok" />}
+                      <span className="text-xs text-ink-3">
+                        {f.status === "reading"
+                          ? f.message || "Reading…"
+                          : f.status === "error"
+                            ? f.message
+                            : `${f.source?.text.length ?? 0} chars`}
+                      </span>
+                      {f.status === "ready" && (
+                        <CheckIcon className="h-3.5 w-3.5 text-ok" />
+                      )}
                     </span>
-                    <button onClick={() => props.onRemoveFile(f.id)} aria-label={`Remove ${f.name}`} className="relative rounded-full p-1 hover:bg-line">
+                    <button
+                      onClick={() => props.onRemoveFile(f.id)}
+                      aria-label={`Remove ${f.name}`}
+                      className="relative rounded-full p-1 hover:bg-line"
+                    >
                       <XIcon className="h-3.5 w-3.5" />
                     </button>
                   </motion.li>
@@ -242,7 +347,7 @@ export function InputView(props: {
             )}
           </AnimatePresence>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-2 bg-[#fafaf8] px-4 py-4 sm:px-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <input
                 ref={inputRef}
@@ -283,16 +388,36 @@ export function InputView(props: {
           <details className="group w-full text-sm text-ink-2">
             <summary className="mx-auto flex w-fit cursor-pointer list-none flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full px-3 py-2 text-center hover:bg-white">
               <LockIcon className="h-4 w-4 text-ok" />
-              Emails, phone numbers and UPI IDs are masked before the AI sees anything.
-              <span className="font-medium text-ink underline underline-offset-2">What happens to my text?</span>
+              Emails, phone numbers and UPI IDs are masked before the AI sees
+              anything.
+              <span className="font-medium text-ink underline underline-offset-2">
+                What happens to my text?
+              </span>
             </summary>
             <ul className="mx-auto mt-3 flex max-w-2xl list-disc flex-col gap-1.5 rounded-2xl border border-line bg-white px-5 py-4 pl-9 leading-relaxed">
-              <li>Files are read inside your browser, with on-device OCR for screenshots. The files never leave this device; only their masked text is analysed.</li>
-              <li>The masked text goes to an AI model on Groq’s free tier (fallback: Cloudflare Workers AI). Unvague stores nothing on a server and logs none of your text.</li>
-              <li>Drafts are saved only in this browser. Clearing site data deletes them.</li>
-              <li>If the AI is unavailable, built-in rules still produce a review, and the screen says so.</li>
               <li>
-                <a href="/how" className="font-medium text-ink underline underline-offset-2">
+                Files are read inside your browser, with on-device OCR for
+                screenshots. The files never leave this device; only their
+                masked text is analysed.
+              </li>
+              <li>
+                The masked text goes to an AI model on Groq’s free tier
+                (fallback: Cloudflare Workers AI). Unvague stores nothing on a
+                server and logs none of your text.
+              </li>
+              <li>
+                Drafts are saved only in this browser. Clearing site data
+                deletes them.
+              </li>
+              <li>
+                If the AI is unavailable, built-in rules still produce a review,
+                and the screen says so.
+              </li>
+              <li>
+                <a
+                  href="/how"
+                  className="font-medium text-ink underline underline-offset-2"
+                >
                   How it works, accuracy and limits
                 </a>
               </li>
@@ -315,32 +440,55 @@ export function InputView(props: {
         </AnimatePresence>
       </motion.section>
 
-      {props.drafts.length > 0 && <Drafts drafts={props.drafts} onOpen={props.onOpenDraft} onDelete={props.onDeleteDraft} />}
+      {props.drafts.length > 0 && (
+        <Drafts
+          drafts={props.drafts}
+          onOpen={props.onOpenDraft}
+          onDelete={props.onDeleteDraft}
+        />
+      )}
 
       <Steps />
       <LiveDemo onTry={() => pick(0)} />
       <Faq />
       <ClosingBand
         onStart={() => {
-          cardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-          setTimeout(() => areaRef.current?.focus({ preventScroll: true }), 500);
+          cardRef.current?.scrollIntoView({
+            behavior: "smooth",
+            block: "center",
+          });
+          setTimeout(
+            () => areaRef.current?.focus({ preventScroll: true }),
+            500,
+          );
         }}
       />
-
     </main>
   );
 }
 
 /* ---------------- Drafts ---------------- */
 
-function Drafts({ drafts, onOpen, onDelete }: { drafts: Draft[]; onOpen: (d: Draft) => void; onDelete: (id: string) => void }) {
+function Drafts({
+  drafts,
+  onOpen,
+  onDelete,
+}: {
+  drafts: Draft[];
+  onOpen: (d: Draft) => void;
+  onDelete: (id: string) => void;
+}) {
   return (
     <section className="mx-auto mt-10 max-w-4xl px-5 sm:px-8">
-      <h2 className="mb-3 font-display text-xl font-bold tracking-tight">Pick up where you left off</h2>
+      <h2 className="mb-3 font-display text-xl font-bold tracking-tight">
+        Pick up where you left off
+      </h2>
       <ul className="grid gap-2.5 sm:grid-cols-2">
         <AnimatePresence initial={false}>
           {drafts.slice(0, 6).map((d) => {
-            const pct = Math.round((d.analysis.clarity.settled / d.analysis.clarity.total) * 100);
+            const pct = Math.round(
+              (d.analysis.clarity.settled / d.analysis.clarity.total) * 100,
+            );
             return (
               <motion.li
                 layout
@@ -348,16 +496,26 @@ function Drafts({ drafts, onOpen, onDelete }: { drafts: Draft[]; onOpen: (d: Dra
                 exit={{ opacity: 0, scale: 0.96 }}
                 className="group flex items-center gap-3 rounded-2xl border border-line bg-white p-3 transition-colors hover:border-ink"
               >
-                <button onClick={() => onOpen(d)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                <button
+                  onClick={() => onOpen(d)}
+                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                >
                   <span
                     className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl font-display text-sm font-bold ${pct >= 80 ? "bg-ok-bg text-ok" : pct >= 50 ? "bg-warn-bg text-warn" : "bg-ink text-lime"}`}
                   >
                     {pct}%
                   </span>
                   <span className="min-w-0">
-                    <span className="block truncate font-medium">{d.title}</span>
+                    <span className="block truncate font-medium">
+                      {d.title}
+                    </span>
                     <span className="block text-xs text-ink-3">
-                      {new Date(d.updatedAt).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}
+                      {new Date(d.updatedAt).toLocaleString(undefined, {
+                        day: "numeric",
+                        month: "short",
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })}
                     </span>
                   </span>
                 </button>
@@ -383,34 +541,60 @@ function Steps() {
   return (
     <section className="mx-auto mt-20 max-w-5xl px-5 sm:px-8">
       <div className="mb-8 flex flex-col items-center gap-2 text-center">
-        <span className="font-mono text-xs uppercase tracking-[0.12em] text-ink-3">How it works</span>
-        <h2 className="max-w-2xl font-display text-3xl font-bold tracking-tight sm:text-[44px] sm:leading-[1.05]">From a vague message to a clear plan in three steps</h2>
+        <span className="font-mono text-xs uppercase tracking-[0.12em] text-ink-3">
+          How it works
+        </span>
+        <h2 className="max-w-2xl font-display text-3xl font-bold tracking-tight sm:text-[44px] sm:leading-[1.05]">
+          From a vague message to a clear plan in three steps
+        </h2>
       </div>
       <div className="grid gap-4 md:grid-cols-3">
-        <StepCard n="1" title="Paste anything" body="A WhatsApp chat, an email, screenshots, a PDF or a Word file. English or Hinglish.">
+        <StepCard
+          n="1"
+          title="Paste anything"
+          body="A WhatsApp chat, an email, screenshots, a PDF or a Word file. English or Hinglish."
+        >
           <div className="flex flex-wrap gap-1.5">
-            {["WhatsApp chat", "Screenshot", "PDF", "Word", "Hinglish"].map((t, i) => (
-              <motion.span
-                key={t}
-                initial={{ opacity: 0, y: 6 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: i * 0.07 }}
-                className="rounded-lg border border-line bg-paper px-2.5 py-1 text-[13px]"
-              >
-                {t}
-              </motion.span>
-            ))}
+            {["WhatsApp chat", "Screenshot", "PDF", "Word", "Hinglish"].map(
+              (t, i) => (
+                <motion.span
+                  key={t}
+                  initial={{ opacity: 0, y: 6 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: i * 0.07 }}
+                  className="rounded-lg border border-line bg-paper px-2.5 py-1 text-[13px]"
+                >
+                  {t}
+                </motion.span>
+              ),
+            )}
           </div>
         </StepCard>
-        <StepCard n="2" title="See what’s settled" body="Every point links to the client’s exact words. Vague words are flagged, and anything never mentioned is listed.">
+        <StepCard
+          n="2"
+          title="See what’s settled"
+          body="Every point links to the client’s exact words. Vague words are flagged, and anything never mentioned is listed."
+        >
           <p className="rounded-xl bg-paper px-3 py-2.5 text-[15px] leading-loose">
-            Need a <span className="rounded bg-ok-mark px-1">website for my café</span>,{" "}
-            <span className="mark-unclear rounded bg-warn-mark px-1">quickly</span>.
-            <span className="ml-1 rounded border border-dashed border-[#b9bcc2] px-1.5 text-[13px] text-ink-3">budget?</span>
+            Need a{" "}
+            <span className="rounded bg-ok-mark px-1">website for my café</span>
+            ,{" "}
+            <span className="mark-unclear rounded bg-warn-mark px-1">
+              quickly
+            </span>
+            .
+            <span className="ml-1 rounded border border-dashed border-[#b9bcc2] px-1.5 text-[13px] text-ink-3">
+              budget?
+            </span>
           </p>
         </StepCard>
-        <StepCard n="3" title="Send the questions" dark body="Gaps turn into a short, ranked list. Copy it for WhatsApp or email, or open WhatsApp directly.">
+        <StepCard
+          n="3"
+          title="Send the questions"
+          dark
+          body="Gaps turn into a short, ranked list. Copy it for WhatsApp or email, or open WhatsApp directly."
+        >
           <div className="ml-auto w-fit max-w-[92%] rounded-2xl rounded-tr-sm bg-[#1f3b2c] px-3 py-2 text-[13px] leading-snug text-[#dff7e8]">
             1. By what exact date do you need it?
             <br />
@@ -422,7 +606,19 @@ function Steps() {
   );
 }
 
-function StepCard({ n, title, body, children, dark }: { n: string; title: string; body: string; children: React.ReactNode; dark?: boolean }) {
+function StepCard({
+  n,
+  title,
+  body,
+  children,
+  dark,
+}: {
+  n: string;
+  title: string;
+  body: string;
+  children: React.ReactNode;
+  dark?: boolean;
+}) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 18 }}
@@ -431,9 +627,19 @@ function StepCard({ n, title, body, children, dark }: { n: string; title: string
       whileHover={{ y: -4 }}
       className={`flex flex-col gap-3 rounded-[26px] p-6 transition-shadow hover:shadow-card ${dark ? "bg-ink text-white" : "border border-line bg-white"}`}
     >
-      <span className={`flex h-9 w-9 items-center justify-center rounded-xl font-display text-lg font-bold ${dark ? "bg-lime text-ink" : "bg-ink text-lime"}`}>{n}</span>
-      <h3 className="font-display text-[22px] font-bold tracking-tight">{title}</h3>
-      <p className={`text-[15px] leading-relaxed ${dark ? "text-[#d4d6db]" : "text-ink-2"}`}>{body}</p>
+      <span
+        className={`flex h-9 w-9 items-center justify-center rounded-xl font-display text-lg font-bold ${dark ? "bg-lime text-ink" : "bg-ink text-lime"}`}
+      >
+        {n}
+      </span>
+      <h3 className="font-display text-[22px] font-bold tracking-tight">
+        {title}
+      </h3>
+      <p
+        className={`text-[15px] leading-relaxed ${dark ? "text-[#d4d6db]" : "text-ink-2"}`}
+      >
+        {body}
+      </p>
       <div className="mt-auto pt-2">{children}</div>
     </motion.div>
   );
@@ -478,11 +684,19 @@ function LiveDemo({ onTry }: { onTry: () => void }) {
   let mark = 0;
   return (
     <section className="mx-auto mt-20 max-w-5xl px-5 sm:px-8">
-      <div ref={ref} className="relative overflow-hidden rounded-[32px] bg-ink p-6 text-white sm:p-10">
-        <div aria-hidden className="glow-lime pointer-events-none absolute -right-40 -top-40 h-[420px] w-[420px] rounded-full opacity-40 blur-2xl" />
+      <div
+        ref={ref}
+        className="relative overflow-hidden rounded-[32px] bg-ink p-6 text-white sm:p-10"
+      >
+        <div
+          aria-hidden
+          className="glow-lime pointer-events-none absolute -right-40 -top-40 h-[420px] w-[420px] rounded-full opacity-40 blur-2xl"
+        />
         <div className="relative grid items-center gap-8 lg:grid-cols-[1.1fr_1fr]">
           <div className="flex flex-col gap-4">
-            <span className="font-mono text-xs uppercase tracking-[0.12em] text-[#b8bbc2]">See it on a real message</span>
+            <span className="font-mono text-xs uppercase tracking-[0.12em] text-[#b8bbc2]">
+              See it on a real message
+            </span>
             <p className="text-[21px] leading-[1.8] sm:text-2xl sm:leading-[1.8]">
               {DEMO_TEXT.map((p, k) => {
                 if (!("s" in p)) return <span key={k}>{p.t}</span>;
@@ -491,7 +705,16 @@ function LiveDemo({ onTry }: { onTry: () => void }) {
                   <motion.span
                     key={k}
                     initial={{ backgroundColor: "rgba(0,0,0,0)" }}
-                    animate={inView ? { backgroundColor: p.s === "c" ? "rgba(123,224,160,0.28)" : "rgba(255,214,107,0.28)" } : {}}
+                    animate={
+                      inView
+                        ? {
+                            backgroundColor:
+                              p.s === "c"
+                                ? "rgba(123,224,160,0.28)"
+                                : "rgba(255,214,107,0.28)",
+                          }
+                        : {}
+                    }
                     transition={{ delay, duration: 0.4 }}
                     className={`rounded-md px-0.5 ${p.s === "u" ? "underline decoration-[#ffd66b] decoration-wavy decoration-2 underline-offset-[7px]" : ""}`}
                   >
@@ -511,8 +734,12 @@ function LiveDemo({ onTry }: { onTry: () => void }) {
 
           <div className="flex flex-col gap-4 rounded-3xl bg-[#1b1c20] p-5">
             <div className="flex items-baseline gap-2">
-              <span className="font-display text-6xl font-[750] leading-none tracking-[-0.04em] text-lime">{pct}%</span>
-              <span className="text-[#d4d6db]">clear · 2 of 9 decisions settled</span>
+              <span className="font-display text-6xl font-[750] leading-none tracking-[-0.04em] text-lime">
+                {pct}%
+              </span>
+              <span className="text-[#d4d6db]">
+                clear · 2 of 9 decisions settled
+              </span>
             </div>
             <div className="flex h-3 gap-1">
               {DEMO_METER.map((s, k) => (
@@ -529,7 +756,10 @@ function LiveDemo({ onTry }: { onTry: () => void }) {
             <ul className="flex flex-col gap-2 text-[15px]">
               {[
                 ["“quickly”", "By what exact date do you need it?"],
-                ["“simple”", "Do you mean the design, the number of pages, or the budget?"],
+                [
+                  "“simple”",
+                  "Do you mean the design, the number of pages, or the budget?",
+                ],
                 ["not mentioned", "What budget range are you working with?"],
               ].map(([from, q], k) => (
                 <motion.li
@@ -542,7 +772,9 @@ function LiveDemo({ onTry }: { onTry: () => void }) {
                   <ChatIcon className="mt-0.5 h-4 w-4 shrink-0 text-lime" />
                   <span>
                     {q}
-                    <span className="block font-mono text-xs text-[#9a9da5]">from {from}</span>
+                    <span className="block font-mono text-xs text-[#9a9da5]">
+                      from {from}
+                    </span>
                   </span>
                 </motion.li>
               ))}
@@ -588,38 +820,98 @@ const FAQS: { q: string; a: React.ReactNode }[] = [
 ];
 
 function Faq() {
+  const rail = useRef<HTMLDivElement>(null);
+  const [edge, setEdge] = useState({ start: true, end: false });
+  const update = () => {
+    const el = rail.current;
+    if (!el) return;
+    setEdge({
+      start: el.scrollLeft < 8,
+      end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 8,
+    });
+  };
+  useEffect(update, []);
+  const nudge = (dir: 1 | -1) => {
+    const el = rail.current;
+    if (!el) return;
+    const card = el.querySelector("li");
+    el.scrollBy({
+      left: dir * ((card?.clientWidth ?? 320) + 16),
+      behavior: "smooth",
+    });
+  };
+
   return (
-    <section className="mx-auto mt-20 max-w-3xl px-5 sm:px-8" aria-labelledby="faq-title">
-      <div className="mb-6 flex flex-col items-center gap-2 text-center">
-        <span className="font-mono text-xs uppercase tracking-[0.12em] text-ink-3">Questions</span>
-        <h2 id="faq-title" className="font-display text-3xl font-bold tracking-tight sm:text-[44px] sm:leading-[1.05]">
-          Before you paste your first message
-        </h2>
-      </div>
-      <Accordion.Root type="single" collapsible className="flex flex-col gap-2.5">
-        {FAQS.map((f, i) => (
-          <Accordion.Item
-            key={f.q}
-            value={`q${i}`}
-            className="group overflow-hidden rounded-2xl border border-line bg-white transition-colors data-[state=open]:border-ink"
+    <section className="mt-20" aria-labelledby="faq-title">
+      <div className="mx-auto mb-6 flex max-w-5xl flex-wrap items-end justify-between gap-4 px-5 sm:px-8">
+        <div className="flex flex-col gap-2">
+          <span className="font-mono text-xs uppercase tracking-[0.12em] text-ink-3">
+            Questions
+          </span>
+          <h2
+            id="faq-title"
+            className="max-w-xl font-display text-3xl font-bold tracking-tight sm:text-[44px] sm:leading-[1.05]"
           >
-            <Accordion.Header>
-              <Accordion.Trigger className="flex min-h-14 w-full items-center justify-between gap-4 px-5 py-4 text-left text-[17px] font-semibold">
+            Before you paste your first message
+          </h2>
+        </div>
+        <div className="flex gap-2">
+          {([-1, 1] as const).map((dir) => (
+            <button
+              key={dir}
+              onClick={() => nudge(dir)}
+              disabled={dir === -1 ? edge.start : edge.end}
+              aria-label={dir === -1 ? "Previous questions" : "Next questions"}
+              className="flex h-12 w-12 items-center justify-center rounded-full border border-line bg-white transition-colors hover:border-ink hover:bg-ink hover:text-white disabled:pointer-events-none disabled:opacity-35"
+            >
+              <ArrowIcon
+                className={`h-5 w-5 ${dir === -1 ? "rotate-180" : ""}`}
+              />
+            </button>
+          ))}
+        </div>
+      </div>
+      <div
+        ref={rail}
+        onScroll={update}
+        tabIndex={0}
+        role="region"
+        aria-label="Frequently asked questions, scroll sideways"
+        onKeyDown={(e) => {
+          if (e.key === "ArrowRight") nudge(1);
+          if (e.key === "ArrowLeft") nudge(-1);
+        }}
+        className="no-scrollbar snap-x snap-mandatory overflow-x-auto scroll-smooth px-5 pb-4 sm:px-8 [scroll-padding-inline:1.25rem] sm:[scroll-padding-inline:max(2rem,calc((100vw-64rem)/2+2rem))]"
+      >
+        <ol className="mx-auto flex w-max gap-4 sm:pl-[max(0px,calc((100vw-64rem)/2))]">
+          {FAQS.map((f, i) => (
+            <motion.li
+              key={f.q}
+              initial={{ opacity: 0, x: 24 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: Math.min(i, 3) * 0.06 }}
+              className={`flex w-[82vw] max-w-[340px] snap-start flex-col gap-3 rounded-[26px] p-6 ${
+                i === 0 ? "bg-ink text-white" : "border border-line bg-white"
+              }`}
+            >
+              <span
+                className={`font-mono text-xs ${i === 0 ? "text-lime" : "text-ink-3"}`}
+              >
+                {String(i + 1).padStart(2, "0")}
+              </span>
+              <h3 className="font-display text-[22px] font-bold leading-tight tracking-tight">
                 {f.q}
-                <span
-                  aria-hidden
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-paper text-xl leading-none transition-[transform,background-color,color] duration-300 group-data-[state=open]:rotate-45 group-data-[state=open]:bg-ink group-data-[state=open]:text-lime"
-                >
-                  +
-                </span>
-              </Accordion.Trigger>
-            </Accordion.Header>
-            <Accordion.Content className="faq-content overflow-hidden">
-              <p className="px-5 pb-5 text-[15px] leading-relaxed text-ink-2">{f.a}</p>
-            </Accordion.Content>
-          </Accordion.Item>
-        ))}
-      </Accordion.Root>
+              </h3>
+              <p
+                className={`text-[15px] leading-relaxed ${i === 0 ? "text-[#d4d6db]" : "text-ink-2"}`}
+              >
+                {f.a}
+              </p>
+            </motion.li>
+          ))}
+        </ol>
+      </div>
     </section>
   );
 }
@@ -636,11 +928,17 @@ function ClosingBand({ onStart }: { onStart: () => void }) {
           viewport={{ once: true, margin: "-60px" }}
           className="relative isolate overflow-hidden rounded-[32px] bg-lime px-6 py-12 text-center sm:px-12 sm:py-16"
         >
-          <div aria-hidden className="bg-grid absolute inset-0 -z-10 opacity-60" />
+          <div
+            aria-hidden
+            className="bg-grid absolute inset-0 -z-10 opacity-60"
+          />
           <h2 className="mx-auto max-w-2xl font-display text-[34px] font-[750] leading-[1.02] tracking-[-0.03em] sm:text-[56px]">
             Got a vague message sitting in your WhatsApp?
           </h2>
-          <p className="mx-auto mt-4 max-w-lg text-[17px] text-ink/75">Paste it. In a few seconds you’ll know what’s settled, what isn’t, and what to ask.</p>
+          <p className="mx-auto mt-4 max-w-lg text-[17px] text-ink/75">
+            Paste it. In a few seconds you’ll know what’s settled, what isn’t,
+            and what to ask.
+          </p>
           <button
             onClick={onStart}
             className="group shadow-pop mx-auto mt-8 flex min-h-14 items-center gap-2.5 rounded-2xl bg-ink px-8 text-lg font-semibold text-white transition-transform hover:-translate-y-0.5"
@@ -655,9 +953,13 @@ function ClosingBand({ onStart }: { onStart: () => void }) {
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-ink">
             <ReceiptIcon className="h-4 w-4 text-lime" />
           </span>
-          <span className="font-display text-xl font-bold tracking-tight">Unvague</span>
+          <span className="font-display text-xl font-bold tracking-tight">
+            Unvague
+          </span>
         </span>
-        <span className="text-sm text-ink-3">Clear briefs. Zero guesswork.</span>
+        <span className="text-sm text-ink-3">
+          Clear briefs. Zero guesswork.
+        </span>
       </div>
     </>
   );

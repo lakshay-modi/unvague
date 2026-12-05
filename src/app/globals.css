@@ -31,9 +31,12 @@ html, body {
   font-family: var(--font-sans);
 }
 
-:focus-visible {
-  outline: 3px solid var(--color-violet);
-  outline-offset: 2px;
+@layer base {
+  /* In the base layer so components can replace it with their own focus style. */
+  :focus-visible {
+    outline: 3px solid var(--color-violet);
+    outline-offset: 2px;
+  }
 }
 
 .fog {

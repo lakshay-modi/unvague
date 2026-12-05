@@ -1,7 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { DropdownMenu, Tabs, Tooltip } from "radix-ui";
+import { DropdownMenu, Tooltip } from "radix-ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { refreshAnalysis } from "@/lib/engine/analyze";
 import {
@@ -48,6 +48,9 @@ export function ReviewView({
   const [toast, setToast] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const { analysis, sources, brief, questions } = draft;
+
+  const onGoStep = (k: number) =>
+    setTab((["review", "brief", "questions"] as const)[k]);
 
   /** Switch to the Review tab, highlight a point and scroll to it. */
   const jumpTo = (targetId: string, itemId?: string) => {
@@ -110,12 +113,8 @@ export function ReviewView({
 
   return (
     <Tooltip.Provider delayDuration={200}>
-      <Tabs.Root
-        value={tab}
-        onValueChange={(v) => setTab(v as Tab)}
-        className="mx-auto max-w-6xl px-5 pb-16 sm:px-8"
-      >
-        <div className="no-print mb-5 flex flex-col gap-4 pt-2 md:flex-row md:items-end md:justify-between">
+      <div className="mx-auto max-w-6xl px-5 pb-16 sm:px-8">
+        <div className="no-print mb-5 pt-2">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-xs text-ink-3">
               <span className="h-1.5 w-1.5 rounded-full bg-ok" /> Saved on this
@@ -125,40 +124,6 @@ export function ReviewView({
               {draft.title}
             </h1>
           </div>
-          <Tabs.List
-            aria-label="Steps"
-            className="grid shrink-0 grid-cols-3 gap-1 rounded-2xl border border-line bg-white p-1 md:flex md:rounded-full"
-          >
-            {(
-              [
-                ["review", "Review", null],
-                ["brief", "Brief", null],
-                ["questions", "Questions", questions.length],
-              ] as [Tab, string, number | null][]
-            ).map(([k, label, count]) => (
-              <Tabs.Trigger
-                key={k}
-                value={k}
-                className="relative flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-semibold transition-colors data-[state=active]:text-white data-[state=inactive]:text-ink-2 data-[state=inactive]:hover:text-ink md:rounded-full md:px-5"
-              >
-                {tab === k && (
-                  <motion.span
-                    layoutId="tab-pill"
-                    className="absolute inset-0 rounded-xl bg-ink md:rounded-full"
-                    transition={{ type: "spring", bounce: 0.2, duration: 0.45 }}
-                  />
-                )}
-                <span className="relative">{label}</span>
-                {count !== null && (
-                  <span
-                    className={`relative rounded-full px-1.5 text-xs font-bold ${tab === k ? "bg-lime text-ink" : "bg-paper text-ink-2"}`}
-                  >
-                    {count}
-                  </span>
-                )}
-              </Tabs.Trigger>
-            ))}
-          </Tabs.List>
         </div>
 
         <section className="no-print relative isolate mb-6 flex flex-wrap items-center gap-x-8 gap-y-5 overflow-hidden rounded-[28px] bg-ink px-6 py-6 text-white sm:px-8">
@@ -235,53 +200,62 @@ export function ReviewView({
           </div>
         </section>
 
-        <Tabs.Content value="review" className="outline-none">
-          <ReviewTab
-            analysis={analysis}
-            sources={sources}
-            selected={selected}
-            setSelected={setSelected}
-            onAnalysis={setAnalysis}
-            onNext={() => setTab("brief")}
-          />
-        </Tabs.Content>
-        <Tabs.Content value="brief" className="outline-none">
-          <BriefTab
-            onNext={() => setTab("questions")}
-            openCount={questions.length}
-            brief={brief}
-            sources={sources}
-            asks={Object.fromEntries(
-              decisionsFor(analysis.projectType).map((d) => [
-                d.key,
-                d.question,
-              ]),
-            )}
-            onBrief={(b) => onChange({ ...draft, brief: b })}
-            copy={copy}
-          />
-        </Tabs.Content>
-        <Tabs.Content value="questions" className="outline-none">
-          <div className="mx-auto flex max-w-3xl flex-col gap-5">
-            <QuestionsTab
-              questions={questions}
-              onQuestions={(q) => onChange({ ...draft, questions: q })}
-              copy={copy}
-            />
-            <NextStep
-              step={2}
-              title="Sent them? You’re done here"
-              body="This review is saved on this device; open it any time from the home page. When the client replies, start a new request with their answers."
-              action="Back to the brief"
-              onAction={() => setTab("brief")}
-              secondary={
-                onNew
-                  ? { label: "Start a new request", onClick: onNew }
-                  : undefined
-              }
+        {tab === "review" && (
+          <div>
+            <ReviewTab
+              analysis={analysis}
+              sources={sources}
+              selected={selected}
+              setSelected={setSelected}
+              onAnalysis={setAnalysis}
+              onNext={() => setTab("brief")}
+              onGoStep={onGoStep}
             />
           </div>
-        </Tabs.Content>
+        )}
+        {tab === "brief" && (
+          <div>
+            <BriefTab
+              onNext={() => setTab("questions")}
+              onGoStep={onGoStep}
+              openCount={questions.length}
+              brief={brief}
+              sources={sources}
+              asks={Object.fromEntries(
+                decisionsFor(analysis.projectType).map((d) => [
+                  d.key,
+                  d.question,
+                ]),
+              )}
+              onBrief={(b) => onChange({ ...draft, brief: b })}
+              copy={copy}
+            />
+          </div>
+        )}
+        {tab === "questions" && (
+          <div>
+            <div className="mx-auto flex max-w-3xl flex-col gap-5">
+              <QuestionsTab
+                questions={questions}
+                onQuestions={(q) => onChange({ ...draft, questions: q })}
+                copy={copy}
+              />
+              <NextStep
+                onGo={onGoStep}
+                step={2}
+                title="Sent them? You’re done here"
+                body="This review is saved on this device; open it any time from the home page. When the client replies, start a new request with their answers."
+                action="Back to the brief"
+                onAction={() => setTab("brief")}
+                secondary={
+                  onNew
+                    ? { label: "Start a new request", onClick: onNew }
+                    : undefined
+                }
+              />
+            </div>
+          </div>
+        )}
 
         <AnimatePresence>
           {toast && (
@@ -296,7 +270,7 @@ export function ReviewView({
             </motion.div>
           )}
         </AnimatePresence>
-      </Tabs.Root>
+      </div>
     </Tooltip.Provider>
   );
 }
@@ -398,6 +372,7 @@ function ReviewTab({
   setSelected,
   onAnalysis,
   onNext,
+  onGoStep,
 }: {
   analysis: Analysis;
   sources: SourceDoc[];
@@ -405,6 +380,7 @@ function ReviewTab({
   setSelected: (id: string) => void;
   onAnalysis: (a: Analysis) => void;
   onNext: () => void;
+  onGoStep: (k: number) => void;
 }) {
   const confirmed = analysis.items.filter((i) => i.status === "confirmed");
   const unclear = analysis.items.filter((i) => i.status === "unclear");
@@ -525,6 +501,7 @@ function ReviewTab({
           </ol>
         </Group>
         <NextStep
+          onGo={onGoStep}
           step={0}
           title={
             missing.length + unclear.length > 0
@@ -549,7 +526,9 @@ function NextStep({
   action,
   onAction,
   secondary,
+  onGo,
 }: {
+  onGo: (step: number) => void;
   step: number;
   title: string;
   body: string;
@@ -570,13 +549,19 @@ function NextStep({
       >
         {STEPS.map((label, k) => (
           <li key={label} className="flex items-center gap-2">
-            <span
+            <button
+              type="button"
+              onClick={() => {
+                onGo(k);
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
               aria-current={k === step ? "step" : undefined}
-              className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 sm:px-3 ${
-                k < step || k === step
-                  ? "bg-ink text-white"
-                  : "bg-paper text-ink-3"
-              }`}
+              aria-label={`Go to ${label}`}
+              className={`flex min-h-8 items-center gap-1.5 rounded-full px-2.5 py-1 transition-colors sm:px-3 ${
+                k <= step
+                  ? "bg-ink text-white hover:bg-ink/85"
+                  : "bg-paper text-ink-2 hover:bg-line"
+              } ${k === step ? "ring-2 ring-lime ring-offset-2" : ""}`}
             >
               <span className={k <= step ? "text-lime" : ""}>
                 {k < step || (k === step && step === STEPS.length - 1)
@@ -584,7 +569,7 @@ function NextStep({
                   : k + 1}
               </span>
               {label}
-            </span>
+            </button>
             {k < STEPS.length - 1 && (
               <span
                 aria-hidden
@@ -970,6 +955,7 @@ function editField(f: BriefField, text: string, kept: number[]): BriefField {
 
 function BriefTab({
   onNext,
+  onGoStep,
   openCount,
   brief,
   sources,
@@ -978,6 +964,7 @@ function BriefTab({
   copy,
 }: {
   onNext: () => void;
+  onGoStep: (k: number) => void;
   openCount: number;
   brief: Brief;
   sources: SourceDoc[];
@@ -1134,6 +1121,7 @@ function BriefTab({
         </div>
       </article>
       <NextStep
+        onGo={onGoStep}
         step={1}
         title={
           openCount > 0
