@@ -29,17 +29,22 @@ export async function saveDraft(d: Draft): Promise<void> {
   }
 }
 
+/** Drafts saved by older versions lack newer brief fields; fill them in so every screen can open them. */
+function upgrade(d: Draft): Draft {
+  d.brief.fields = d.brief.fields.map((f) => ({
+    ...f,
+    original: f.original ?? (f.status === "confirmed" ? f.value : ""),
+    sourceReceipts: f.sourceReceipts ?? f.receipts ?? [],
+  }));
+  d.brief.deliverables = d.brief.deliverables ?? [];
+  d.questions = d.questions ?? [];
+  return d;
+}
+
 export async function loadDraft(id: string): Promise<Draft | undefined> {
   try {
     const d = await get<Draft>(id, db());
-    if (!d) return undefined;
-    // Drafts saved before receipt chips existed: fill in the newer brief fields.
-    d.brief.fields = d.brief.fields.map((f) => ({
-      ...f,
-      original: f.original ?? (f.status === "confirmed" ? f.value : ""),
-      sourceReceipts: f.sourceReceipts ?? f.receipts ?? [],
-    }));
-    return d;
+    return d ? upgrade(d) : undefined;
   } catch {
     return undefined;
   }
@@ -48,7 +53,7 @@ export async function loadDraft(id: string): Promise<Draft | undefined> {
 export async function listDrafts(): Promise<Draft[]> {
   try {
     const all = await entries<string, Draft>(db());
-    return all.map(([, d]) => d).sort((a, b) => b.updatedAt - a.updatedAt);
+    return all.map(([, d]) => upgrade(d)).sort((a, b) => b.updatedAt - a.updatedAt);
   } catch {
     return [];
   }
