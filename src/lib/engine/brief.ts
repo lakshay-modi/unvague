@@ -62,12 +62,18 @@ export function sourceLabel(sources: SourceDoc[], r: Receipt): string {
   return r.page ? `${s.name}, page ${r.page}` : s.name;
 }
 
-export function briefToText(brief: Brief, sources: SourceDoc[], withReceipts = true): string {
+/**
+ * Plain-text brief for pasting into Notepad, WhatsApp or email.
+ * Fields still To be confirmed carry the question to ask, so the copy is useful on its own.
+ */
+export function briefToText(brief: Brief, sources: SourceDoc[], withReceipts = true, asks: Record<string, string> = {}): string {
+  const many = sources.length > 1;
+  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
   const lines: string[] = [brief.title.toUpperCase(), ""];
   if (brief.deliverables.length) {
     lines.push("Deliverables:");
     for (const d of brief.deliverables) {
-      lines.push(`- ${d.text}${withReceipts && d.receipt ? `  (client: “${d.receipt.quote}”)` : ""}`);
+      lines.push(`- ${cap(d.text)}${withReceipts && d.receipt ? `  (client: “${d.receipt.quote}”)` : ""}`);
     }
     lines.push("");
   }
@@ -75,8 +81,11 @@ export function briefToText(brief: Brief, sources: SourceDoc[], withReceipts = t
     if (isInChecklist(brief, f)) continue;
     const value = f.value.trim() || "To be confirmed";
     const proof =
-      withReceipts && f.receipts.length ? `  (client: ${f.receipts.map((r) => `“${r.quote}” – ${sourceLabel(sources, r)}`).join("; ")})` : "";
+      withReceipts && f.receipts.length
+        ? `  (client: ${f.receipts.map((r) => `“${r.quote}”${many ? ` – ${sourceLabel(sources, r)}` : ""}`).join("; ")})`
+        : "";
     lines.push(`${f.label}: ${value}${f.status === "user" ? " (set by you)" : ""}${proof}`);
+    if (!f.value.trim() && asks[f.key]) lines.push(`   Ask: ${asks[f.key]}`);
   }
   return lines.join("\n");
 }

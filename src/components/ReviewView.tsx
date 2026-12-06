@@ -1111,7 +1111,7 @@ function BriefTab({
         <div className="no-print flex flex-wrap gap-2">
           <button
             onClick={() =>
-              copy(briefToText(brief, sources, showReceipts), "Brief copied")
+              copy(briefToText(brief, sources, showReceipts, asks), "Brief copied")
             }
             className="flex min-h-11 items-center gap-2 rounded-2xl bg-ink px-5 text-sm font-semibold text-white"
           >

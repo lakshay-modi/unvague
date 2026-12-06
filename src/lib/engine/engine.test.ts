@@ -164,3 +164,19 @@ describe("language rules (English and Hinglish)", () => {
     for (const i of run(text).items) if (i.receipt) expect(text.slice(i.receipt.start, i.receipt.end)).toBe(i.receipt.quote);
   });
 });
+
+describe("copied brief", () => {
+  it("puts the question to ask under every field still to be confirmed", async () => {
+    const { briefToText } = await import("./brief");
+    const { decisionsFor } = await import("./checklists");
+    const src: SourceDoc = { id: "s1", name: "m", kind: "text", text: "Can you design a nice logo for my bakery? Something clean." };
+    const a = buildAnalysis([src], null);
+    const asks = Object.fromEntries(decisionsFor(a.projectType).map((d) => [d.key, d.question]));
+    const text = briefToText(buildBrief(a), [src], true, asks);
+    const lines = text.split("\n");
+    for (const [i, line] of lines.entries()) {
+      if (line.endsWith("To be confirmed")) expect(lines[i + 1]).toMatch(/^ {3}Ask: .+\?$/);
+    }
+    expect(text).not.toContain("– m"); // single source: no source label noise
+  });
+});
