@@ -222,3 +222,15 @@ test("no screen scrolls sideways, even with a long draft title", async ({ page }
   await expect(page.getByRole("button", { name: /Delete draft/ })).toBeVisible();
   await fits();
 });
+
+test("refreshing on a review keeps you on that review", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Client request").fill("Need a logo for my bakery by 20 December.");
+  await page.getByRole("button", { name: "Review request" }).click();
+  await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+  await page.reload();
+  await expect(page.getByText("in the request").first()).toBeVisible();
+  await expect(page.getByLabel("Client request")).toHaveCount(0);
+  await page.goBack();
+  await expect(page.getByLabel("Client request")).toBeVisible();
+});

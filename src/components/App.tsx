@@ -72,8 +72,18 @@ export default function App() {
 
   // Keep the browser's back and forward buttons inside the app.
   useEffect(() => {
-    if (!history.state?.view)
+    // After a page refresh: reopen the review that was on screen, otherwise start at home.
+    const start = history.state as { view?: View; draftId?: string } | null;
+    if (start?.view === "review" && start.draftId) {
+      loadDraft(start.draftId).then((d) => {
+        if (d) {
+          setDraft(d);
+          setView("review");
+        } else history.replaceState({ view: "input" }, "", location.pathname);
+      });
+    } else if (start?.view !== "input") {
       history.replaceState({ view: "input" }, "", location.pathname);
+    }
     const onPop = async (e: PopStateEvent) => {
       run.current++;
       const st = e.state as { view?: View; draftId?: string } | null;
