@@ -180,3 +180,21 @@ describe("copied brief", () => {
     expect(text).not.toContain("– m"); // single source: no source label noise
   });
 });
+
+describe("brief built with AI points", () => {
+  it("uses the client's words, not the AI's summary titles", () => {
+    const src: SourceDoc = { id: "s1", name: "m", kind: "text", text: "Need an Android app for my gym. Budget Rs 50,000. Make it look premium, ASAP please." };
+    const ai: AiResult = {
+      projectType: "mobile_app",
+      tensions: [],
+      items: [
+        { status: "confirmed", decisionKey: "deliverable", title: "App platform", quote: "Android app", why: "", question: "" },
+        { status: "confirmed", decisionKey: "budget", title: "Budget amount", quote: "Rs 50,000", why: "", question: "" },
+      ],
+    };
+    const brief = buildBrief(buildAnalysis([src], ai));
+    expect(brief.fields.find((f) => f.key === "budget")?.value).toBe("Rs 50,000");
+    expect(brief.deliverables.map((d) => d.text)).toContain("Android app");
+    expect(JSON.stringify(brief)).not.toMatch(/Budget amount|App platform/);
+  });
+});

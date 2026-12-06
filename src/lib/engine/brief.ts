@@ -1,5 +1,5 @@
 import { decisionsFor, PROJECT_TYPE_LABEL } from "./checklists";
-import type { Analysis, Question, Receipt, SourceDoc } from "./types";
+import type { Item, Analysis, Question, Receipt, SourceDoc } from "./types";
 
 export interface BriefField {
   key: string;
@@ -30,6 +30,24 @@ export interface Brief {
 const stripPrefix = (t: string) => t.replace(/^(Deliverable|Feature|Size|Budget|Content|Reference|Platform|Date mentioned):\s*/i, "");
 
 /** The brief is filled ONLY from Confirmed points; everything else reads "To be confirmed". */
+/**
+ * The words a brief line shows for a confirmed point. AI titles are summaries ("Budget amount"),
+ * so AI points use the client's exact quote; rule points use their value ("Platform: Android" → "Android").
+ */
+function pointText(i: Item): string {
+  if (i.origin === "ai" && i.receipt) return i.receipt.quote;
+  return stripPrefix(i.title);
+}
+
+/** Drop repeats and values already contained in a longer one ("app" inside "Android app"). */
+function distinct(values: string[]): string[] {
+  const out: string[] = [];
+  for (const v of [...values].sort((a, b) => b.length - a.length)) {
+    if (!out.some((o) => o.toLowerCase().includes(v.toLowerCase()))) out.push(v);
+  }
+  return values.filter((v) => out.includes(v)).filter((v, k, arr) => arr.indexOf(v) === k);
+}
+
 export function buildBrief(analysis: Analysis): Brief {
   const confirmed = analysis.items.filter((i) => i.status === "confirmed");
   const fields: BriefField[] = decisionsFor(analysis.projectType).map((d) => {
@@ -38,14 +56,16 @@ export function buildBrief(analysis: Analysis): Brief {
     if (hits.length === 0 || unclear) {
       return { key: d.key, label: d.label, value: "", receipts: [], status: "tbc", original: "", sourceReceipts: [] };
     }
-    const value = [...new Set(hits.map((h) => stripPrefix(h.title)))].join("; ");
+    const value = distinct(hits.map(pointText)).join("; ");
     const receipts = hits.map((h) => h.receipt!).filter(Boolean);
     return { key: d.key, label: d.label, value, receipts, status: "confirmed", original: value, sourceReceipts: receipts };
   });
 
-  const deliverables: BriefDeliverable[] = confirmed
-    .filter((i) => i.decisionKey === "deliverable" || i.decisionKey === "features")
-    .map((i) => ({ id: i.id, key: i.decisionKey, text: stripPrefix(i.title), receipt: i.receipt, done: false }));
+  const lineItems = confirmed.filter((i) => i.decisionKey === "deliverable" || i.decisionKey === "features");
+  const keep = distinct(lineItems.map(pointText));
+  const deliverables: BriefDeliverable[] = lineItems
+    .filter((i, k, arr) => keep.includes(pointText(i)) && arr.findIndex((j) => pointText(j) === pointText(i)) === k)
+    .map((i) => ({ id: i.id, key: i.decisionKey, text: pointText(i), receipt: i.receipt, done: false }));
 
   return { title: `${PROJECT_TYPE_LABEL[analysis.projectType]} brief`, fields, deliverables };
 }
