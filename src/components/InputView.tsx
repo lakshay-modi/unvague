@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion, useInView } from "motion/react";
 import evalResults from "@/data/eval-results.json";
+import { Problem, Proof, SectionHead, VagueStrip } from "./Sections";
 import { useEffect, useRef, useState } from "react";
 import type { Draft } from "@/lib/drafts";
 import { ACCEPT, MAX_FILES } from "@/lib/extract";
@@ -285,13 +286,25 @@ export function InputView(props: {
                   // Long chats would be cut at the box limit: attach them as a text file instead.
                   const pasted = e.clipboardData.getData("text/plain");
                   const el = e.currentTarget;
-                  const after = props.text.length - (el.selectionEnd - el.selectionStart) + pasted.length;
-                  if (after <= MAX_TEXT || props.files.length >= MAX_FILES) return;
+                  const after =
+                    props.text.length -
+                    (el.selectionEnd - el.selectionStart) +
+                    pasted.length;
+                  if (after <= MAX_TEXT || props.files.length >= MAX_FILES)
+                    return;
                   e.preventDefault();
                   stopTyping();
-                  const n = props.files.filter((f) => f.name.startsWith("Pasted text")).length + 1;
-                  props.onAddFiles([new File([pasted], `Pasted text ${n}.txt`, { type: "text/plain" })]);
-                  setNote(`That paste was longer than ${MAX_TEXT.toLocaleString("en-IN")} characters, so it was added as a text file. Nothing was cut off.`);
+                  const n =
+                    props.files.filter((f) => f.name.startsWith("Pasted text"))
+                      .length + 1;
+                  props.onAddFiles([
+                    new File([pasted], `Pasted text ${n}.txt`, {
+                      type: "text/plain",
+                    }),
+                  ]);
+                  setNote(
+                    `That paste was longer than ${MAX_TEXT.toLocaleString("en-IN")} characters, so it was added as a text file. Nothing was cut off.`,
+                  );
                 }}
                 onKeyDown={(e) => {
                   if (
@@ -306,8 +319,12 @@ export function InputView(props: {
                 className="block min-h-[160px] w-full resize-y bg-transparent px-5 pb-4 pt-2 text-lg leading-relaxed text-ink caret-[#b07d00] outline-none placeholder:text-[#9a8a55] dark:placeholder:text-[#9a8f6a] focus-visible:outline-none sm:text-xl"
               />
               {(note || props.text.length >= MAX_TEXT) && (
-                <p role="status" className="mx-5 mb-4 rounded-xl bg-warn-bg px-3 py-2 text-sm text-warn">
-                  {note ?? `The box holds ${MAX_TEXT.toLocaleString("en-IN")} characters. For longer chats, save them as a .txt file and attach it.`}
+                <p
+                  role="status"
+                  className="mx-5 mb-4 rounded-xl bg-warn-bg px-3 py-2 text-sm text-warn"
+                >
+                  {note ??
+                    `The box holds ${MAX_TEXT.toLocaleString("en-IN")} characters. For longer chats, save them as a .txt file and attach it.`}
                 </p>
               )}
             </div>
@@ -478,8 +495,11 @@ export function InputView(props: {
         />
       )}
 
+      <Problem />
+      <VagueStrip />
       <Steps />
       <LiveDemo onTry={() => pick(0)} />
+      <Proof />
       <Faq />
       <ClosingBand
         onStart={() => {
@@ -569,15 +589,13 @@ function Drafts({
 
 function Steps() {
   return (
-    <section className="mx-auto mt-20 max-w-5xl px-5 sm:px-8">
-      <div className="mb-8 flex flex-col items-center gap-2 text-center">
-        <span className="font-mono text-xs uppercase tracking-[0.12em] text-ink-3">
-          How it works
-        </span>
-        <h2 className="max-w-2xl font-display text-3xl font-bold tracking-tight sm:text-[44px] sm:leading-[1.05]">
-          From a vague message to a clear plan in three steps
-        </h2>
-      </div>
+    <section className="mx-auto mt-24 max-w-5xl px-5 sm:px-8">
+      <SectionHead
+        n="02"
+        kicker="How it works"
+        center
+        title="From a vague message to a clear plan in three steps"
+      />
       <div className="grid gap-4 md:grid-cols-3">
         <StepCard
           n="1"
@@ -725,7 +743,7 @@ function LiveDemo({ onTry }: { onTry: () => void }) {
         <div className="relative grid items-center gap-8 lg:grid-cols-[1.1fr_1fr]">
           <div className="flex flex-col gap-4">
             <span className="font-mono text-xs uppercase tracking-[0.12em] text-[#b8bbc2]">
-              See it on a real message
+              03 — See it on a real message
             </span>
             <p className="text-[21px] leading-[1.8] sm:text-2xl sm:leading-[1.8]">
               {DEMO_TEXT.map((p, k) => {
@@ -864,20 +882,13 @@ function Faq() {
       className="mx-auto mt-20 max-w-5xl px-5 sm:px-8"
       aria-labelledby="faq-title"
     >
-      <div className="mb-8 flex flex-col items-center gap-2 text-center">
-        <span className="font-mono text-xs uppercase tracking-[0.12em] text-ink-3">
-          Questions
-        </span>
-        <h2
-          id="faq-title"
-          className="font-display text-3xl font-bold tracking-tight sm:text-[44px] sm:leading-[1.05]"
-        >
-          Before you paste your first message
-        </h2>
-        <p className="text-[15px] text-ink-3">
-          Tap a question to see the answer.
-        </p>
-      </div>
+      <SectionHead
+        n="05"
+        kicker="Questions"
+        center
+        title={<span id="faq-title">Before you paste your first message</span>}
+        sub="Tap a question to see the answer."
+      />
       <ul className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {FAQS.map((f, i) => {
           const on = open.has(i);

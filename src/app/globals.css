@@ -187,3 +187,9 @@ html.dark .shadow-pop { box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.8); }
 html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *::after {
   transition: background-color 0.35s ease, border-color 0.35s ease, color 0.25s ease, fill 0.25s ease !important;
 }
+
+/* Endless strip of flagged words; pauses on hover, stops for reduced motion. */
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.marquee { animation: marquee 38s linear infinite; }
+.marquee:hover { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .marquee { animation: none; } }
