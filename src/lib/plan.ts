@@ -1,0 +1,178 @@
+import * as chrono from "chrono-node";
+import type { Brief } from "./engine/brief";
+import type { ProjectType, Question } from "./engine/types";
+
+/**
+ * Build Timeline: turns the confirmed brief into a phase-by-phase work plan.
+ * Rules that keep the "nothing guessed" promise:
+ *  - only confirmed deliverables are scheduled; open decisions are listed as blockers;
+ *  - without a confirmed deadline there is no fit check, only durations and dates from the start day;
+ *  - hours are the builder's estimate, editable, never presented as the client's words.
+ */
+
+export interface PlanSettings {
+  start: string; // yyyy-mm-dd
+  hoursPerWeek: number;
+  hours: Record<string, number>; // row id → hours the builder set
+}
+
+export interface PlanRow {
+  id: string;
+  label: string;
+  hours: number;
+  start: Date;
+  end: Date;
+  build: boolean;
+}
+
+export interface PlanResult {
+  rows: PlanRow[];
+  totalHours: number;
+  end: Date;
+  deadline: Date | null;
+  fit: { ok: boolean; days: number; neededHoursPerWeek: number } | null;
+  blocked: { label: string; question: number | null; ask: string }[];
+}
+
+type Template = { phases: [string, string, number][]; deliverable: number; feature: number; after: [string, string, number][] };
+
+const T = (names: [string, string, string, string, string], h: [number, number, number, number, number, number, number]): Template => ({
+  phases: [
+    ["scope", names[0], h[0]],
+    ["frame", names[1], h[1]],
+    ["setup", names[2], h[2]],
+  ],
+  deliverable: h[3],
+  feature: h[4],
+  after: [
+    ["test", names[3], h[5]],
+    ["handover", names[4], h[6]],
+  ],
+});
+
+const TEMPLATES: Record<ProjectType, Template> = {
+  website: T(["Outline and scope sign-off", "Framework and architecture", "Tech stack and setup", "Testing and client review", "Hosting and handover"], [4, 6, 4, 12, 8, 6, 3]),
+  mobile_app: T(["Outline and scope sign-off", "Framework and architecture", "Tech stack and setup", "Testing and client review", "Store release and handover"], [6, 10, 6, 24, 12, 12, 6]),
+  branding: T(["Outline and scope sign-off", "Research and direction", "Moodboard and tools", "Revisions and client review", "Final files and handover"], [3, 6, 2, 10, 6, 6, 2]),
+  content: T(["Outline and scope sign-off", "Content plan and calendar", "Templates and setup", "Client review", "Delivery and handover"], [2, 4, 2, 6, 4, 3, 1]),
+  other: T(["Outline and scope sign-off", "Framework and approach", "Tools and setup", "Testing and client review", "Handover"], [4, 6, 4, 10, 6, 6, 3]),
+};
+
+export function defaultSettings(today = new Date()): PlanSettings {
+  return { start: toISO(today), hoursPerWeek: 20, hours: {} };
+}
+
+export function buildPlan(brief: Brief, questions: Question[], type: ProjectType, settings: PlanSettings, refDate = new Date()): PlanResult {
+  const t = TEMPLATES[type] ?? TEMPLATES.other;
+  const base: { id: string; label: string; hours: number; build: boolean }[] = [
+    ...t.phases.map(([id, label, h]) => ({ id, label, hours: h, build: false })),
+    ...brief.deliverables.map((d) => ({
+      id: `build-${d.id}`,
+      label: `Build: ${d.text.charAt(0).toUpperCase()}${d.text.slice(1)}`,
+      hours: d.key === "features" ? t.feature : t.deliverable,
+      build: true,
+    })),
+    ...t.after.map(([id, label, h]) => ({ id, label, hours: h, build: false })),
+  ];
+
+  const hpw = Math.max(1, settings.hoursPerWeek || 1);
+  const perDay = hpw / 5;
+  const start = fromISO(settings.start) ?? refDate;
+  let cum = 0;
+  const rows: PlanRow[] = base.map((r) => {
+    const hours = Math.max(0, settings.hours[r.id] ?? r.hours);
+    const s = addWorkingDays(start, Math.floor(cum / perDay));
+    cum += hours;
+    const e = addWorkingDays(start, Math.max(0, Math.ceil(cum / perDay) - 1));
+    return { ...r, hours, start: s, end: e < s ? s : e };
+  });
+  const end = rows.length ? rows[rows.length - 1].end : start;
+
+  const dl = brief.fields.find((f) => f.key === "deadline");
+  const deadline = dl && dl.status !== "tbc" && dl.value.trim() ? chrono.parseDate(dl.value, refDate, { forwardDate: true }) : null;
+
+  let fit: PlanResult["fit"] = null;
+  if (deadline) {
+    const available = workingDaysBetween(start, deadline);
+    const ok = end <= deadline;
+    const days = ok ? workingDaysBetween(end, deadline) - 1 : workingDaysBetween(deadline, end) - 1;
+    fit = { ok, days: Math.max(0, days), neededHoursPerWeek: available > 0 ? Math.ceil((cum / available) * 5) : Infinity };
+  }
+
+  const blocked = brief.fields
+    .filter((f) => f.status === "tbc" && f.key !== "deadline")
+    .map((f) => {
+      const i = questions.findIndex((q) => q.decisionKey === f.key);
+      return { label: f.label, question: i >= 0 ? i + 1 : null, ask: i >= 0 ? questions[i].text : "" };
+    });
+
+  return { rows, totalHours: cum, end, deadline, fit, blocked };
+}
+
+/* ---------------- Exports ---------------- */
+
+export function planToText(title: string, p: PlanResult): string {
+  const f = (d: Date) => d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  const lines = [`WORK PLAN · ${title}`, "(My estimate, not the client's words)", ""];
+  for (const r of p.rows) lines.push(`${f(r.start)} – ${f(r.end)}  ${r.label}  (${r.hours} h)`);
+  lines.push("", `Total: ${p.totalHours} h · finishes ${f(p.end)}`);
+  if (p.deadline && p.fit) lines.push(p.fit.ok ? `Fits the deadline (${f(p.deadline)}) with ${p.fit.days} working days to spare.` : `Misses the deadline (${f(p.deadline)}) by ${p.fit.days} working days.`);
+  if (!p.deadline) lines.push("Deadline not confirmed yet, so there is no fit check.");
+  if (p.blocked.length) {
+    lines.push("", "Waiting on the client:");
+    for (const b of p.blocked) lines.push(`- ${b.label}${b.question ? ` (question ${b.question})` : ""}`);
+  }
+  return lines.join("\n");
+}
+
+/** A standard .ics calendar file: one all-day event per phase. Opens in Google Calendar, Outlook and Apple Calendar. */
+export function planToIcs(title: string, p: PlanResult): string {
+  const d = (x: Date) => toISO(x).replace(/-/g, "");
+  const next = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate() + 1);
+  const esc = (s: string) => s.replace(/[\\;,]/g, (m) => `\\${m}`).replace(/\n/g, "\\n");
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const events = p.rows.map(
+    (r, i) =>
+      `BEGIN:VEVENT\r\nUID:${stamp}-${i}@unvague\r\nDTSTAMP:${stamp}\r\nDTSTART;VALUE=DATE:${d(r.start)}\r\nDTEND;VALUE=DATE:${d(next(r.end))}\r\nSUMMARY:${esc(`${r.label} (${r.hours} h)`)}\r\nDESCRIPTION:${esc(`${title} · planned with Unvague`)}\r\nEND:VEVENT`,
+  );
+  return `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Unvague//Work plan//EN\r\nCALSCALE:GREGORIAN\r\n${events.join("\r\n")}\r\nEND:VCALENDAR\r\n`;
+}
+
+/* ---------------- Dates (local, Monday–Friday) ---------------- */
+
+export function toISO(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function fromISO(s: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+}
+
+function isWeekend(d: Date) {
+  return d.getDay() === 0 || d.getDay() === 6;
+}
+
+/** The n-th working day counting the start day as day 0 (a weekend start rolls to Monday). */
+function addWorkingDays(start: Date, n: number): Date {
+  const d = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+  while (isWeekend(d)) d.setDate(d.getDate() + 1);
+  let left = n;
+  while (left > 0) {
+    d.setDate(d.getDate() + 1);
+    if (!isWeekend(d)) left--;
+  }
+  return d;
+}
+
+/** Working days from a to b, counting both ends. */
+function workingDaysBetween(a: Date, b: Date): number {
+  const d = new Date(a.getFullYear(), a.getMonth(), a.getDate());
+  const end = new Date(b.getFullYear(), b.getMonth(), b.getDate());
+  let n = 0;
+  while (d <= end) {
+    if (!isWeekend(d)) n++;
+    d.setDate(d.getDate() + 1);
+  }
+  return n;
+}
