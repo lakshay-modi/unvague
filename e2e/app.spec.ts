@@ -240,15 +240,13 @@ test("a very long paste becomes an attached text file instead of being cut off",
   await page.evaluate((text) => {
     const dt = new DataTransfer();
     dt.setData("text/plain", text);
-    document
-      .getElementById("req")!
-      .dispatchEvent(
-        new ClipboardEvent("paste", {
-          clipboardData: dt,
-          bubbles: true,
-          cancelable: true,
-        }),
-      );
+    document.getElementById("req")!.dispatchEvent(
+      new ClipboardEvent("paste", {
+        clipboardData: dt,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
   }, long);
   await expect(page.getByText("Pasted text 1.txt")).toBeVisible();
   await expect(
@@ -397,5 +395,45 @@ test("build timeline: plan, fit check, blockers and calendar export", async ({
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Add to calendar (.ics)" }).click();
   expect((await download).suggestedFilename()).toBe("unvague-work-plan.ics");
+  await expectNoSeriousA11yIssues(page);
+});
+
+test("home shows the problem, pipeline, proof and who it's for; trust page is readable", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", {
+      name: /A vague message is where most project trouble starts/,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: /Source: PMI/ }).first(),
+  ).toHaveAttribute("href", /pmi\.org/);
+  await page.getByRole("tab", { name: /Mask/ }).click();
+  await expect(page.getByText("[EMAIL_1]").first()).toBeVisible();
+  await page.getByRole("tab", { name: /Check quotes/ }).click();
+  await expect(page.getByText(/not in the message, dropped/)).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Measured, not promised." }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("columnheader", { name: "ChatGPT alone" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Freelancers" }),
+  ).toBeVisible();
+  await expectNoSeriousA11yIssues(page);
+
+  await page.goto("/trust");
+  await expect(
+    page.getByRole("heading", {
+      name: "What happens to your client’s message",
+    }),
+  ).toBeVisible();
+  for (const h of ["Privacy", "How the AI is used", "Security", "Terms of use"])
+    await expect(
+      page.getByRole("heading", { name: h, exact: true }),
+    ).toBeVisible();
   await expectNoSeriousA11yIssues(page);
 });

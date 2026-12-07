@@ -244,6 +244,12 @@ export default function HowPage() {
       >
         Try it on a request
       </Link>
+      <Link
+        href="/trust"
+        className="w-fit text-sm font-medium text-ink-2 underline underline-offset-2 hover:text-ink"
+      >
+        Privacy, security and terms
+      </Link>
     </main>
   );
 }

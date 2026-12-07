@@ -2,7 +2,14 @@
 
 import { AnimatePresence, motion, useInView } from "motion/react";
 import evalResults from "@/data/eval-results.json";
-import { Problem, Proof, SectionHead, VagueStrip } from "./Sections";
+import {
+  Problem,
+  Proof,
+  SectionHead,
+  UnderTheHood,
+  VagueStrip,
+  WhoFor,
+} from "./Sections";
 import { useEffect, useRef, useState } from "react";
 import type { Draft } from "@/lib/drafts";
 import { ACCEPT, MAX_FILES } from "@/lib/extract";
@@ -469,6 +476,14 @@ export function InputView(props: {
                   How it works, accuracy and limits
                 </a>
               </li>
+              <li>
+                <a
+                  href="/trust"
+                  className="font-medium text-ink underline underline-offset-2"
+                >
+                  Privacy, security and terms
+                </a>
+              </li>
             </ul>
           </details>
         </motion.div>
@@ -502,7 +517,9 @@ export function InputView(props: {
       <VagueStrip />
       <Steps />
       <LiveDemo onTry={() => pick(0)} />
+      <UnderTheHood />
       <Proof />
+      <WhoFor />
       <Faq />
       <ClosingBand
         onStart={() => {
@@ -886,7 +903,7 @@ function Faq() {
       aria-labelledby="faq-title"
     >
       <SectionHead
-        n="05"
+        n="07"
         kicker="Questions"
         center
         title={<span id="faq-title">Before you paste your first message</span>}
