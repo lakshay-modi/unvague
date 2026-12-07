@@ -669,7 +669,7 @@ function StepCard({
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-60px" }}
       whileHover={{ y: -4 }}
-      className={`flex flex-col gap-3 rounded-[26px] p-6 transition-shadow hover:shadow-card ${dark ? "panel bg-ink text-white" : "border border-line bg-white"}`}
+      className={`flex flex-col gap-3 rounded-[26px] p-6 ${dark ? "panel bg-ink text-white transition-transform hover:-translate-y-1" : "spot border border-line bg-white"}`}
     >
       <span
         className={`flex h-9 w-9 items-center justify-center rounded-xl font-display text-lg font-bold ${dark ? "bg-lime text-ink" : "bg-ink text-lime"}`}
@@ -968,6 +968,25 @@ function ClosingBand({ onStart }: { onStart: () => void }) {
             aria-hidden
             className="bg-grid absolute inset-0 -z-10 opacity-60"
           />
+          <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+            <div className="drift-a absolute -left-24 -top-24 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(255,255,255,0.7),transparent_65%)]" />
+            <div className="drift-b absolute -bottom-32 -right-20 h-96 w-96 rounded-full bg-[radial-gradient(circle,rgba(124,110,255,0.28),transparent_65%)]" />
+            <div className="grain absolute inset-0 opacity-60" />
+            {[
+              ["“ASAP”", "left-[6%] top-[18%] -rotate-6"],
+              ["“modern”", "right-[7%] top-[14%] rotate-6"],
+              ["“jaldi”", "left-[9%] bottom-[16%] rotate-3"],
+              ["“premium”", "right-[8%] bottom-[20%] -rotate-3"],
+            ].map(([w, pos], k) => (
+              <span
+                key={w}
+                style={{ animationDelay: `${-k * 1.3}s` }}
+                className={`float-y absolute hidden rounded-full border border-ink/15 bg-white/70 px-3 py-1.5 font-mono text-sm text-ink/70 line-through decoration-ink/40 shadow-card backdrop-blur md:block ${pos}`}
+              >
+                {w}
+              </span>
+            ))}
+          </div>
           <h2 className="mx-auto max-w-2xl font-display text-[34px] font-[750] leading-[1.02] tracking-[-0.03em] sm:text-[56px]">
             Got a vague message sitting in your WhatsApp?
           </h2>
