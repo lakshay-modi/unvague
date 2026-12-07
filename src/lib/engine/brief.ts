@@ -27,7 +27,7 @@ export interface Brief {
   deliverables: BriefDeliverable[];
 }
 
-const stripPrefix = (t: string) => t.replace(/^(Deliverable|Feature|Size|Budget|Content|Reference|Platform|Date mentioned):\s*/i, "");
+const stripPrefix = (t: string) => t.replace(/^(Deliverable|Feature|Size|Budget|Content|Reference|Platform|Date mentioned|Deadline|Time given):\s*/i, "");
 
 /** The brief is filled ONLY from Confirmed points; everything else reads "To be confirmed". */
 /**

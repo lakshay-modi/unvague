@@ -12,6 +12,7 @@ import {
   TYPE_TERMS,
   VAGUE_TERMS,
 } from "./lexicon";
+import { FESTIVAL_DEADLINE, festivalDate, formatFestival } from "./festivals";
 import type { DecisionKey, Item, ProjectType, Receipt, SourceDoc, Tension } from "./types";
 
 let counter = 0;
@@ -103,11 +104,15 @@ export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate =
   const platform = firstMatch(sources, PLATFORM_PATTERN);
   if (platform) items.push(item("confirmed", "platform", `Platform: ${platform.quote}`, platform));
 
-  const hinglishDeadline = firstMatch(sources, HINGLISH_DEADLINE_PATTERN);
+  // Festival deadlines ("Diwali se pehle") resolve to a real date; the receipt stays the client's words.
+  const festival = firstMatch(sources, FESTIVAL_DEADLINE);
+  const fd = festival ? festivalDate(festival.quote, refDate) : null;
+  if (festival && fd) items.push(item("confirmed", "deadline", `Deadline: before ${fd.festival} (${formatFestival(fd)})`, festival));
+  const hinglishDeadline = festival && fd ? null : firstMatch(sources, HINGLISH_DEADLINE_PATTERN);
   if (hinglishDeadline) items.push(item("confirmed", "deadline", `Time given: ${hinglishDeadline.quote}`, hinglishDeadline));
 
   for (const doc of sources) {
-    if (hinglishDeadline) break;
+    if (hinglishDeadline || (festival && fd)) break;
     const dates = chrono.parse(doc.text, refDate, { forwardDate: true });
     const d = dates.find((x) => x.start.isCertain("day") || x.start.isCertain("month") || x.start.isCertain("weekday") || x.text.match(/\b(week|month|days?)\b/i));
     if (d) {
