@@ -227,3 +227,43 @@ html.dark .grain { mix-blend-mode: screen; opacity: 0.12; }
 .drift-a { animation: drift-a 18s ease-in-out infinite; }
 .drift-b { animation: drift-b 22s ease-in-out infinite; }
 .drift-c { animation: drift-c 26s ease-in-out infinite; }
+
+/* ---------- Spotlight cards: glow + lit edge follow the pointer ---------- */
+html, body { overflow-x: clip; }
+.spot { position: relative; isolation: isolate; transition: transform .3s cubic-bezier(.2,.8,.2,1), box-shadow .3s; }
+.spot::before, .spot::after { content: ""; position: absolute; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .35s; }
+.spot::before { inset: 0; z-index: -1; background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgba(215, 247, 91, .30), transparent 45%); }
+.spot::after { inset: -1px; padding: 1.5px; background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), #a8cf1a, rgba(124, 110, 255, .5) 40%, transparent 70%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.spot:hover::before, .spot:hover::after { opacity: 1; }
+.spot:hover { transform: translateY(-4px); box-shadow: 0 24px 50px -24px rgba(18, 18, 18, .28); }
+html.dark .spot::before { background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgba(215, 247, 91, .10), transparent 45%); }
+@media (prefers-reduced-motion: reduce) { .spot:hover { transform: none; } }
+
+/* ---------- Full-bleed section bands ---------- */
+.band { position: relative; isolation: isolate; }
+.band::before { content: ""; position: absolute; top: -64px; bottom: -64px; left: 50%; width: 100vw; transform: translateX(-50%); z-index: -1; pointer-events: none; }
+.band-dots::before {
+  background:
+    radial-gradient(rgba(18, 18, 18, .09) 1px, transparent 1.3px) 0 0 / 22px 22px;
+  -webkit-mask: linear-gradient(transparent, #000 18%, #000 82%, transparent);
+  mask: linear-gradient(transparent, #000 18%, #000 82%, transparent);
+}
+.band-glow::before {
+  background:
+    radial-gradient(50% 60% at 15% 40%, rgba(215, 247, 91, .35), transparent 70%),
+    radial-gradient(45% 55% at 85% 60%, rgba(124, 110, 255, .18), transparent 70%),
+    linear-gradient(90deg, rgba(18, 18, 18, .05) 1px, transparent 1px) 0 0 / calc(100vw / 12) 100%;
+  -webkit-mask: linear-gradient(transparent, #000 15%, #000 85%, transparent);
+  mask: linear-gradient(transparent, #000 15%, #000 85%, transparent);
+}
+html.dark .band-dots::before { background: radial-gradient(rgba(255, 255, 255, .07) 1px, transparent 1.3px) 0 0 / 22px 22px; }
+html.dark .band-glow::before {
+  background:
+    radial-gradient(50% 60% at 15% 40%, rgba(215, 247, 91, .10), transparent 70%),
+    radial-gradient(45% 55% at 85% 60%, rgba(124, 110, 255, .14), transparent 70%),
+    linear-gradient(90deg, rgba(255, 255, 255, .04) 1px, transparent 1px) 0 0 / calc(100vw / 12) 100%;
+}
+
+/* Big outlined numerals behind section heads */
+.ghost-num { -webkit-text-stroke: 1.5px rgba(18, 18, 18, .10); color: transparent; }
+html.dark .ghost-num { -webkit-text-stroke: 1.5px rgba(255, 255, 255, .08); }

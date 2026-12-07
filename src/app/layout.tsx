@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { Spotlight } from "@/components/Spotlight";
 import { THEME_SCRIPT } from "@/components/ThemeToggle";
 
 const SITE_URL = "https://unvague.vercel.app";
@@ -36,7 +37,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* Applies the saved theme before first paint, so the page never flashes the wrong colours. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full">
+        <Spotlight />
+        {children}
+      </body>
     </html>
   );
 }
