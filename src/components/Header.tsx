@@ -27,8 +27,8 @@ export function Header({
   onNew?: () => void;
 }) {
   return (
-    <header className="no-print relative z-40">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:gap-3 sm:px-8">
+    <header className="no-print relative z-40 px-3 pt-3 sm:px-6 sm:pt-4">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 rounded-full border border-line/80 bg-white/70 py-2 pl-3 pr-2 shadow-[0_8px_30px_-12px_rgba(18,18,18,0.18)] backdrop-blur-xl sm:gap-3 sm:pl-4">
         <Logo onClick={onHome} />
         <nav className="flex items-center gap-1 sm:gap-1.5">
           <a
