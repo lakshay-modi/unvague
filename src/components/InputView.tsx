@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Draft } from "@/lib/drafts";
 import { ACCEPT, MAX_FILES } from "@/lib/extract";
 import { cleanWhatsApp } from "@/lib/whatsapp";
+import { Hero, HeroBackdrop, Intro } from "./Hero";
 import type { SourceDoc, SourceKind } from "@/lib/engine/types";
 import {
   ArrowIcon,
@@ -138,65 +139,22 @@ export function InputView(props: {
       >
         Skip to the request box
       </a>
-      {/* atmosphere */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[900px] overflow-hidden"
-      >
-        <div className="bg-grid absolute inset-0" />
-        <div className="glow-lime absolute -top-40 left-1/2 h-[620px] w-[620px] -translate-x-[85%] rounded-full blur-2xl" />
-        <div className="glow-violet absolute -top-20 left-1/2 h-[560px] w-[560px] translate-x-[5%] rounded-full blur-2xl" />
-      </div>
+      <Intro />
+      <HeroBackdrop />
+      <Hero
+        onTry={() => {
+          cardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+          setTimeout(() => areaRef.current?.focus({ preventScroll: true }), 500);
+        }}
+        onSample={() => pick(3)}
+      />
 
       <motion.section
         initial="hidden"
         animate="show"
-        transition={{ staggerChildren: 0.08 }}
-        className="mx-auto flex max-w-4xl flex-col items-center gap-6 px-5 pt-8 sm:px-8 sm:pt-14"
+        transition={{ staggerChildren: 0.08, delayChildren: 0.5 }}
+        className="mx-auto flex max-w-4xl flex-col items-center gap-6 px-5 pt-4 sm:px-8"
       >
-        <motion.div
-          variants={fadeUp}
-          className="inline-flex items-center gap-2 rounded-full border border-line bg-white/80 py-1.5 pl-1.5 pr-3.5 text-[13px] text-ink-2 backdrop-blur"
-        >
-          <span className="rounded-full bg-ink px-2.5 py-0.5 text-xs font-semibold text-lime">
-            Free
-          </span>
-          <span className="sm:hidden">English + Hinglish · no sign-up</span>
-          <span className="hidden sm:inline">
-            English, Hinglish, screenshots and PDFs · no sign-up
-          </span>
-        </motion.div>
-        <motion.h1
-          variants={fadeUp}
-          className="text-center font-display text-[46px] font-[750] leading-[0.96] tracking-[-0.04em] sm:text-[80px]"
-        >
-          Paste the request.
-          <br />
-          Get the brief.
-          <br />
-          <span className="relative isolate inline-block dark:text-[#121212]">
-            <motion.span
-              aria-hidden
-              initial={{ scaleX: 0 }}
-              animate={{ scaleX: 1 }}
-              transition={{
-                delay: 0.45,
-                duration: 0.5,
-                ease: [0.2, 0.8, 0.2, 1],
-              }}
-              style={{ originX: 0 }}
-              className="absolute inset-x-[-0.12em] inset-y-[0.06em] -z-10 rounded-2xl bg-lime"
-            />
-            No guessing.
-          </span>
-        </motion.h1>
-        <motion.p
-          variants={fadeUp}
-          className="max-w-xl text-center text-[17px] leading-relaxed text-ink-2 sm:text-lg"
-        >
-          Unvague reads what your client actually said, marks what is still
-          unclear or missing, and writes the questions to send back.
-        </motion.p>
 
         {/* ---------- Input card ---------- */}
         <motion.section
