@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-06",
+  "generatedAt": "2026-12-07",
   "mode": "rules only (no AI), deterministic",
   "heldout": {
     "requests": 12,
@@ -122,8 +122,8 @@
     "hinglishRequests": 8,
     "labels": 106,
     "receiptValidity": {
-      "valid": 113,
-      "total": 113,
+      "valid": 114,
+      "total": 114,
       "pct": 100
     },
     "decisionAccuracy": 97.2,
