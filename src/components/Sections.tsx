@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
+import { useState } from "react";
 import evalResults from "@/data/eval-results.json";
 import { CheckIcon, XIcon } from "./icons";
 
@@ -253,9 +254,9 @@ export function Proof() {
       how: `${h.labels} labels on ${h.requests} requests never used for tuning, rules only`,
     },
     {
-      value: "55",
+      value: "66",
       label: "automated tests on every change",
-      how: "26 unit + 29 browser tests with accessibility checks, run by GitHub Actions",
+      how: "31 unit tests + 35 browser test runs on desktop and phone, with accessibility checks, run by GitHub Actions",
     },
     {
       value: "0",
@@ -269,7 +270,7 @@ export function Proof() {
       aria-labelledby="proof-title"
     >
       <SectionHead
-        n="04"
+        n="05"
         kicker="Proof"
         title={<span id="proof-title">Measured, not promised.</span>}
         sub="Every number here comes from the running product or its repository, with how it was measured. The test sets are small and written by us, so read them as a floor, not a guarantee."
@@ -301,7 +302,12 @@ export function Proof() {
         ))}
       </div>
 
-      <div className="mt-6 overflow-x-auto rounded-[24px] border border-line bg-white" tabIndex={0} role="region" aria-label="Comparison table, scroll sideways on small screens">
+      <div
+        className="mt-6 overflow-x-auto rounded-[24px] border border-line bg-white"
+        tabIndex={0}
+        role="region"
+        aria-label="Comparison table, scroll sideways on small screens"
+      >
         <table className="w-full min-w-[640px] text-left">
           <caption className="sr-only">
             Unvague compared with ChatGPT alone and reading the message yourself
@@ -356,6 +362,224 @@ export function Proof() {
             ))}
           </tbody>
         </table>
+      </div>
+    </section>
+  );
+}
+
+/* ---------------- Under the hood: clickable pipeline ---------------- */
+
+const STAGES: { name: string; what: string; out: React.ReactNode }[] = [
+  {
+    name: "Read",
+    what: "Text is used as is; screenshots are read with on-device OCR, PDFs and Word files in your browser.",
+    out: (
+      <code>
+        Hi! We need a modern website for our café, quickly. Contact ravi@cafe.in
+      </code>
+    ),
+  },
+  {
+    name: "Mask",
+    what: "Emails, phone numbers and UPI IDs are swapped for placeholders before anything leaves the browser.",
+    out: (
+      <code>
+        …for our café, quickly. Contact{" "}
+        <mark className="rounded bg-lime px-1 text-ink">[EMAIL_1]</mark>
+      </code>
+    ),
+  },
+  {
+    name: "Analyse",
+    what: "An open model on Groq’s free tier proposes points, each with a quote. Built-in rules run alongside and work alone if the AI is down.",
+    out: (
+      <code>{`{ status: "unclear", decision: "deadline", quote: "quickly" }`}</code>
+    ),
+  },
+  {
+    name: "Check quotes",
+    what: "Code searches the original message for every quote. A point whose quote isn’t there is dropped, and the count is shown.",
+    out: (
+      <code>
+        “quickly” <span className="text-[#7be0a0]">✓ found at 43–50</span> · “fast
+        delivery”{" "}
+        <span className="text-[#ff9b8a]">
+          ✗ not in the message, dropped
+        </span>
+      </code>
+    ),
+  },
+  {
+    name: "Sort",
+    what: "Each decision for the project type becomes Confirmed, Unclear or Missing. A vague word inside a phrase makes it Unclear.",
+    out: <code>Confirmed 2 · Unclear 3 · Missing 4 → 22% clear</code>,
+  },
+  {
+    name: "Brief & questions",
+    what: "The brief is filled only from Confirmed points. Everything else becomes a ranked question ready for WhatsApp.",
+    out: <code>1. By what exact date do you need it? (from “quickly”)</code>,
+  },
+  {
+    name: "Plan",
+    what: "Confirmed deliverables become a dated work plan with a deadline fit check. Unanswered items stay blocked, never guessed.",
+    out: <code>51 h · finishes 24 Dec · fits the 20 Jan deadline</code>,
+  },
+];
+
+export function UnderTheHood() {
+  const [i, setI] = useState(0);
+  const s = STAGES[i];
+  return (
+    <section
+      className="mx-auto mt-24 max-w-5xl px-5 sm:px-8"
+      aria-labelledby="hood-title"
+    >
+      <SectionHead
+        n="04"
+        kicker="Under the hood"
+        title={
+          <span id="hood-title">
+            Seven steps, and every one leaves a trail.
+          </span>
+        }
+        sub="Tap a step to see what it does to a real message."
+      />
+      <div className="rounded-[26px] border border-line bg-white p-4 sm:p-6">
+        <div
+          role="tablist"
+          aria-label="Pipeline steps"
+          className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1"
+        >
+          {STAGES.map((st, k) => (
+            <button
+              key={st.name}
+              role="tab"
+              aria-selected={k === i}
+              aria-controls="hood-panel"
+              onClick={() => setI(k)}
+              className={`flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors ${
+                k === i
+                  ? "border-ink bg-ink text-white"
+                  : "border-line bg-white text-ink-2 hover:border-ink hover:text-ink"
+              }`}
+            >
+              <span
+                className={`font-mono text-xs ${k === i ? "text-lime" : "text-ink-3"}`}
+              >
+                {String(k + 1).padStart(2, "0")}
+              </span>
+              {st.name}
+            </button>
+          ))}
+        </div>
+        <div
+          id="hood-panel"
+          role="tabpanel"
+          aria-live="polite"
+          className="mt-5 grid gap-4 md:grid-cols-[1fr_1.2fr]"
+        >
+          <motion.p
+            key={`w${i}`}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="text-[17px] leading-relaxed text-ink-2"
+          >
+            {s.what}
+          </motion.p>
+          <motion.div
+            key={`o${i}`}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="panel overflow-x-auto rounded-2xl bg-ink p-4 font-mono text-[13px] leading-relaxed text-[#e8e8e3]"
+          >
+            <span className="mb-2 block text-[11px] uppercase tracking-[0.1em] text-[#9a9da5]">
+              Output
+            </span>
+            {s.out}
+          </motion.div>
+        </div>
+        <div className="mt-5 flex items-center justify-between">
+          <button
+            onClick={() => setI((k) => Math.max(0, k - 1))}
+            disabled={i === 0}
+            className="min-h-10 rounded-full px-3 text-sm font-medium text-ink-2 hover:text-ink disabled:opacity-35"
+          >
+            ← Previous
+          </button>
+          <span className="font-mono text-xs text-ink-3">
+            {i + 1} / {STAGES.length}
+          </span>
+          <button
+            onClick={() => setI((k) => Math.min(STAGES.length - 1, k + 1))}
+            disabled={i === STAGES.length - 1}
+            className="min-h-10 rounded-full px-3 text-sm font-medium text-ink-2 hover:text-ink disabled:opacity-35"
+          >
+            Next →
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ---------------- Who it's for ---------------- */
+
+const PEOPLE = [
+  {
+    who: "Freelancers",
+    pain: "Clients send three lines on WhatsApp and expect a quote by evening.",
+    gets: "A brief built only from what they actually said, and the questions to send back in one tap.",
+  },
+  {
+    who: "Small agencies",
+    pain: "Account managers forward vague requests, and designers start guessing.",
+    gets: "Everyone works from the same brief, with the client’s words attached to every line.",
+  },
+  {
+    who: "Students doing client work",
+    pain: "First real projects, no template for what to ask, and Hinglish messages.",
+    gets: "A checklist per project type, so nothing basic gets missed, plus a work plan that fits the deadline.",
+  },
+];
+
+export function WhoFor() {
+  return (
+    <section
+      className="mx-auto mt-24 max-w-5xl px-5 sm:px-8"
+      aria-labelledby="who-title"
+    >
+      <SectionHead
+        n="06"
+        kicker="Who it’s for"
+        title={
+          <span id="who-title">
+            For whoever has to turn “make it nice” into a plan.
+          </span>
+        }
+      />
+      <div className="grid gap-3 md:grid-cols-3">
+        {PEOPLE.map((p, k) => (
+          <motion.div
+            key={p.who}
+            initial={{ opacity: 0, y: 14 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay: k * 0.06 }}
+            className="flex flex-col gap-3 rounded-[24px] border border-line bg-white p-6"
+          >
+            <h3 className="font-display text-[22px] font-bold tracking-tight">
+              {p.who}
+            </h3>
+            <p className="text-[15px] leading-relaxed text-ink-2">
+              <span className="font-semibold text-ink">Today: </span>
+              {p.pain}
+            </p>
+            <p className="mt-auto rounded-xl bg-paper px-3 py-2.5 text-[15px] leading-relaxed">
+              <span className="font-semibold">With Unvague: </span>
+              {p.gets}
+            </p>
+          </motion.div>
+        ))}
       </div>
     </section>
   );
