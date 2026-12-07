@@ -2,8 +2,24 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 async function expectNoSeriousA11yIssues(page: Page) {
-  // Let entrance animations finish; half-faded text would fail contrast checks.
+  // Let one-off entrance animations finish (looping ones are ignored);
+  // half-faded text would fail contrast checks.
   await page.waitForTimeout(1200);
+  await page
+    .waitForFunction(
+      () =>
+        document
+          .getAnimations()
+          .every(
+            (a) =>
+              a.playState !== "running" ||
+              a.effect?.getTiming().iterations === Infinity,
+          ),
+      undefined,
+      { timeout: 6000 },
+    )
+    .catch(() => {});
+  await page.waitForTimeout(300);
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa"])
     .analyze();
