@@ -437,3 +437,23 @@ test("home shows the problem, pipeline, proof and who it's for; trust page is re
     ).toBeVisible();
   await expectNoSeriousA11yIssues(page);
 });
+
+test("a pasted WhatsApp chat is cleaned, and a festival deadline gets a real date", async ({ page }) => {
+  await page.goto("/");
+  const chat = [
+    "05/12/26, 10:41 am - Messages and calls are end-to-end encrypted.",
+    "05/12/26, 10:42 am - Ravi Kumar: Bhai dukaan ki website chahiye",
+    "05/12/26, 10:43 am - Ravi Kumar: Diwali se pehle ho jaye. Budget 15000 hai.",
+  ].join("\n");
+  await page.getByLabel("Client request").focus();
+  await page.evaluate((text) => {
+    const dt = new DataTransfer();
+    dt.setData("text/plain", text);
+    document.getElementById("req")!.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+  }, chat);
+  await expect(page.getByLabel("Client request")).toHaveValue("Bhai dukaan ki website chahiye\nDiwali se pehle ho jaye. Budget 15000 hai.");
+  await expect(page.getByText(/WhatsApp chat cleaned: kept 2 messages/)).toBeVisible();
+  await page.getByRole("button", { name: "Review request" }).click();
+  await expect(page.getByText("“Diwali se pehle”").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/before Diwali \(\d+ \w+ 20\d\d\)/).first()).toBeVisible();
+});

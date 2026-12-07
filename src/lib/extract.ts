@@ -1,4 +1,5 @@
 "use client";
+import { cleanWhatsApp } from "./whatsapp";
 
 import type { SourceDoc, SourceKind, SourcePage } from "./engine/types";
 
@@ -86,5 +87,7 @@ export async function extractFile(file: File, id: string, onProgress?: Progress)
     return { id, name: file.name, kind, text: await ocrImage(file, onProgress) };
   }
   if (kind === "docx") return { id, name: file.name, kind, text: await extractDocx(file) };
-  return { id, name: file.name, kind, text: (await file.text()).trim() };
+  const raw = (await file.text()).trim();
+  // Exported WhatsApp chats (.txt): keep the messages, drop timestamps, names and system lines.
+  return { id, name: file.name, kind, text: cleanWhatsApp(raw)?.text ?? raw };
 }

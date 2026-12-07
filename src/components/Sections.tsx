@@ -372,7 +372,7 @@ export function Proof() {
 const STAGES: { name: string; what: string; out: React.ReactNode }[] = [
   {
     name: "Read",
-    what: "Text is used as is; screenshots are read with on-device OCR, PDFs and Word files in your browser.",
+    what: "Text is used as is, and WhatsApp chats are stripped of timestamps and names. Screenshots are read with on-device OCR, PDFs and Word files in your browser.",
     out: (
       <code>
         Hi! We need a modern website for our café, quickly. Contact ravi@cafe.in

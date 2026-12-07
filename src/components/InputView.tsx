@@ -13,6 +13,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import type { Draft } from "@/lib/drafts";
 import { ACCEPT, MAX_FILES } from "@/lib/extract";
+import { cleanWhatsApp } from "@/lib/whatsapp";
 import type { SourceDoc, SourceKind } from "@/lib/engine/types";
 import {
   ArrowIcon,
@@ -292,7 +293,24 @@ export function InputView(props: {
                 }}
                 onPaste={(e) => {
                   // Long chats would be cut at the box limit: attach them as a text file instead.
-                  const pasted = e.clipboardData.getData("text/plain");
+                  let pasted = e.clipboardData.getData("text/plain");
+                  // A WhatsApp chat: keep the messages, drop timestamps, names and system lines.
+                  const chat = cleanWhatsApp(pasted);
+                  if (chat) {
+                    e.preventDefault();
+                    stopTyping();
+                    pasted = chat.text;
+                    const el = e.currentTarget;
+                    const next = props.text.slice(0, el.selectionStart) + pasted + props.text.slice(el.selectionEnd);
+                    if (next.length <= MAX_TEXT) {
+                      props.setText(next);
+                      setPicked(null);
+                    } else if (props.files.length < MAX_FILES) {
+                      props.onAddFiles([new File([pasted], "WhatsApp chat.txt", { type: "text/plain" })]);
+                    }
+                    setNote(`WhatsApp chat cleaned: kept ${chat.messages} messages, removed timestamps, names and system lines.`);
+                    return;
+                  }
                   const el = e.currentTarget;
                   const after =
                     props.text.length -
@@ -875,7 +893,7 @@ const FAQS: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: "Does it understand Hinglish?",
-    a: `Yes. Messages like “10 din me chahiye” or “budget 15000 hai” are read as a deadline and a budget, and words like “jaldi” are flagged as unclear. On our held-out test messages, the built-in rules alone label ${evalResults.heldout.byLanguage.hinglish?.pct ?? 0}% of Hinglish decisions correctly. Hindi text in screenshots is read too.`,
+    a: `Yes. Messages like “10 din me chahiye” or “budget 15000 hai” are read as a deadline and a budget, and words like “jaldi” are flagged as unclear. On our held-out test messages, the built-in rules alone label ${evalResults.heldout.byLanguage.hinglish?.pct ?? 0}% of Hinglish decisions correctly. Festival deadlines like “Diwali se pehle” become a real date, pasted or exported WhatsApp chats are cleaned of timestamps and names automatically, and Hindi text in screenshots is read too.`,
   },
   {
     q: "How do I know the AI didn’t make something up?",
