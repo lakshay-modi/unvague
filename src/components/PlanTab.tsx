@@ -1,0 +1,344 @@
+"use client";
+
+import { motion } from "motion/react";
+import { useMemo } from "react";
+import type { Draft } from "@/lib/drafts";
+import {
+  buildPlan,
+  defaultSettings,
+  planToIcs,
+  planToText,
+  type PlanSettings,
+} from "@/lib/plan";
+import { AlertIcon, CheckIcon, CopyIcon } from "./icons";
+
+const fmt = (d: Date) =>
+  d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+const DAY = 86_400_000;
+
+export function PlanTab({
+  draft,
+  onPlan,
+  onAsk,
+  copy,
+  copied,
+}: {
+  draft: Draft;
+  onPlan: (s: PlanSettings) => void;
+  onAsk: () => void;
+  copy: (t: string, label: string) => void;
+  copied: string | null;
+}) {
+  const settings = draft.plan ?? defaultSettings();
+  const plan = useMemo(
+    () =>
+      buildPlan(
+        draft.brief,
+        draft.questions,
+        draft.analysis.projectType,
+        settings,
+        new Date(draft.createdAt),
+      ),
+    [
+      draft.brief,
+      draft.questions,
+      draft.analysis.projectType,
+      settings,
+      draft.createdAt,
+    ],
+  );
+  const set = (patch: Partial<PlanSettings>) =>
+    onPlan({ ...settings, ...patch });
+  const first = plan.rows[0]?.start ?? new Date();
+  const span = Math.max(1, (plan.end.getTime() - first.getTime()) / DAY + 1);
+  const deadlineQ = draft.questions.findIndex(
+    (q) => q.decisionKey === "deadline",
+  );
+
+  const download = () => {
+    const url = URL.createObjectURL(
+      new Blob([planToIcs(draft.title, plan)], { type: "text/calendar" }),
+    );
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "unvague-work-plan.ics";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  return (
+    <section className="mx-auto flex max-w-4xl flex-col gap-5">
+      <div className="rounded-[28px] border border-line bg-white p-6 sm:p-8">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-display text-3xl font-bold tracking-tight">
+              Work plan
+            </h2>
+            <p className="mt-1 max-w-lg text-[15px] text-ink-2">
+              Built from the confirmed brief. Change the start date, your hours
+              per week, or any phase’s hours.
+            </p>
+          </div>
+          <span className="rounded-full bg-warn-bg px-3 py-1.5 text-[13px] font-semibold text-warn">
+            Your estimate, not the client’s words
+          </span>
+        </div>
+
+        <div className="mt-5 flex flex-wrap gap-4">
+          <label className="flex flex-col gap-1.5 text-sm font-medium">
+            Start date
+            <input
+              type="date"
+              value={settings.start}
+              onChange={(e) => e.target.value && set({ start: e.target.value })}
+              className="min-h-11 rounded-xl border border-line bg-paper px-3 text-ink outline-none focus:border-ink"
+            />
+          </label>
+          <div className="flex flex-col gap-1.5 text-sm font-medium">
+            <span id="hpw-label">Hours per week</span>
+            <div
+              className="flex items-center gap-1"
+              role="group"
+              aria-labelledby="hpw-label"
+            >
+              <button
+                onClick={() =>
+                  set({ hoursPerWeek: Math.max(2, settings.hoursPerWeek - 2) })
+                }
+                aria-label="Fewer hours per week"
+                className="h-11 w-11 rounded-xl border border-line text-lg hover:border-ink"
+              >
+                −
+              </button>
+              <input
+                type="number"
+                min={1}
+                max={80}
+                value={settings.hoursPerWeek}
+                onChange={(e) =>
+                  set({
+                    hoursPerWeek: Math.min(
+                      80,
+                      Math.max(1, Number(e.target.value) || 1),
+                    ),
+                  })
+                }
+                aria-label="Hours per week"
+                className="h-11 w-20 rounded-xl border border-line bg-paper text-center text-ink outline-none focus:border-ink"
+              />
+              <button
+                onClick={() =>
+                  set({ hoursPerWeek: Math.min(80, settings.hoursPerWeek + 2) })
+                }
+                aria-label="More hours per week"
+                className="h-11 w-11 rounded-xl border border-line text-lg hover:border-ink"
+              >
+                +
+              </button>
+            </div>
+          </div>
+          {Object.keys(settings.hours).length > 0 && (
+            <button
+              onClick={() => set({ hours: {} })}
+              className="self-end text-sm font-medium text-ink-2 underline underline-offset-2 hover:text-ink"
+            >
+              Reset hours
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Summary */}
+      <div className="panel relative isolate flex flex-wrap items-center gap-x-8 gap-y-3 overflow-hidden rounded-[26px] bg-ink px-6 py-5 text-white">
+        <div>
+          <div className="font-display text-4xl font-[750] tracking-tight text-lime">
+            {plan.totalHours} h
+          </div>
+          <div className="text-sm text-[#b8bbc2]">total work</div>
+        </div>
+        <div>
+          <div className="font-display text-4xl font-[750] tracking-tight">
+            {fmt(plan.end)}
+          </div>
+          <div className="text-sm text-[#b8bbc2]">
+            finishes, at {settings.hoursPerWeek} h a week
+          </div>
+        </div>
+        <div role="status" className="min-w-[240px] flex-1">
+          {plan.fit && plan.deadline ? (
+            plan.fit.ok ? (
+              <p className="flex items-start gap-2 rounded-2xl bg-[#133722] px-4 py-3 text-[15px] text-[#bff0d0]">
+                <CheckIcon className="mt-1 h-4 w-4 shrink-0" />
+                Fits the client’s deadline ({fmt(plan.deadline)}) with{" "}
+                {plan.fit.days} working day{plan.fit.days === 1 ? "" : "s"} to
+                spare.
+              </p>
+            ) : (
+              <p className="flex items-start gap-2 rounded-2xl bg-[#3a1616] px-4 py-3 text-[15px] text-[#ffc9c9]">
+                <AlertIcon className="mt-1 h-4 w-4 shrink-0" />
+                Misses the client’s deadline ({fmt(plan.deadline)}) by{" "}
+                {plan.fit.days} working day{plan.fit.days === 1 ? "" : "s"}.
+                You’d need about {plan.fit.neededHoursPerWeek} h a week, or a
+                later date.
+              </p>
+            )
+          ) : (
+            <p className="rounded-2xl bg-[#2a2b2f] px-4 py-3 text-[15px] text-[#d4d6db]">
+              The deadline isn’t confirmed, so there’s no fit check yet.
+              {deadlineQ >= 0 && ` Ask question ${deadlineQ + 1} first.`}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Timeline */}
+      <div className="rounded-[28px] border border-line bg-white p-4 sm:p-6">
+        <div className="mb-3 flex justify-between px-1 font-mono text-[11px] text-ink-3">
+          <span>{fmt(first)}</span>
+          {plan.deadline &&
+            plan.deadline > first &&
+            plan.deadline <= plan.end && (
+              <span className="text-red-700 dark:text-red-300">
+                deadline {fmt(plan.deadline)}
+              </span>
+            )}
+          <span>{fmt(plan.end)}</span>
+        </div>
+        <ol className="flex flex-col gap-2">
+          {plan.rows.map((r, i) => {
+            const left =
+              ((r.start.getTime() - first.getTime()) / DAY / span) * 100;
+            const width = Math.max(
+              3,
+              (((r.end.getTime() - r.start.getTime()) / DAY + 1) / span) * 100,
+            );
+            return (
+              <li
+                key={r.id}
+                className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1.5 rounded-2xl px-1 py-1.5 sm:grid-cols-[minmax(0,15rem)_5.5rem_1fr]"
+              >
+                <span
+                  className="min-w-0 truncate text-[15px] font-medium"
+                  title={r.label}
+                >
+                  {r.label}
+                </span>
+                <label className="flex items-center gap-1 text-sm text-ink-3">
+                  <input
+                    type="number"
+                    min={0}
+                    max={400}
+                    value={r.hours}
+                    onChange={(e) =>
+                      set({
+                        hours: {
+                          ...settings.hours,
+                          [r.id]: Math.max(
+                            0,
+                            Math.min(400, Number(e.target.value) || 0),
+                          ),
+                        },
+                      })
+                    }
+                    aria-label={`Hours for ${r.label}`}
+                    className="h-9 w-14 rounded-lg border border-line bg-paper text-center text-ink outline-none focus:border-ink"
+                  />
+                  h
+                </label>
+                <div className="relative col-span-2 h-8 rounded-lg bg-paper sm:col-span-1">
+                  {(() => {
+                    const w = Math.min(width, 100 - left);
+                    const label = `${fmt(r.start)}${r.end.getTime() !== r.start.getTime() ? ` – ${fmt(r.end)}` : ""}`;
+                    // Short bars can't fit their dates: show the dates beside the bar instead.
+                    const narrow = w < 24;
+                    const nearEnd = left + w > 70;
+                    return (
+                      <>
+                        <motion.div
+                          initial={{ scaleX: 0 }}
+                          animate={{ scaleX: 1 }}
+                          transition={{ delay: i * 0.04 }}
+                          style={{
+                            left: `${left}%`,
+                            width: `${w}%`,
+                            originX: 0,
+                          }}
+                          title={label}
+                          className={`absolute inset-y-1 flex min-w-2 items-center overflow-hidden rounded-md px-2 font-mono text-[11px] font-medium ${r.build ? "bg-lime text-ink" : "bg-ink text-white"}`}
+                        >
+                          {!narrow && <span className="truncate">{label}</span>}
+                        </motion.div>
+                        {narrow && (
+                          <span
+                            className="absolute inset-y-0 flex items-center whitespace-nowrap px-1.5 font-mono text-[11px] text-ink-2"
+                            style={
+                              nearEnd
+                                ? { right: `${100 - left}%` }
+                                : { left: `${left + w}%` }
+                            }
+                          >
+                            {label}
+                          </span>
+                        )}
+                      </>
+                    );
+                  })()}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+        <p className="mt-3 px-1 text-[13px] text-ink-3">
+          Monday to Friday. Lime bars are the deliverables the client confirmed.
+        </p>
+      </div>
+
+      {plan.blocked.length > 0 && (
+        <div className="rounded-[24px] border border-dashed border-[#b9bcc2] bg-[#fafaf8] p-5 dark:border-[#3d3f46] dark:bg-[#141519]">
+          <h3 className="font-display text-xl font-bold tracking-tight">
+            Waiting on the client
+          </h3>
+          <p className="mt-1 text-sm text-ink-2">
+            Not scheduled until answered, so nothing here is guessed.
+          </p>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {plan.blocked.map((b) => (
+              <li key={b.label}>
+                <button
+                  onClick={onAsk}
+                  title={b.ask}
+                  className="rounded-full border border-line bg-white px-3 py-1.5 text-sm transition-colors hover:border-ink"
+                >
+                  {b.label}
+                  {b.question && (
+                    <span className="text-ink-3"> · question {b.question}</span>
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        <button
+          onClick={() => copy(planToText(draft.title, plan), "Plan copied")}
+          className="flex min-h-12 items-center gap-2 rounded-2xl bg-ink px-5 font-semibold text-white"
+        >
+          {copied === "Plan copied" ? (
+            <CheckIcon className="h-4 w-4" />
+          ) : (
+            <CopyIcon className="h-4 w-4" />
+          )}
+          {copied === "Plan copied" ? "Copied" : "Copy plan"}
+        </button>
+        <button
+          onClick={download}
+          className="flex min-h-12 items-center gap-2 rounded-2xl border border-line bg-white px-5 font-medium transition-colors hover:border-ink"
+        >
+          Add to calendar (.ics)
+        </button>
+      </div>
+    </section>
+  );
+}

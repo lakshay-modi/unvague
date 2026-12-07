@@ -23,6 +23,7 @@ import type {
 } from "@/lib/engine/types";
 import type { Draft } from "@/lib/drafts";
 import { FieldEditor } from "./FieldEditor";
+import { PlanTab } from "./PlanTab";
 import {
   AlertIcon,
   ArrowIcon,
@@ -33,7 +34,7 @@ import {
   XIcon,
 } from "./icons";
 
-type Tab = "review" | "brief" | "questions";
+type Tab = "review" | "brief" | "questions" | "plan";
 
 export function ReviewView({
   draft,
@@ -50,7 +51,7 @@ export function ReviewView({
   const { analysis, sources, brief, questions } = draft;
 
   const onGoStep = (k: number) =>
-    setTab((["review", "brief", "questions"] as const)[k]);
+    setTab((["review", "brief", "questions", "plan"] as const)[k]);
 
   /** Switch to the Review tab, highlight a point and scroll to it. */
   const jumpTo = (targetId: string, itemId?: string) => {
@@ -245,8 +246,35 @@ export function ReviewView({
               <NextStep
                 onGo={onGoStep}
                 step={2}
-                title="Sent them? You’re done here"
-                body="This review is saved on this device; open it any time from the home page. When the client replies, start a new request with their answers."
+                title="Questions ready. Now plan the work"
+                body="Turn the confirmed brief into a dated plan: phases, your hours, and whether it fits the client’s deadline."
+                action="Make a work plan"
+                onAction={() => setTab("plan")}
+                secondary={
+                  onNew
+                    ? { label: "Start a new request", onClick: onNew }
+                    : undefined
+                }
+              />
+            </div>
+          </div>
+        )}
+
+        {tab === "plan" && (
+          <div className="flex flex-col gap-5">
+            <PlanTab
+              draft={draft}
+              onPlan={(plan) => onChange({ ...draft, plan })}
+              onAsk={() => setTab("questions")}
+              copy={copy}
+              copied={toast}
+            />
+            <div className="mx-auto w-full max-w-4xl">
+              <NextStep
+                onGo={onGoStep}
+                step={3}
+                title="Brief, questions and plan: done"
+                body="Everything is saved on this device; open it any time from the home page. When the client replies, start a new request with their answers."
                 action="Back to the brief"
                 onAction={() => setTab("brief")}
                 secondary={
@@ -283,7 +311,9 @@ function CountUp({ value, className }: { value: number; className?: string }) {
   useEffect(() => {
     const start = from.current;
     const t0 = performance.now();
-    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const still = window.matchMedia?.(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
     let raf = 0;
     const tick = (now: number) => {
       const k = still ? 1 : Math.min(1, (now - t0) / 700);
@@ -412,7 +442,7 @@ function ReviewTab({
   };
 
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+    <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
       <section className="flex flex-col gap-4 lg:sticky lg:top-4">
         {sources.map((s) => (
           <SourceCard
@@ -520,7 +550,7 @@ function ReviewTab({
   );
 }
 
-const STEPS = ["Review", "Brief", "Questions"];
+const STEPS = ["Review", "Brief", "Questions", "Plan"];
 
 function NextStep({
   step,
@@ -547,11 +577,11 @@ function NextStep({
       className="no-print flex flex-col gap-5 rounded-[26px] border border-line bg-white p-6 sm:p-7"
     >
       <ol
-        className="flex items-center gap-2 text-[13px] font-semibold"
+        className="grid grid-cols-2 gap-2 text-[13px] font-semibold sm:flex sm:items-center"
         aria-label="Progress"
       >
         {STEPS.map((label, k) => (
-          <li key={label} className="flex items-center gap-2">
+          <li key={label} className="flex min-w-0 items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -560,7 +590,7 @@ function NextStep({
               }}
               aria-current={k === step ? "step" : undefined}
               aria-label={`Go to ${label}`}
-              className={`flex min-h-8 items-center gap-1.5 rounded-full px-2.5 py-1 transition-colors sm:px-3 ${
+              className={`flex min-h-9 w-full items-center justify-center gap-1.5 rounded-full px-2.5 py-1 transition-colors sm:w-auto sm:px-3 ${
                 k <= step
                   ? "bg-ink text-white hover:bg-ink/85"
                   : "bg-paper text-ink-2 hover:bg-line"
@@ -576,7 +606,7 @@ function NextStep({
             {k < STEPS.length - 1 && (
               <span
                 aria-hidden
-                className={`h-px w-4 sm:w-8 ${k < step ? "bg-ink" : "bg-line"}`}
+                className={`hidden h-px w-8 sm:block ${k < step ? "bg-ink" : "bg-line"}`}
               />
             )}
           </li>
@@ -595,7 +625,7 @@ function NextStep({
           {secondary && (
             <button
               onClick={secondary.onClick}
-              className="min-h-12 rounded-2xl border border-line px-5 font-medium transition-colors hover:border-ink"
+              className="min-h-12 whitespace-nowrap rounded-2xl border border-line px-5 font-medium transition-colors hover:border-ink"
             >
               {secondary.label}
             </button>
@@ -605,7 +635,7 @@ function NextStep({
               onAction();
               window.scrollTo({ top: 0, behavior: "smooth" });
             }}
-            className="group flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-ink px-6 font-semibold text-white transition-transform hover:-translate-y-px"
+            className="group flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-ink px-6 font-semibold text-white transition-transform hover:-translate-y-px"
           >
             {action}{" "}
             <ArrowIcon className="h-[18px] w-[18px] text-lime transition-transform group-hover:translate-x-0.5" />
@@ -871,10 +901,20 @@ function SourceCard({
       <p className="max-h-[60vh] overflow-auto whitespace-pre-wrap text-[19px] leading-[1.75]">
         {segments.map((s, k) =>
           s.id ? (
-            <button
+            // A span, not a <button>: buttons never wrap their text, which pushed long
+            // highlights past the edge of phone screens.
+            <span
               key={k}
+              role="button"
+              tabIndex={0}
               onClick={() => onSelect(s.id!)}
-              className={`rounded-md px-0.5 text-left transition-colors ${
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onSelect(s.id!);
+                }
+              }}
+              className={`cursor-pointer rounded-md px-0.5 transition-colors [box-decoration-break:clone] ${
                 s.status === "confirmed"
                   ? s.sel
                     ? "bg-[#9fe3b8] dark:text-[#121212]"
@@ -885,7 +925,7 @@ function SourceCard({
               } ${s.sel ? "ring-2 ring-ink" : ""}`}
             >
               {s.text}
-            </button>
+            </span>
           ) : (
             <span key={k}>{s.text}</span>
           ),
@@ -1111,11 +1151,18 @@ function BriefTab({
         <div className="no-print flex flex-wrap gap-2">
           <button
             onClick={() =>
-              copy(briefToText(brief, sources, showReceipts, asks), "Brief copied")
+              copy(
+                briefToText(brief, sources, showReceipts, asks),
+                "Brief copied",
+              )
             }
             className="flex min-h-11 items-center gap-2 rounded-2xl bg-ink px-5 text-sm font-semibold text-white"
           >
-            {copied === "Brief copied" ? <CheckIcon className="h-4 w-4" /> : <CopyIcon className="h-4 w-4" />}
+            {copied === "Brief copied" ? (
+              <CheckIcon className="h-4 w-4" />
+            ) : (
+              <CopyIcon className="h-4 w-4" />
+            )}
             {copied === "Brief copied" ? "Copied" : "Copy brief"}
           </button>
           <button
@@ -1247,7 +1294,11 @@ function QuestionsTab({
             }
             className="flex min-h-12 w-full items-center justify-center sm:w-auto gap-2 rounded-2xl bg-lime px-5 font-semibold text-ink"
           >
-            {copied === "Copied for WhatsApp" ? <CheckIcon className="h-4 w-4" /> : <CopyIcon className="h-4 w-4" />}
+            {copied === "Copied for WhatsApp" ? (
+              <CheckIcon className="h-4 w-4" />
+            ) : (
+              <CopyIcon className="h-4 w-4" />
+            )}
             {copied === "Copied for WhatsApp" ? "Copied" : "Copy for WhatsApp"}
           </button>
           <button
@@ -1256,7 +1307,11 @@ function QuestionsTab({
             }
             className="flex min-h-12 w-full items-center justify-center sm:w-auto gap-2 rounded-2xl border border-[#3a3b40] px-5 font-medium"
           >
-            {copied === "Copied for email" ? <CheckIcon className="h-4 w-4" /> : <CopyIcon className="h-4 w-4" />}
+            {copied === "Copied for email" ? (
+              <CheckIcon className="h-4 w-4" />
+            ) : (
+              <CopyIcon className="h-4 w-4" />
+            )}
             {copied === "Copied for email" ? "Copied" : "Copy for email"}
           </button>
           <a

@@ -4,9 +4,17 @@ import { expect, test, type Page } from "@playwright/test";
 async function expectNoSeriousA11yIssues(page: Page) {
   // Let entrance animations finish; half-faded text would fail contrast checks.
   await page.waitForTimeout(1200);
-  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
-  const serious = violations.filter((v) => v.impact === "serious" || v.impact === "critical");
-  expect(serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.html.slice(0, 120)).join(" | ")}`)).toEqual([]);
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa"])
+    .analyze();
+  const serious = violations.filter(
+    (v) => v.impact === "serious" || v.impact === "critical",
+  );
+  expect(
+    serious.map(
+      (v) => `${v.id}: ${v.nodes.map((n) => n.html.slice(0, 120)).join(" | ")}`,
+    ),
+  ).toEqual([]);
 }
 
 test("paste → review → brief → questions, rules only", async ({ page }) => {
@@ -14,19 +22,26 @@ test("paste → review → brief → questions, rules only", async ({ page }) =>
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expectNoSeriousA11yIssues(page);
 
-  await page.getByLabel("Client request").fill(
-    "Hi! We need a modern website for our café, quickly. Should have a menu and online booking. Keep it simple. Budget ₹25,000.",
-  );
+  await page
+    .getByLabel("Client request")
+    .fill(
+      "Hi! We need a modern website for our café, quickly. Should have a menu and online booking. Keep it simple. Budget ₹25,000.",
+    );
   await page.getByRole("button", { name: "Review request" }).click();
 
   // Review screen
-  await expect(page.getByText(/% ?clear|percent clear/i).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/% ?clear|percent clear/i).first()).toBeVisible({
+    timeout: 30_000,
+  });
   await expect(page.getByRole("heading", { name: /Confirmed/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: /Unclear/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: /Missing/ })).toBeVisible();
   // Every receipt shown is the client's exact words.
-  const text = "Hi! We need a modern website for our café, quickly. Should have a menu and online booking. Keep it simple. Budget ₹25,000.";
-  for (const q of await page.locator("span.font-mono", { hasText: /^“.*”$/ }).allTextContents()) {
+  const text =
+    "Hi! We need a modern website for our café, quickly. Should have a menu and online booking. Keep it simple. Budget ₹25,000.";
+  for (const q of await page
+    .locator("span.font-mono", { hasText: /^“.*”$/ })
+    .allTextContents()) {
     expect(text).toContain(q.replace(/^“|”$/g, ""));
   }
   // The café receipt keeps its accent.
@@ -34,21 +49,29 @@ test("paste → review → brief → questions, rules only", async ({ page }) =>
   await expectNoSeriousA11yIssues(page);
 
   // Meter segments jump to their point.
-  const seg = page.getByRole("button", { name: /Budget: Confirmed\. Show this point/ });
+  const seg = page.getByRole("button", {
+    name: /Budget: Confirmed\. Show this point/,
+  });
   await seg.click();
   await expect(page.locator(".border-2.border-ink").first()).toBeInViewport();
   await page.getByRole("button", { name: /\d+ Missing/ }).click();
   await expect(page.getByRole("heading", { name: /Missing/ })).toBeInViewport();
 
   // Relabel a point via the ⋯ menu
-  const firstMenu = page.getByRole("button", { name: /^Change label for/ }).first();
+  const firstMenu = page
+    .getByRole("button", { name: /^Change label for/ })
+    .first();
   await firstMenu.click();
   await expect(page.getByRole("menuitem").first()).toBeVisible();
   await page.keyboard.press("Escape");
 
   // Brief
-  await page.getByRole("button", { name: "Build the brief", exact: true }).click();
-  await expect(page.getByText("Built only from confirmed points")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Build the brief", exact: true })
+    .click();
+  await expect(
+    page.getByText("Built only from confirmed points"),
+  ).toBeVisible();
   await expect(page.locator(".receipt-chip").first()).toBeVisible();
   // Editing a field marks it as set by you; receipts can be hidden.
   const editor = page.locator(".field-editor").first();
@@ -62,8 +85,12 @@ test("paste → review → brief → questions, rules only", async ({ page }) =>
   await expectNoSeriousA11yIssues(page);
 
   // Questions
-  await page.getByRole("button", { name: "Go to questions", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Ask the client" })).toBeVisible();
+  await page
+    .getByRole("button", { name: "Go to questions", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Ask the client" }),
+  ).toBeVisible();
   await expect(page.getByRole("listitem").first()).toBeVisible();
   await expectNoSeriousA11yIssues(page);
 
@@ -71,35 +98,56 @@ test("paste → review → brief → questions, rules only", async ({ page }) =>
   await page.getByRole("button", { name: "Copy for WhatsApp" }).click();
   await expect(page.getByRole("status")).toHaveText("Copied for WhatsApp");
   await page.waitForTimeout(2400);
-  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true }));
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      value: undefined,
+      configurable: true,
+    }),
+  );
   await page.getByRole("button", { name: "Copy for email" }).click();
   await expect(page.getByRole("status")).toHaveText("Copied for email");
 });
 
-test("no tab switcher at the top; progress pills navigate", async ({ page }) => {
+test("no tab switcher at the top; progress pills navigate", async ({
+  page,
+}) => {
   await page.goto("/");
-  await page.getByLabel("Client request").fill("Need a logo for my bakery by 20 December.");
+  await page
+    .getByLabel("Client request")
+    .fill("Need a logo for my bakery by 20 December.");
   await page.getByRole("button", { name: "Review request" }).click();
-  await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("in the request").first()).toBeVisible({
+    timeout: 30_000,
+  });
   await expect(page.getByRole("tab")).toHaveCount(0);
-  await page.getByRole("button", { name: "Go to Questions", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Ask the client" })).toBeVisible();
+  await page
+    .getByRole("button", { name: "Go to Questions", exact: true })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Ask the client" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Go to Review", exact: true }).click();
   await expect(page.getByRole("heading", { name: /Missing/ })).toBeVisible();
 });
 
-test("home has no footer strip and the header scrolls away", async ({ page }) => {
+test("home has no footer strip and the header scrolls away", async ({
+  page,
+}) => {
   await page.goto("/");
   await expect(page.locator("footer")).toHaveCount(0);
   await expect(page.getByText("Source code")).toHaveCount(0);
   await page.mouse.wheel(0, 1500);
   await page.waitForTimeout(400);
-  await expect(page.getByRole("link", { name: "How it works" }).first()).not.toBeInViewport();
+  await expect(
+    page.getByRole("link", { name: "How it works" }).first(),
+  ).not.toBeInViewport();
 });
 
 test("how-it-works page shows measured accuracy", async ({ page }) => {
   await page.goto("/how");
-  await expect(page.getByRole("heading", { name: /How it works/ })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /How it works/ }),
+  ).toBeVisible();
   await expect(page.getByText("Receipts that are exact quotes")).toBeVisible();
   await expectNoSeriousA11yIssues(page);
 });
@@ -110,7 +158,9 @@ test("security headers are set", async ({ request }) => {
   expect(res.headers()["x-frame-options"]).toBe("DENY");
 });
 
-test("API refuses empty input and reports AI availability", async ({ request }) => {
+test("API refuses empty input and reports AI availability", async ({
+  request,
+}) => {
   const status = await request.get("/api/analyze");
   expect(await status.json()).toEqual({ ai: false });
   const bad = await request.post("/api/analyze", { data: { sources: [] } });
@@ -119,7 +169,9 @@ test("API refuses empty input and reports AI availability", async ({ request }) 
 
 test.describe("dark theme", () => {
   test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("unvague-theme", "dark"));
+    await page.addInitScript(() =>
+      localStorage.setItem("unvague-theme", "dark"),
+    );
   });
 
   test("every screen is readable in dark mode", async ({ page }) => {
@@ -130,13 +182,23 @@ test.describe("dark theme", () => {
     await expect(page.getByText(/There is no sign-up/)).toBeVisible();
     await expectNoSeriousA11yIssues(page);
 
-    await page.getByLabel("Client request").fill("Need an app for my gym ASAP. Make it look premium. Budget around ₹40,000.");
+    await page
+      .getByLabel("Client request")
+      .fill(
+        "Need an app for my gym ASAP. Make it look premium. Budget around ₹40,000.",
+      );
     await page.getByRole("button", { name: "Review request" }).click();
-    await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("in the request").first()).toBeVisible({
+      timeout: 30_000,
+    });
     await expectNoSeriousA11yIssues(page);
-    await page.getByRole("button", { name: "Build the brief", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Build the brief", exact: true })
+      .click();
     await expectNoSeriousA11yIssues(page);
-    await page.getByRole("button", { name: "Go to questions", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Go to questions", exact: true })
+      .click();
     await expectNoSeriousA11yIssues(page);
 
     await page.goto("/how");
@@ -150,42 +212,68 @@ test.describe("dark theme", () => {
     await page.goto("/");
     await page.getByRole("button", { name: "Dark theme" }).click();
     await expect(page.locator("html")).not.toHaveClass(/dark/);
-    await page.evaluate(() => localStorage.getItem("unvague-theme")).then((v) => expect(v).toBe("light"));
+    await page
+      .evaluate(() => localStorage.getItem("unvague-theme"))
+      .then((v) => expect(v).toBe("light"));
   });
 });
 
 test("unknown pages show the branded 404", async ({ page }) => {
   const res = await page.goto("/does-not-exist");
   expect(res?.status()).toBe(404);
-  await expect(page.getByRole("heading", { name: /This page is unclear/ })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /This page is unclear/ }),
+  ).toBeVisible();
   await page.getByRole("link", { name: "Paste a request" }).click();
   await expect(page.getByLabel("Client request")).toBeVisible();
 });
 
-test("a very long paste becomes an attached text file instead of being cut off", async ({ page }) => {
+test("a very long paste becomes an attached text file instead of being cut off", async ({
+  page,
+}) => {
   await page.goto("/");
-  const long = "We need a website for our coaching institute with course pages and fee details. ".repeat(100);
+  const long =
+    "We need a website for our coaching institute with course pages and fee details. ".repeat(
+      100,
+    );
   await page.getByLabel("Client request").focus();
   await page.evaluate((text) => {
     const dt = new DataTransfer();
     dt.setData("text/plain", text);
-    document.getElementById("req")!.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+    document
+      .getElementById("req")!
+      .dispatchEvent(
+        new ClipboardEvent("paste", {
+          clipboardData: dt,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
   }, long);
   await expect(page.getByText("Pasted text 1.txt")).toBeVisible();
-  await expect(page.getByText(/added as a text file. Nothing was cut off/)).toBeVisible();
+  await expect(
+    page.getByText(/added as a text file. Nothing was cut off/),
+  ).toBeVisible();
   await expect(page.getByLabel("Client request")).toHaveValue("");
 });
 
-test("cancelling while reading returns to the request with the text kept", async ({ page }) => {
+test("cancelling while reading returns to the request with the text kept", async ({
+  page,
+}) => {
   await page.route("**/api/analyze", async (route) => {
-    if (route.request().method() === "POST") await new Promise((r) => setTimeout(r, 3000));
+    if (route.request().method() === "POST")
+      await new Promise((r) => setTimeout(r, 3000));
     await route.fallback();
   });
   await page.goto("/");
   await page.getByLabel("Client request").fill("Need a logo for my bakery.");
   await page.getByRole("button", { name: "Review request" }).click();
-  await page.getByRole("button", { name: "Cancel and edit the request" }).click();
-  await expect(page.getByLabel("Client request")).toHaveValue("Need a logo for my bakery.");
+  await page
+    .getByRole("button", { name: "Cancel and edit the request" })
+    .click();
+  await expect(page.getByLabel("Client request")).toHaveValue(
+    "Need a logo for my bakery.",
+  );
   await page.waitForTimeout(3500);
   // The late result must not pull the user to the review.
   await expect(page.getByLabel("Client request")).toBeVisible();
@@ -193,41 +281,77 @@ test("cancelling while reading returns to the request with the text kept", async
 
 test("a deleted draft can be restored with Undo", async ({ page }) => {
   await page.goto("/");
-  await page.getByLabel("Client request").fill("Need a logo for my bakery by 20 December.");
+  await page
+    .getByLabel("Client request")
+    .fill("Need a logo for my bakery by 20 December.");
   await page.getByRole("button", { name: "Review request" }).click();
-  await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
-  await page.getByRole("button", { name: "New request", exact: false }).first().click();
-  await page.getByRole("button", { name: /Delete draft/ }).first().click();
+  await expect(page.getByText("in the request").first()).toBeVisible({
+    timeout: 30_000,
+  });
+  await page
+    .getByRole("button", { name: "New request", exact: false })
+    .first()
+    .click();
+  await page
+    .getByRole("button", { name: /Delete draft/ })
+    .first()
+    .click();
   await expect(page.getByText("Draft deleted")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Delete draft/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Delete draft/ })).toHaveCount(
+    0,
+  );
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(page.getByRole("button", { name: /Delete draft/ })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /Delete draft/ })).toHaveCount(
+    1,
+  );
 });
 
-test("no screen scrolls sideways, even with a long draft title", async ({ page }) => {
+test("no screen scrolls sideways, even with a long draft title", async ({
+  page,
+}) => {
   const fits = async () => {
-    const [sw, iw] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
-    expect(sw).toBeLessThanOrEqual(iw);
+    // Compare with the real screen width: phone browsers widen innerWidth to fit overflowing content.
+    const screen = page.viewportSize()!.width;
+    const sw = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(sw).toBeLessThanOrEqual(screen);
   };
   await page.goto("/");
-  await page.getByLabel("Client request").fill("Supercalifragilistic-website-for-my-extraordinarily-long-named-boutique-business please, by 20 December.");
+  await page
+    .getByLabel("Client request")
+    .fill(
+      "Supercalifragilistic-website-for-my-extraordinarily-long-named-boutique-business please, by 20 December. Should have a menu and online booking and a very long feature list for payments.",
+    );
   await page.getByRole("button", { name: "Review request" }).click();
-  await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("in the request").first()).toBeVisible({
+    timeout: 30_000,
+  });
   await fits();
-  await page.getByRole("button", { name: "Build the brief", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Build the brief", exact: true })
+    .click();
   await fits();
-  await page.getByRole("button", { name: "Go to questions", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Go to questions", exact: true })
+    .click();
+  await fits();
+  await page.getByRole("button", { name: "Go to Plan", exact: true }).click();
   await fits();
   await page.getByRole("button", { name: "New request" }).first().click();
-  await expect(page.getByRole("button", { name: /Delete draft/ })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Delete draft/ }),
+  ).toBeVisible();
   await fits();
 });
 
 test("refreshing on a review keeps you on that review", async ({ page }) => {
   await page.goto("/");
-  await page.getByLabel("Client request").fill("Need a logo for my bakery by 20 December.");
+  await page
+    .getByLabel("Client request")
+    .fill("Need a logo for my bakery by 20 December.");
   await page.getByRole("button", { name: "Review request" }).click();
-  await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("in the request").first()).toBeVisible({
+    timeout: 30_000,
+  });
   await page.reload();
   await expect(page.getByText("in the request").first()).toBeVisible();
   await expect(page.getByLabel("Client request")).toHaveCount(0);
@@ -238,8 +362,40 @@ test("refreshing on a review keeps you on that review", async ({ page }) => {
 test("sample projects load into the drafts and open", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Load sample projects" }).click();
-  await expect(page.getByRole("button", { name: /Delete draft/ })).toHaveCount(8);
+  await expect(page.getByRole("button", { name: /Delete draft/ })).toHaveCount(
+    8,
+  );
   await page.getByText("Dukaan ki website (Hinglish)").click();
   await expect(page.getByText("in the request").first()).toBeVisible();
-  await expect(page.getByText("Sample project · read by the built-in rules.")).toBeVisible();
+  await expect(
+    page.getByText("Sample project · read by the built-in rules."),
+  ).toBeVisible();
+});
+
+test("build timeline: plan, fit check, blockers and calendar export", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page
+    .getByLabel("Client request")
+    .fill("Need a logo for my bakery by 20 December.");
+  await page.getByRole("button", { name: "Review request" }).click();
+  await expect(page.getByText("in the request").first()).toBeVisible({
+    timeout: 30_000,
+  });
+  await page.getByRole("button", { name: "Go to Plan", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Work plan" })).toBeVisible();
+  await expect(page.getByText("Build: A logo for my bakery")).toBeVisible();
+  await expect(
+    page.getByRole("status").filter({ hasText: /deadline/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Waiting on the client" }),
+  ).toBeVisible();
+  await page.getByRole("spinbutton", { name: "Hours per week" }).fill("1");
+  await expect(page.getByText(/Misses the client’s deadline/)).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Add to calendar (.ics)" }).click();
+  expect((await download).suggestedFilename()).toBe("unvague-work-plan.ics");
+  await expectNoSeriousA11yIssues(page);
 });

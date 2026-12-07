@@ -1,5 +1,6 @@
 "use client";
 
+import type { PlanSettings } from "./plan";
 import { createStore, del, entries, get, set } from "idb-keyval";
 import type { Brief } from "./engine/brief";
 import type { Analysis, Question, SourceDoc } from "./engine/types";
@@ -13,6 +14,8 @@ export interface Draft {
   analysis: Analysis;
   brief: Brief;
   questions: Question[];
+  /** Build Timeline settings (start date, hours per week, edited hours). */
+  plan?: PlanSettings;
 }
 
 let store: ReturnType<typeof createStore> | null = null;
@@ -53,7 +56,9 @@ export async function loadDraft(id: string): Promise<Draft | undefined> {
 export async function listDrafts(): Promise<Draft[]> {
   try {
     const all = await entries<string, Draft>(db());
-    return all.map(([, d]) => upgrade(d)).sort((a, b) => b.updatedAt - a.updatedAt);
+    return all
+      .map(([, d]) => upgrade(d))
+      .sort((a, b) => b.updatedAt - a.updatedAt);
   } catch {
     return [];
   }
