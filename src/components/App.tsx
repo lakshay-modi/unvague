@@ -305,6 +305,40 @@ export default function App() {
             onSubmit={submit}
             drafts={drafts}
             onOpenDraft={showReview}
+            onLoadSamples={async () => {
+              // Sample projects are read by the built-in rules only, so they never spend the free AI quota.
+              const [[{ buildAnalysis }, { buildBrief }], { SAMPLE_PROJECTS }] =
+                await Promise.all([loadEngine(), import("@/lib/samples")]);
+              const base = Date.now();
+              for (const [k, p] of SAMPLE_PROJECTS.entries()) {
+                const sources: SourceDoc[] = [
+                  {
+                    id: "typed",
+                    name: "Typed message",
+                    kind: "text",
+                    text: p.text,
+                  },
+                ];
+                const analysis = buildAnalysis(
+                  sources,
+                  null,
+                  {},
+                  "Sample project · read by the built-in rules.",
+                );
+                const t = base - k * 60_000;
+                await saveDraft({
+                  id: uid(),
+                  title: p.title,
+                  createdAt: t,
+                  updatedAt: t,
+                  sources,
+                  analysis,
+                  brief: buildBrief(analysis),
+                  questions: analysis.questions,
+                });
+              }
+              setDrafts(await listDrafts());
+            }}
             onDeleteDraft={async (id) => {
               const gone = drafts.find((d) => d.id === id);
               await deleteDraft(id);

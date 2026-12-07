@@ -234,3 +234,12 @@ test("refreshing on a review keeps you on that review", async ({ page }) => {
   await page.goBack();
   await expect(page.getByLabel("Client request")).toBeVisible();
 });
+
+test("sample projects load into the drafts and open", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Load sample projects" }).click();
+  await expect(page.getByRole("button", { name: /Delete draft/ })).toHaveCount(8);
+  await page.getByText("Dukaan ki website (Hinglish)").click();
+  await expect(page.getByText("in the request").first()).toBeVisible();
+  await expect(page.getByText("Sample project · read by the built-in rules.")).toBeVisible();
+});

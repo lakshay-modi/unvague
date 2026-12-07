@@ -66,6 +66,7 @@ export function InputView(props: {
   drafts: Draft[];
   onOpenDraft: (d: Draft) => void;
   onDeleteDraft: (id: string) => void;
+  onLoadSamples: () => Promise<void>;
   error?: string;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -487,12 +488,14 @@ export function InputView(props: {
         </AnimatePresence>
       </motion.section>
 
-      {props.drafts.length > 0 && (
+      {props.drafts.length > 0 ? (
         <Drafts
           drafts={props.drafts}
           onOpen={props.onOpenDraft}
           onDelete={props.onDeleteDraft}
         />
+      ) : (
+        <SampleWorkspace onLoad={props.onLoadSamples} />
       )}
 
       <Problem />
@@ -535,7 +538,7 @@ function Drafts({
       </h2>
       <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         <AnimatePresence initial={false}>
-          {drafts.slice(0, 6).map((d) => {
+          {drafts.slice(0, 10).map((d) => {
             const pct = Math.round(
               (d.analysis.clarity.settled / d.analysis.clarity.total) * 100,
             );
@@ -1002,5 +1005,39 @@ function ClosingBand({ onStart }: { onStart: () => void }) {
         </span>
       </div>
     </>
+  );
+}
+
+/* ---------------- Demo workspace ---------------- */
+
+function SampleWorkspace({ onLoad }: { onLoad: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <section className="mx-auto mt-10 max-w-4xl px-5 sm:px-8">
+      <div className="flex flex-col items-start gap-4 rounded-[24px] border border-dashed border-[#b9bcc2] bg-white/60 p-6 dark:border-[#3d3f46] sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="font-display text-xl font-bold tracking-tight">
+            Just looking around?
+          </h2>
+          <p className="mt-1 max-w-md text-[15px] text-ink-2">
+            Load 8 sample projects (a café, a gym app, Hinglish requests and
+            more) and open any of them. Read by the built-in rules, saved only
+            in this browser.
+          </p>
+        </div>
+        <button
+          onClick={async () => {
+            setBusy(true);
+            await onLoad();
+            setBusy(false);
+          }}
+          disabled={busy}
+          className="flex min-h-12 shrink-0 items-center gap-2 rounded-2xl bg-ink px-5 font-semibold text-white transition-transform hover:-translate-y-px disabled:opacity-60"
+        >
+          {busy ? "Loading…" : "Load sample projects"}
+          <ArrowIcon className="h-4 w-4 text-lime" />
+        </button>
+      </div>
+    </section>
   );
 }
