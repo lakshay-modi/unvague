@@ -1,7 +1,7 @@
 "use client";
 
-import { motion } from "motion/react";
-import { useState } from "react";
+import { animate, motion, useInView, useReducedMotion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
 import evalResults from "@/data/eval-results.json";
 import { CheckIcon, XIcon } from "./icons";
 
@@ -21,8 +21,14 @@ export function SectionHead({
 }) {
   return (
     <div
-      className={`mb-8 flex flex-col gap-3 ${center ? "items-center text-center" : ""}`}
+      className={`relative isolate mb-8 flex flex-col gap-3 ${center ? "items-center text-center" : ""}`}
     >
+      <span
+        aria-hidden
+        className={`ghost-num pointer-events-none absolute -top-14 -z-10 select-none font-display text-[140px] font-[800] leading-none tracking-[-0.06em] sm:-top-20 sm:text-[200px] ${center ? "left-1/2 -translate-x-1/2" : "-left-3 sm:-left-6"}`}
+      >
+        {n}
+      </span>
       <span className="flex items-center gap-3 font-mono text-xs uppercase tracking-[0.14em] text-ink-3">
         {n} <span aria-hidden className="h-px w-8 bg-ink-3/60" /> {kicker}
       </span>
@@ -35,6 +41,33 @@ export function SectionHead({
         </p>
       )}
     </div>
+  );
+}
+
+/* Counts a number like "82.6%" up from zero when it scrolls into view. */
+export function CountUp({ value }: { value: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const inView = useInView(ref, { once: true, margin: "-40px" });
+  const reduce = useReducedMotion();
+  const m = value.match(/^([\d.]+)(.*)$/);
+  const target = m ? parseFloat(m[1]) : 0;
+  const decimals = m && m[1].includes(".") ? m[1].split(".")[1].length : 0;
+  const [shown, setShown] = useState(value);
+  useEffect(() => {
+    if (!m || !inView || reduce || target === 0) return;
+    const c = animate(0, target, {
+      duration: 1.4,
+      ease: [0.16, 1, 0.3, 1],
+      onUpdate: (v) => setShown(v.toFixed(decimals) + m[2]),
+    });
+    return () => c.stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inView]);
+  return (
+    <span ref={ref}>
+      <span className="sr-only">{value}</span>
+      <span aria-hidden>{shown}</span>
+    </span>
   );
 }
 
@@ -75,7 +108,7 @@ const PROBLEMS = [
 export function Problem() {
   return (
     <section
-      className="mx-auto mt-24 max-w-5xl px-5 sm:px-8"
+      className="band band-dots mx-auto mt-24 max-w-5xl px-5 sm:px-8"
       aria-labelledby="problem-title"
     >
       <SectionHead
@@ -96,11 +129,11 @@ export function Problem() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-40px" }}
             transition={{ delay: (i % 2) * 0.08 }}
-            className="flex flex-col gap-3 rounded-[24px] border border-line bg-white p-6"
+            className="spot flex flex-col gap-3 rounded-[24px] border border-line bg-white p-6"
           >
             <div className="flex items-baseline gap-3">
-              <span className="font-display text-5xl font-[750] tracking-[-0.04em]">
-                {p.stat}
+              <span className="bg-[linear-gradient(180deg,transparent_62%,var(--color-lime)_62%)] px-1 font-display text-6xl font-[780] tracking-[-0.05em]">
+                <CountUp value={p.stat} />
               </span>
               <span className="text-[15px] leading-snug text-ink-2">
                 {p.claim}
@@ -266,7 +299,7 @@ export function Proof() {
   ];
   return (
     <section
-      className="mx-auto mt-24 max-w-5xl px-5 sm:px-8"
+      className="band band-dots mx-auto mt-24 max-w-5xl px-5 sm:px-8"
       aria-labelledby="proof-title"
     >
       <SectionHead
@@ -283,12 +316,12 @@ export function Proof() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ delay: i * 0.06 }}
-            className={`flex flex-col gap-1.5 rounded-[22px] p-5 ${i === 0 ? "panel bg-ink text-white" : "border border-line bg-white"}`}
+            className={`flex flex-col gap-1.5 rounded-[22px] p-5 ${i === 0 ? "panel bg-ink text-white" : "spot border border-line bg-white"}`}
           >
             <span
               className={`font-display text-5xl font-[750] tracking-[-0.04em] ${i === 0 ? "text-lime" : ""}`}
             >
-              {s.value}
+              <CountUp value={s.value} />
             </span>
             <span className="text-[15px] font-medium leading-snug">
               {s.label}
@@ -431,7 +464,7 @@ export function UnderTheHood() {
   const s = STAGES[i];
   return (
     <section
-      className="mx-auto mt-24 max-w-5xl px-5 sm:px-8"
+      className="band band-glow mx-auto mt-24 max-w-5xl px-5 sm:px-8"
       aria-labelledby="hood-title"
     >
       <SectionHead
@@ -444,7 +477,7 @@ export function UnderTheHood() {
         }
         sub="Tap a step to see what it does to a real message."
       />
-      <div className="rounded-[26px] border border-line bg-white p-4 sm:p-6">
+      <div className="rounded-[26px] border border-line bg-white/85 p-4 shadow-[0_30px_60px_-30px_rgba(18,18,18,0.25)] backdrop-blur sm:p-6">
         <div
           role="tablist"
           aria-label="Pipeline steps"
@@ -565,7 +598,7 @@ export function WhoFor() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ delay: k * 0.06 }}
-            className="flex flex-col gap-3 rounded-[24px] border border-line bg-white p-6"
+            className="spot flex flex-col gap-3 rounded-[24px] border border-line bg-white p-6"
           >
             <h3 className="font-display text-[22px] font-bold tracking-tight">
               {p.who}
