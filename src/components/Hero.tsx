@@ -240,7 +240,7 @@ function HeroVisual() {
           animate={{ opacity: 1, y: 0, rotate: 3 }}
           transition={{ delay: 1.6, duration: 0.7, ease: [0.2, 0.8, 0.2, 1] }}
           style={{ translateZ: 70 }}
-          className="panel relative -mt-1 ml-auto mr-3 w-[90%] max-w-[390px] rounded-[26px] bg-ink p-5 text-white shadow-[0_40px_80px_-30px_rgba(0,0,0,0.6)] sm:absolute sm:bottom-2 sm:right-2 sm:mt-0 sm:w-[80%]"
+          className="panel relative -mt-1 ml-auto mr-3 w-[90%] max-w-[390px] rounded-[26px] bg-ink p-5 text-white shadow-[0_40px_80px_-30px_rgba(0,0,0,0.6)] sm:absolute sm:bottom-2 sm:right-2 sm:mt-0 sm:mr-0 sm:w-[80%]"
         >
           <div className="flex items-center gap-4">
             <svg viewBox="0 0 72 72" className="h-[72px] w-[72px] -rotate-90">
