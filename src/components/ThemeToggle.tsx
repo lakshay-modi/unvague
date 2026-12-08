@@ -31,7 +31,7 @@ export function ThemeToggle() {
       aria-label="Dark theme"
       aria-pressed={dark ?? undefined}
       title="Switch light / dark theme"
-      className="relative flex h-10 w-[72px] items-center rounded-full border border-line bg-white p-1 transition-colors hover:border-ink"
+      className="relative flex h-10 w-[72px] shrink-0 items-center rounded-full border border-line bg-white p-1 transition-colors hover:border-ink"
     >
       <span
         aria-hidden

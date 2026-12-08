@@ -42,14 +42,12 @@ export function Header({
             <button
               onClick={onNew}
               aria-label="New request"
-              className="flex min-h-10 items-center gap-1.5 rounded-full bg-ink px-3.5 text-sm sm:px-4 font-semibold text-white transition-transform hover:-translate-y-px"
+              className="flex h-10 w-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-ink text-sm font-semibold text-white transition-transform hover:-translate-y-px sm:w-auto sm:px-4"
             >
               <span aria-hidden className="text-lg leading-none text-lime">
                 +
               </span>
-              <span>
-                New<span className="hidden sm:inline"> request</span>
-              </span>
+              <span className="hidden sm:inline">New request</span>
             </button>
           )}
           <ThemeToggle />
