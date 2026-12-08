@@ -24,6 +24,7 @@ import type {
 import type { Draft } from "@/lib/drafts";
 import { FieldEditor } from "./FieldEditor";
 import { PlanTab } from "./PlanTab";
+import { FEATURES } from "@/lib/features";
 import {
   AlertIcon,
   ArrowIcon,
@@ -246,10 +247,19 @@ export function ReviewView({
               <NextStep
                 onGo={onGoStep}
                 step={2}
-                title="Questions ready. Now plan the work"
-                body="Turn the confirmed brief into a dated plan: phases, your hours, and whether it fits the client’s deadline."
-                action="Make a work plan"
-                onAction={() => setTab("plan")}
+                {...(FEATURES.plan
+                  ? {
+                      title: "Questions ready. Now plan the work",
+                      body: "Turn the confirmed brief into a dated plan: phases, your hours, and whether it fits the client’s deadline.",
+                      action: "Make a work plan",
+                      onAction: () => setTab("plan"),
+                    }
+                  : {
+                      title: "Sent them? You’re done here",
+                      body: "This review is saved on this device; open it any time from the home page. When the client replies, start a new request with their answers.",
+                      action: "Back to the brief",
+                      onAction: () => setTab("brief"),
+                    })}
                 secondary={
                   onNew
                     ? { label: "Start a new request", onClick: onNew }
@@ -260,7 +270,7 @@ export function ReviewView({
           </div>
         )}
 
-        {tab === "plan" && (
+        {FEATURES.plan && tab === "plan" && (
           <div className="flex flex-col gap-5">
             <PlanTab
               draft={draft}
@@ -550,7 +560,9 @@ function ReviewTab({
   );
 }
 
-const STEPS = ["Review", "Brief", "Questions", "Plan"];
+const STEPS = FEATURES.plan
+  ? ["Review", "Brief", "Questions", "Plan"]
+  : ["Review", "Brief", "Questions"];
 
 function NextStep({
   step,

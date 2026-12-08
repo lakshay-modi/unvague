@@ -348,8 +348,6 @@ test("no screen scrolls sideways, even with a long draft title", async ({
     .getByRole("button", { name: "Go to questions", exact: true })
     .click();
   await fits();
-  await page.getByRole("button", { name: "Go to Plan", exact: true }).click();
-  await fits();
   await page.getByRole("button", { name: "New request" }).first().click();
   await expect(
     page.getByRole("button", { name: /Delete draft/ }),
@@ -386,7 +384,8 @@ test("sample projects load into the drafts and open", async ({ page }) => {
   ).toBeVisible();
 });
 
-test("build timeline: plan, fit check, blockers and calendar export", async ({
+// Build Timeline is held back for the next round (FEATURES.plan).
+test.skip("build timeline: plan, fit check, blockers and calendar export", async ({
   page,
 }) => {
   await page.goto("/");
