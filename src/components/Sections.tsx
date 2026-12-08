@@ -287,9 +287,9 @@ export function Proof() {
       how: `${h.labels} labels on ${h.requests} requests never used for tuning, rules only`,
     },
     {
-      value: "73",
+      value: "71",
       label: "automated tests on every change",
-      how: "36 unit tests + 37 browser test runs on desktop and phone, with accessibility checks, run by GitHub Actions",
+      how: "36 unit tests + 35 browser test runs on desktop and phone, with accessibility checks, run by GitHub Actions",
     },
     {
       value: "0",
