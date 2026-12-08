@@ -28,7 +28,6 @@ const SECTIONS: { id: string; title: string; points: string[] }[] = [
       "The masked text goes to an open-weight model on Groq’s free tier, with Cloudflare Workers AI as an optional fallback. Their own terms apply to that processing.",
       "The AI only proposes points. Code checks that every quote appears word for word in the original message; points that fail are dropped and counted on screen.",
       "The brief is built only from confirmed points, using the client’s own words. If the AI is unavailable or slow (25 seconds), built-in rules produce the review instead, and the screen says so.",
-      "Work plans are computed in your browser from your own hours; they are labelled as your estimate, never as something the client said.",
     ],
   },
   {

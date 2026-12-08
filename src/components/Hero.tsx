@@ -79,7 +79,7 @@ export function Hero({ onTry, onSample }: { onTry: () => void; onSample: () => v
       <motion.div initial="hidden" animate="show" transition={{ staggerChildren: 0.09, delayChildren: 0.15 }} className="flex flex-col items-center gap-6 text-center lg:items-start lg:text-left">
         <motion.div variants={up} className="inline-flex items-center gap-2 rounded-full border border-line bg-white/70 py-1.5 pl-1.5 pr-3.5 text-[13px] text-ink-2 backdrop-blur">
           <span className="rounded-full bg-ink px-2.5 py-0.5 text-xs font-semibold text-lime">New</span>
-          Brief, questions and a dated work plan
+          Hinglish and WhatsApp chats, read properly
         </motion.div>
         <motion.h1 variants={up} className="font-display text-[48px] font-[750] leading-[0.94] tracking-[-0.045em] sm:text-[84px] lg:text-[92px]">
           Paste the request.

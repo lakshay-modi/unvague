@@ -452,11 +452,6 @@ const STAGES: { name: string; what: string; out: React.ReactNode }[] = [
     what: "The brief is filled only from Confirmed points. Everything else becomes a ranked question ready for WhatsApp.",
     out: <code>1. By what exact date do you need it? (from “quickly”)</code>,
   },
-  {
-    name: "Plan",
-    what: "Confirmed deliverables become a dated work plan with a deadline fit check. Unanswered items stay blocked, never guessed.",
-    out: <code>51 h · finishes 24 Dec · fits the 20 Jan deadline</code>,
-  },
 ];
 
 export function UnderTheHood() {
@@ -472,7 +467,7 @@ export function UnderTheHood() {
         kicker="Under the hood"
         title={
           <span id="hood-title">
-            Seven steps, and every one leaves a trail.
+            Six steps, and every one leaves a trail.
           </span>
         }
         sub="Tap a step to see what it does to a real message."
@@ -571,7 +566,7 @@ const PEOPLE = [
   {
     who: "Students doing client work",
     pain: "First real projects, no template for what to ask, and Hinglish messages.",
-    gets: "A checklist per project type, so nothing basic gets missed, plus a work plan that fits the deadline.",
+    gets: "A checklist per project type, so nothing basic gets missed, plus Hinglish messages read properly.",
   },
 ];
 
