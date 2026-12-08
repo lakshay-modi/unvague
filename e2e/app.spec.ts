@@ -473,3 +473,46 @@ test("a pasted WhatsApp chat is cleaned, and a festival deadline gets a real dat
   await expect(page.getByText("“Diwali se pehle”").first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(/before Diwali \(\d+ \w+ 20\d\d\)/).first()).toBeVisible();
 });
+
+// The page clips sideways overflow, so scrollWidth alone can hide content cut off at the edge.
+// This walks every visible element on a small phone and fails if any pokes past the screen.
+test("nothing is cut off at the edge of a 360px phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const cutOff = () =>
+    page.evaluate(() => {
+      const vw = document.documentElement.clientWidth;
+      const clipped = (el: Element) => {
+        for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+          if (/(hidden|auto|scroll|clip)/.test(getComputedStyle(a).overflowX)) {
+            const r = a.getBoundingClientRect();
+            if (r.right <= vw + 1 && r.left >= -1) return true;
+          }
+        }
+        return false;
+      };
+      const bad: string[] = [];
+      for (const el of document.querySelectorAll("body *")) {
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        if (el.closest('[aria-hidden="true"].pointer-events-none')) continue;
+        if ((r.right > vw + 1 || r.left < -1) && !clipped(el)) bad.push(`${el.tagName} ${Math.round(r.left)}→${Math.round(r.right)}`);
+      }
+      return { bodyW: document.body.scrollWidth, vw, bad: bad.slice(0, 5) };
+    });
+  const expectFits = async () => {
+    await page.waitForTimeout(1500);
+    const r = await cutOff();
+    expect(r.bad).toEqual([]);
+    expect(r.bodyW).toBeLessThanOrEqual(r.vw);
+  };
+  await page.goto("/");
+  await expectFits();
+  await page.getByLabel("Client request").fill("Hi, mujhe apni bakery ke liye website chahiye. Simple sa but premium look. Diwali se pehle chahiye.");
+  await page.getByRole("button", { name: "Review request" }).click();
+  await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+  await expectFits();
+  await page.getByRole("button", { name: "Go to Brief", exact: true }).click();
+  await expectFits();
+  await page.getByRole("button", { name: "Go to Questions", exact: true }).click();
+  await expectFits();
+});
