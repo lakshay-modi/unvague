@@ -178,7 +178,7 @@ test("API refuses empty input and reports AI availability", async ({
   request,
 }) => {
   const status = await request.get("/api/analyze");
-  expect(await status.json()).toEqual({ ai: false });
+  expect(await status.json()).toEqual({ ai: false, providers: [] });
   const bad = await request.post("/api/analyze", { data: { sources: [] } });
   expect([400, 503]).toContain(bad.status());
 });

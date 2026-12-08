@@ -49,7 +49,12 @@ function attempts(prompt: string): Attempt[] {
 
 export async function GET() {
   // Lets the app show whether AI is switched on, without exposing any key.
-  return Response.json({ ai: !!groqKey() || !!(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN) });
+  // Names only, so each fallback can be health-checked.
+  const providers = [
+    ...(groqKey() ? ["groq"] : []),
+    ...(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN ? ["cloudflare"] : []),
+  ];
+  return Response.json({ ai: providers.length > 0, providers });
 }
 
 export async function POST(req: Request) {
@@ -64,7 +69,11 @@ export async function POST(req: Request) {
   const total = parsed.data.sources.reduce((n, s) => n + s.text.length, 0);
   if (total > MAX_TOTAL_CHARS) return Response.json({ error: "too_long" }, { status: 413 });
 
-  const list = attempts(buildPrompt(parsed.data.sources));
+  // Optional health check of one link in the chain (Groq → Cloudflare → rules).
+  const only = req.headers.get("x-unvague-provider");
+  const list = attempts(buildPrompt(parsed.data.sources)).filter(
+    (a) => !only || a.name.startsWith(`${only}:`),
+  );
   if (list.length === 0) {
     return Response.json({ error: "no_ai", message: "AI is not switched on yet. Read by rules only." }, { status: 503 });
   }
