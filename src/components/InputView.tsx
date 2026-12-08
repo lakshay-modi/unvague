@@ -669,10 +669,10 @@ function StepCard({
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-60px" }}
       whileHover={{ y: -4 }}
-      className={`flex flex-col gap-3 rounded-[26px] p-6 ${dark ? "panel bg-ink text-white transition-transform hover:-translate-y-1" : "spot border border-line bg-white"}`}
+      className={`flex flex-col gap-3 rounded-[26px] p-6 ${dark ? "spot panel bg-ink text-white" : "spot border border-line bg-white"}`}
     >
       <span
-        className={`flex h-9 w-9 items-center justify-center rounded-xl font-display text-lg font-bold ${dark ? "bg-lime text-ink" : "bg-ink text-lime"}`}
+        className="flex h-9 w-9 items-center justify-center rounded-xl bg-lime font-display text-lg font-bold text-[#121212]"
       >
         {n}
       </span>
