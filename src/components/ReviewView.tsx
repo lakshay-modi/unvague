@@ -589,7 +589,7 @@ function NextStep({
       className="no-print flex flex-col gap-5 rounded-[26px] border border-line bg-white p-6 sm:p-7"
     >
       <ol
-        className="grid grid-cols-2 gap-2 text-[13px] font-semibold sm:flex sm:items-center"
+        className={`grid ${STEPS.length === 3 ? "grid-cols-3" : "grid-cols-2"} gap-2 text-[13px] font-semibold sm:flex sm:items-center`}
         aria-label="Progress"
       >
         {STEPS.map((label, k) => (
