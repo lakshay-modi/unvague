@@ -33,7 +33,7 @@ export function Header({
         <nav className="flex items-center gap-1 sm:gap-1.5">
           <a
             href="/how"
-            className="flex min-h-10 items-center rounded-full px-2.5 text-sm font-medium sm:px-3.5 text-ink transition-colors hover:bg-white"
+            className="flex min-h-10 items-center max-[359px]:hidden rounded-full px-2.5 text-sm font-medium sm:px-3.5 text-ink transition-colors hover:bg-white"
           >
             <span className="hidden sm:inline">How it works</span>
             <span className="sm:hidden">How</span>
