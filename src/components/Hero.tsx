@@ -75,9 +75,9 @@ const up = { hidden: { opacity: 0, y: 18 }, show: { opacity: 1, y: 0, transition
 
 export function Hero({ onTry, onSample }: { onTry: () => void; onSample: () => void }) {
   return (
-    <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 pb-6 pt-6 sm:px-8 sm:pt-12 lg:grid-cols-[1.05fr_1fr] lg:gap-6 lg:pt-16">
-      <motion.div initial="hidden" animate="show" transition={{ staggerChildren: 0.09, delayChildren: 0.15 }} className="flex flex-col items-center gap-6 text-center lg:items-start lg:text-left">
-        <motion.div variants={up} className="inline-flex items-center gap-2 rounded-full border border-line bg-white/70 py-1.5 pl-1.5 pr-3.5 text-[13px] text-ink-2 backdrop-blur">
+    <section className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-10 px-5 pb-6 pt-6 sm:px-8 sm:pt-12 lg:grid-cols-[1.05fr_1fr] lg:gap-6 lg:pt-16">
+      <motion.div initial="hidden" animate="show" transition={{ staggerChildren: 0.09, delayChildren: 0.15 }} className="flex min-w-0 flex-col items-center gap-6 text-center lg:items-start lg:text-left">
+        <motion.div variants={up} className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-line bg-white/70 py-1.5 pl-1.5 pr-3 text-[11.5px] sm:pr-3.5 sm:text-[13px] text-ink-2 backdrop-blur">
           <span className="rounded-full bg-ink px-2.5 py-0.5 text-xs font-semibold text-lime">New</span>
           Hinglish and WhatsApp chats, read properly
         </motion.div>
@@ -172,7 +172,7 @@ function HeroVisual() {
   return (
     <div
       aria-hidden
-      className="relative mx-auto w-full max-w-[520px] pb-8 pt-9 [perspective:1200px] sm:h-[540px] sm:p-0"
+      className="relative mx-auto w-full max-w-[520px] pb-12 pt-9 sm:h-[540px] sm:[perspective:1200px] sm:p-0"
       onPointerMove={(e) => {
         // Tilt follows a mouse only; on touch it would jump while scrolling.
         if (reduce || e.pointerType !== "mouse") return;
@@ -293,7 +293,7 @@ function HeroVisual() {
           animate={{ opacity: 1, scale: 1 }}
           transition={{ delay: reduce ? 0 : 3.1 }}
           style={{ translateZ: 120 }}
-          className="absolute bottom-0 left-1 z-20 sm:-bottom-4 sm:left-2"
+          className="absolute -bottom-10 left-3 z-20 sm:-bottom-4 sm:left-2"
         >
           <span className="float-y block whitespace-nowrap rounded-full border border-[#e4e4dc] bg-[#ffffff] px-3 py-1.5 text-xs font-semibold text-[#121212] shadow-card [animation-delay:-3.5s]">
             🪔 Diwali → 29 Oct 2027
