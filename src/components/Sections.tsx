@@ -25,7 +25,7 @@ export function SectionHead({
     >
       <span
         aria-hidden
-        className={`ghost-num pointer-events-none absolute -top-14 -z-10 select-none font-display text-[140px] font-[800] leading-none tracking-[-0.06em] sm:-top-20 sm:text-[200px] ${center ? "left-1/2 -translate-x-1/2" : "-left-3 sm:-left-6"}`}
+        className={`ghost-num pointer-events-none absolute -top-14 -z-10 hidden select-none sm:block font-display text-[140px] font-[800] leading-none tracking-[-0.06em] sm:-top-20 sm:text-[200px] ${center ? "left-1/2 -translate-x-1/2" : "-left-3 sm:-left-6"}`}
       >
         {n}
       </span>
