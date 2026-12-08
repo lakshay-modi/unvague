@@ -316,7 +316,7 @@ export function Proof() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ delay: i * 0.06 }}
-            className={`flex flex-col gap-1.5 rounded-[22px] p-5 ${i === 0 ? "panel bg-ink text-white" : "spot border border-line bg-white"}`}
+            className={`flex flex-col gap-1.5 rounded-[22px] p-5 ${i === 0 ? "spot panel bg-ink text-white" : "spot border border-line bg-white"}`}
           >
             <span
               className={`font-display text-5xl font-[750] tracking-[-0.04em] ${i === 0 ? "text-lime" : ""}`}

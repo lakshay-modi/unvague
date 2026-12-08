@@ -236,6 +236,9 @@ html, body { overflow-x: clip; }
 .spot::after { inset: -1px; padding: 1.5px; background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), #a8cf1a, rgba(124, 110, 255, .5) 40%, transparent 70%); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
 .spot:hover::before, .spot:hover::after { opacity: 1; }
 .spot:hover { transform: translateY(-4px); box-shadow: 0 24px 50px -24px rgba(18, 18, 18, .28); }
+/* Dark highlight cards: a softer glow so the text stays crisp. */
+.spot.panel::before { background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgba(215, 247, 91, .16), transparent 45%); }
+.spot.panel:hover { box-shadow: 0 24px 50px -20px rgba(0, 0, 0, .55); }
 html.dark .spot::before { background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), rgba(215, 247, 91, .10), transparent 45%); }
 @media (prefers-reduced-motion: reduce) { .spot:hover { transform: none; } }
 
