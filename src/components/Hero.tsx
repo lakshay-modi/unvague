@@ -172,9 +172,10 @@ function HeroVisual() {
   return (
     <div
       aria-hidden
-      className="relative mx-auto h-[470px] w-full max-w-[520px] [perspective:1200px] sm:h-[540px]"
+      className="relative mx-auto w-full max-w-[520px] pb-8 pt-9 [perspective:1200px] sm:h-[540px] sm:p-0"
       onPointerMove={(e) => {
-        if (reduce) return;
+        // Tilt follows a mouse only; on touch it would jump while scrolling.
+        if (reduce || e.pointerType !== "mouse") return;
         const r = e.currentTarget.getBoundingClientRect();
         mx.set(((e.clientX - r.left) / r.width) * 2 - 1);
         my.set(((e.clientY - r.top) / r.height) * 2 - 1);
@@ -184,7 +185,7 @@ function HeroVisual() {
         my.set(0);
       }}
     >
-      <motion.div style={{ rotateX: rx, rotateY: ry, transformStyle: "preserve-3d" }} className="relative h-full w-full">
+      <motion.div style={{ rotateX: rx, rotateY: ry, transformStyle: "preserve-3d" }} className="relative flex w-full flex-col sm:block sm:h-full">
         {/* glow plate */}
         <div className="absolute inset-8 rounded-[40px] bg-gradient-to-br from-lime/40 via-transparent to-violet/25 blur-2xl" />
 
@@ -194,7 +195,7 @@ function HeroVisual() {
           animate={{ opacity: 1, y: 0, rotate: -5 }}
           transition={{ delay: 0.35, duration: 0.7, ease: [0.2, 0.8, 0.2, 1] }}
           style={{ translateZ: 30 }}
-          className="float-y absolute left-0 top-4 w-[78%] max-w-[380px] overflow-hidden rounded-[26px] border border-line bg-white p-4 shadow-card sm:left-2"
+          className="float-y relative w-[94%] max-w-[380px] overflow-hidden rounded-[26px] border border-line bg-white p-4 shadow-card sm:absolute sm:left-2 sm:top-4 sm:w-[78%]"
         >
           <div className="mb-3 flex items-center gap-2.5">
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#25d366] font-display text-sm font-bold text-[#0b3d1f]">RK</span>
@@ -239,7 +240,7 @@ function HeroVisual() {
           animate={{ opacity: 1, y: 0, rotate: 3 }}
           transition={{ delay: 1.6, duration: 0.7, ease: [0.2, 0.8, 0.2, 1] }}
           style={{ translateZ: 70 }}
-          className="panel absolute bottom-2 right-0 w-[80%] max-w-[390px] rounded-[26px] bg-ink p-5 text-white shadow-[0_40px_80px_-30px_rgba(0,0,0,0.6)] sm:right-2"
+          className="panel relative -mt-1 ml-auto mr-3 w-[90%] max-w-[390px] rounded-[26px] bg-ink p-5 text-white shadow-[0_40px_80px_-30px_rgba(0,0,0,0.6)] sm:absolute sm:bottom-2 sm:right-2 sm:mt-0 sm:w-[80%]"
         >
           <div className="flex items-center gap-4">
             <svg viewBox="0 0 72 72" className="h-[72px] w-[72px] -rotate-90">
@@ -281,7 +282,7 @@ function HeroVisual() {
           animate={{ opacity: 1, scale: 1 }}
           transition={{ delay: reduce ? 0 : 2.9 }}
           style={{ translateZ: 110 }}
-          className="absolute right-4 top-6 z-20"
+          className="absolute -top-5 right-10 z-20 sm:right-4 sm:top-6"
         >
           <span className="float-y flex items-center gap-1.5 rounded-full bg-lime px-3 py-1.5 text-xs font-semibold text-[#121212] shadow-pop [animation-delay:-2s]">
             <CheckIcon className="h-3.5 w-3.5" /> 4 quotes found word for word
@@ -292,7 +293,7 @@ function HeroVisual() {
           animate={{ opacity: 1, scale: 1 }}
           transition={{ delay: reduce ? 0 : 3.1 }}
           style={{ translateZ: 120 }}
-          className="absolute -bottom-4 left-0 z-20 sm:left-2"
+          className="absolute bottom-0 left-1 z-20 sm:-bottom-4 sm:left-2"
         >
           <span className="float-y block whitespace-nowrap rounded-full border border-[#e4e4dc] bg-[#ffffff] px-3 py-1.5 text-xs font-semibold text-[#121212] shadow-card [animation-delay:-3.5s]">
             🪔 Diwali → 29 Oct 2027
