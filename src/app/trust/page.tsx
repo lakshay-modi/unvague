@@ -68,7 +68,7 @@ export default function TrustPage() {
         <ThemeToggle />
       </div>
 
-      <header className="flex flex-col gap-3">
+      <header className="rise flex flex-col gap-3">
         <span className="font-mono text-xs uppercase tracking-[0.14em] text-ink-3">Trust</span>
         <h1 className="font-display text-4xl font-[750] leading-tight tracking-tight sm:text-5xl">What happens to your client’s message</h1>
         <p className="text-lg leading-relaxed text-ink-2">Privacy, AI use, security and terms, in plain words. Last updated 8 December 2026.</p>
@@ -82,7 +82,7 @@ export default function TrustPage() {
       </header>
 
       {SECTIONS.map((s, k) => (
-        <section key={s.id} id={s.id} className="scroll-mt-6 rounded-[26px] border border-line bg-white p-6 sm:p-8" aria-labelledby={`${s.id}-h`}>
+        <section key={s.id} id={s.id} className="reveal scroll-mt-6 rounded-[26px] border border-line bg-white p-6 sm:p-8" aria-labelledby={`${s.id}-h`}>
           <span className="font-mono text-xs text-ink-3">{String(k + 1).padStart(2, "0")}</span>
           <h2 id={`${s.id}-h`} className="mb-4 font-display text-2xl font-bold tracking-tight">
             {s.title}

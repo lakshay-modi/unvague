@@ -4,6 +4,7 @@ import type { PlanSettings } from "./plan";
 import type { AiReply, ReplyLang, ReplyStyle } from "./reply";
 import { createStore, del, entries, get, set } from "idb-keyval";
 import type { Brief } from "./engine/brief";
+import { countsOf, pointsOf, questionsOf } from "./engine/points";
 import type { Analysis, Question, SourceDoc } from "./engine/types";
 
 export interface Draft {
@@ -44,7 +45,7 @@ export async function saveDraft(d: Draft): Promise<void> {
 }
 
 /** Drafts saved by older versions lack newer brief fields; fill them in so every screen can open them. */
-function upgrade(d: Draft): Draft {
+export function upgrade(d: Draft): Draft {
   d.brief.fields = d.brief.fields.map((f) => ({
     ...f,
     original: f.original ?? (f.status === "confirmed" ? f.value : ""),
@@ -52,6 +53,21 @@ function upgrade(d: Draft): Draft {
   }));
   d.brief.deliverables = d.brief.deliverables ?? [];
   d.questions = d.questions ?? [];
+  // Drafts from before one-question-per-point could ask about one decision twice. Rebuild
+  // their questions from the points, keeping any wording the user already edited.
+  if (d.analysis && !d.questions.some((q) => q.point)) {
+    let n = 0;
+    const fresh = questionsOf(pointsOf(d.analysis), (p) => `${p}_up_${n++}`);
+    // Match on the quotes asked about; old conflict questions had their own priority.
+    const reuse = (q: Question) => d.questions.find((o) => o.from === q.from);
+    d.questions = fresh.map((q) => {
+      const old = reuse(q);
+      return old ? { ...q, text: old.text } : q;
+    });
+    const points = pointsOf(d.analysis);
+    const c = countsOf(points);
+    d.analysis = { ...d.analysis, questions: fresh, clarity: { settled: c.settled, total: c.total } };
+  }
   return d;
 }
 

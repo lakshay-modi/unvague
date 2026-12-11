@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { notARequest } from "@/lib/engine/intent";
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { AiResult } from "@/lib/engine/analyze";
@@ -260,6 +261,12 @@ export default function App() {
       .map((f) => f.source!);
     sources.push(...fileSources);
     if (sources.length === 0) return;
+    // "hi" is small talk, not a project: ask for the request instead of reading it.
+    const thin = fileSources.length === 0 ? notARequest(typed) : null;
+    if (thin) {
+      setError(thin);
+      return;
+    }
     if (fileSources.length > 0) {
       setPending(sources);
       setView("confirm");
@@ -301,7 +308,10 @@ export default function App() {
         {view === "input" && (
           <InputView
             text={text}
-            setText={setText}
+            setText={(t) => {
+              setText(t);
+              if (error) setError(undefined);
+            }}
             files={files}
             onAddFiles={addFiles}
             onRemoveFile={(id) =>
@@ -358,6 +368,7 @@ export default function App() {
           />
         )}
         {view === "confirm" && (
+          <div className="step-in">
           <ConfirmView
             sources={pending}
             totalLimit={MAX_TOTAL_CHARS}
@@ -377,6 +388,7 @@ export default function App() {
             onBack={() => history.back()}
             onContinue={() => analyze(pending.filter((p) => p.text.trim()))}
           />
+          </div>
         )}
         <AnimatePresence>
           {deleted && view === "input" && (
@@ -402,10 +414,14 @@ export default function App() {
           )}
         </AnimatePresence>
         {view === "analyzing" && (
-          <Analyzing text={analyzingText} onCancel={goHome} />
+          <div className="step-in">
+            <Analyzing text={analyzingText} onCancel={goHome} />
+          </div>
         )}
         {view === "review" && draft && (
-          <ReviewView draft={draft} onChange={updateDraft} onNew={startNew} />
+          <div className="step-in">
+            <ReviewView draft={draft} onChange={updateDraft} onNew={startNew} />
+          </div>
         )}
       </div>
     </MotionConfig>

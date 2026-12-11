@@ -27,11 +27,7 @@ export function SectionHead({
         // Beside the heading, never under it: the numeral rises in as the section arrives.
         <motion.span
           aria-hidden
-          initial={{ opacity: 0, y: 40 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-80px" }}
-          transition={{ duration: 0.9, ease: [0.2, 0.8, 0.2, 1] }}
-          className="ghost-num pointer-events-none absolute -top-10 right-0 -z-10 hidden select-none font-display text-[220px] font-[800] leading-none tracking-[-0.06em] lg:block"
+          className="reveal ghost-num pointer-events-none absolute -top-10 right-0 -z-10 hidden select-none font-display text-[220px] font-[800] leading-none tracking-[-0.06em] lg:block"
         >
           {n}
         </motion.span>
@@ -129,14 +125,10 @@ export function Problem() {
         sub="“Make it modern, need it ASAP” sounds clear until the invoice, the revisions and the arguments arrive. The numbers below come from published surveys; each links to its source."
       />
       <div className="grid gap-3 sm:grid-cols-2">
-        {PROBLEMS.map((p, i) => (
+        {PROBLEMS.map((p) => (
           <motion.article
             key={p.stat}
-            initial={{ opacity: 0, y: 16 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, margin: "-40px" }}
-            transition={{ delay: (i % 2) * 0.08 }}
-            className="spot flex flex-col gap-3 rounded-[24px] border border-line bg-white p-6"
+            className="reveal spot flex flex-col gap-3 rounded-[24px] border border-line bg-white p-6"
           >
             <div className="flex items-baseline gap-3">
               <span className="bg-[linear-gradient(180deg,transparent_62%,var(--color-lime)_62%)] px-1 font-display text-6xl font-[780] tracking-[-0.05em]">
@@ -167,6 +159,7 @@ export function Problem() {
 
 /* ---------------- Vague words strip ---------------- */
 
+/** Every word appears once: no looping copy, so nothing repeats on screen. */
 const VAGUE = [
   ["ASAP", "deadline"],
   ["modern", "look"],
@@ -179,32 +172,39 @@ const VAGUE = [
   ["accha sa", "look · Hinglish"],
   ["simple but premium", "conflict"],
   ["soon", "deadline"],
-  ["nice", "look"],
+  ["some pages", "scope"],
+  ["etc.", "scope"],
+  ["jaisa aap theek samjho", "everything · Hinglish"],
+  ["clean", "look"],
+  ["minor changes", "definition of done"],
 ] as const;
 
 export function VagueStrip() {
-  const row = [...VAGUE, ...VAGUE];
+  const half = Math.ceil(VAGUE.length / 2);
+  const rows = [VAGUE.slice(0, half), VAGUE.slice(half)];
   return (
     <section
       aria-label="Vague words Unvague flags"
-      className="mt-20 overflow-hidden border-y border-line bg-white py-4"
+      className="vague-strip mt-20 border-y border-line bg-white py-5"
     >
-      <div className="marquee flex w-max gap-3">
-        {row.map(([word, kind], i) => (
-          <span
-            key={i}
-            aria-hidden={i >= VAGUE.length}
-            className="flex shrink-0 items-center gap-2 rounded-full border border-line px-4 py-1.5"
-          >
-            <span className="mark-unclear font-display text-lg italic">
-              “{word}”
-            </span>
-            <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-ink-3">
-              {kind}
-            </span>
-          </span>
-        ))}
-      </div>
+      {rows.map((row, r) => (
+        // Wide screens: each row drifts sideways as you scroll (opposite ways). Phones, older
+        // browsers and reduced motion: the words simply wrap. Either way each word is shown once.
+        <ul
+          key={r}
+          className={`vague-row ${r ? "vague-row-b mt-3" : "vague-row-a"} flex flex-wrap justify-center gap-3 px-5`}
+        >
+          {row.map(([word, kind]) => (
+            <li
+              key={word}
+              className="flex shrink-0 items-center gap-2 rounded-full border border-line bg-paper/60 px-4 py-1.5"
+            >
+              <span className="mark-unclear font-display text-lg italic">“{word}”</span>
+              <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-ink-3">{kind}</span>
+            </li>
+          ))}
+        </ul>
+      ))}
     </section>
   );
 }
@@ -281,8 +281,8 @@ function Mark({ v, text }: { v: boolean | null; text: string }) {
 }
 
 /** Test counts shown on the page: update both when tests are added; the total adds itself up. */
-const UNIT_TESTS = 49;
-const BROWSER_TEST_RUNS = 43;
+const UNIT_TESTS = 63;
+const BROWSER_TEST_RUNS = 47;
 
 export function Proof() {
   const h = evalResults.heldout;
@@ -323,11 +323,7 @@ export function Proof() {
         {stats.map((s, i) => (
           <motion.div
             key={s.label}
-            initial={{ opacity: 0, y: 14 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ delay: i * 0.06 }}
-            className={`flex flex-col gap-1.5 rounded-[22px] p-5 ${i === 0 ? "spot panel bg-ink text-white" : "spot border border-line bg-white"}`}
+            className={`reveal flex flex-col gap-1.5 rounded-[22px] p-5 ${i === 0 ? "spot panel bg-ink text-white" : "spot border border-line bg-white"}`}
           >
             <span
               className={`font-display text-5xl font-[750] tracking-[-0.04em] ${i === 0 ? "text-lime" : ""}`}
@@ -524,16 +520,16 @@ export function UnderTheHood() {
         >
           <motion.p
             key={`w${i}`}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={{ y: 6 }}
+            animate={{ y: 0 }}
             className="text-[17px] leading-relaxed text-ink-2"
           >
             {s.what}
           </motion.p>
           <motion.div
             key={`o${i}`}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={{ y: 6 }}
+            animate={{ y: 0 }}
             className="panel overflow-x-auto rounded-2xl bg-ink p-4 font-mono text-[13px] leading-relaxed text-[#e8e8e3]"
           >
             <span className="mb-2 block text-[11px] uppercase tracking-[0.1em] text-[#9a9da5]">
@@ -602,14 +598,10 @@ export function WhoFor() {
         }
       />
       <div className="grid gap-3 md:grid-cols-3">
-        {PEOPLE.map((p, k) => (
+        {PEOPLE.map((p) => (
           <motion.div
             key={p.who}
-            initial={{ opacity: 0, y: 14 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ delay: k * 0.06 }}
-            className="spot flex flex-col gap-3 rounded-[24px] border border-line bg-white p-6"
+            className="reveal spot flex flex-col gap-3 rounded-[24px] border border-line bg-white p-6"
           >
             <h3 className="font-display text-[22px] font-bold tracking-tight">
               {p.who}

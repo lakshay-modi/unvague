@@ -1,8 +1,9 @@
 import { decisionsFor } from "./checklists";
 import { unmaskText } from "./mask";
 import { findQuote } from "./normalize";
+import { countsOf, pointsOf, questionsOf } from "./points";
 import { detectProjectType, newId, rulesAnalysis } from "./rules";
-import type { Analysis, DecisionKey, Item, Priority, ProjectType, Question, Receipt, SourceDoc, Tension } from "./types";
+import type { Analysis, DecisionKey, Item, ProjectType, Receipt, SourceDoc, Tension } from "./types";
 
 export interface AiItem {
   status: "confirmed" | "unclear";
@@ -28,7 +29,6 @@ export interface AiResult {
 
 const KEYS: DecisionKey[] = ["deliverable", "scope", "features", "content", "deadline", "budget", "style", "platform", "done", "other"];
 const TYPES: ProjectType[] = ["website", "mobile_app", "branding", "content", "other"];
-const PRIORITY_ORDER: Record<Priority, number> = { blocker: 0, important: 1, nice: 2 };
 
 function contains(outer?: Receipt, inner?: Receipt): boolean {
   if (!outer || !inner || outer.sourceId !== inner.sourceId) return false;
@@ -123,18 +123,15 @@ export function buildAnalysis(
     }
   }
 
-  const settled = decisions.filter(
-    (d) => items.some((i) => i.decisionKey === d.key && i.status === "confirmed") && !items.some((i) => i.decisionKey === d.key && i.status === "unclear"),
-  ).length;
-
-  const questions = buildQuestions(items, tensions, projectType);
+  const points = pointsOf({ projectType, items, tensions });
+  const counts = countsOf(points);
 
   return {
     projectType,
     items,
     tensions,
-    questions,
-    clarity: { settled, total: decisions.length },
+    questions: questionsOf(points, newId),
+    clarity: { settled: counts.settled, total: counts.total },
     usedAI: !!ai,
     aiNote,
     droppedQuotes,
@@ -150,39 +147,12 @@ export function refreshAnalysis(analysis: Analysis): Analysis {
       items.push({ id: newId("m"), status: "missing", decisionKey: d.key, title: d.label, question: d.question, origin: "rules" });
     }
   }
-  const settled = decisions.filter(
-    (d) => items.some((i) => i.decisionKey === d.key && i.status === "confirmed") && !items.some((i) => i.decisionKey === d.key && i.status === "unclear"),
-  ).length;
+  const points = pointsOf({ projectType: analysis.projectType, items, tensions: analysis.tensions });
+  const counts = countsOf(points);
   return {
     ...analysis,
     items,
-    clarity: { settled, total: decisions.length },
-    questions: buildQuestions(items, analysis.tensions, analysis.projectType),
+    clarity: { settled: counts.settled, total: counts.total },
+    questions: questionsOf(points, newId),
   };
-}
-
-export function buildQuestions(items: Item[], tensions: Tension[], type: ProjectType, max = 7): Question[] {
-  const decisions = decisionsFor(type);
-  const prio = (k: DecisionKey): Priority => decisions.find((d) => d.key === k)?.priority ?? "important";
-  const byKey = new Map<string, Question>();
-
-  for (const i of items) {
-    if (i.status === "confirmed") continue;
-    const key = i.decisionKey === "other" ? `other:${i.id}` : i.decisionKey;
-    if (byKey.has(key)) continue;
-    const quote = i.receipt?.quote;
-    byKey.set(key, {
-      id: newId("q"),
-      text: i.question || (quote ? `What exactly do you mean by “${quote}”?` : `Can you confirm the ${i.title.toLowerCase()}?`),
-      priority: prio(i.decisionKey),
-      from: quote ? `“${quote}”` : "Not mentioned",
-      decisionKey: i.decisionKey,
-    });
-  }
-
-  const list = [...byKey.values()];
-  for (const t of tensions) {
-    list.push({ id: newId("q"), text: t.question, priority: "important", from: `“${t.a.quote}” vs “${t.b.quote}”`, decisionKey: "scope" });
-  }
-  return list.sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]).slice(0, max);
 }

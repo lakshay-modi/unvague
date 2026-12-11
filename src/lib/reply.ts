@@ -174,12 +174,38 @@ export function checkAiReply(input: ReplyInput, ai: AiReply): string[] {
 
 /* ---------------- Sending ---------------- */
 
-export function whatsappLink(text: string): string {
-  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+/**
+ * Text a link can carry safely: one kind of line break, and no half emoji (a lone surrogate
+ * makes encodeURIComponent throw, which used to break the button).
+ */
+export function sendable(text: string): string {
+  return text
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "")
+    .trim();
 }
 
-export function mailtoLink(reply: Reply): string {
-  return `mailto:?subject=${encodeURIComponent(reply.subject ?? "")}&body=${encodeURIComponent(reply.text)}`;
+/** wa.me opens WhatsApp (app or web) with the message filled in; the user picks the chat. */
+export function whatsappLink(text: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(sendable(text))}`;
+}
+
+/** Some mail apps and Windows refuse very long mailto links; past this the body is shortened. */
+export const MAILTO_MAX = 1800;
+
+/**
+ * mailto with an encoded subject and body. Line breaks are CRLF (%0D%0A), as RFC 6068 asks and
+ * Outlook needs. A body too long for a link is cut at a line, with a note to paste the full
+ * text, which the button copies at the same time.
+ */
+export function mailtoLink(reply: Pick<Reply, "subject" | "text">): string {
+  const subject = encodeURIComponent(sendable(reply.subject ?? "").replace(/\s*\n\s*/g, " "));
+  const lines = sendable(reply.text).split("\n");
+  const build = (ls: string[], cut: boolean) =>
+    `mailto:?subject=${subject}&body=${encodeURIComponent((cut ? [...ls, "", "[The full message is copied: paste it here]"] : ls).join("\r\n"))}`;
+  let url = build(lines, false);
+  for (let n = lines.length - 1; url.length > MAILTO_MAX && n > 0; n--) url = build(lines.slice(0, n), true);
+  return url;
 }
 
 /** A short fingerprint of what a draft was written from, so the screen can say when it is out of date. */

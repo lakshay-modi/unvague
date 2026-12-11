@@ -79,9 +79,14 @@ describe("analysis without AI", () => {
     expect(a.tensions.length).toBeGreaterThan(0);
   });
 
-  it("puts blockers first in questions and caps them at 7", () => {
-    expect(a.questions.length).toBeLessThanOrEqual(7);
-    expect(a.questions[0].priority).toBe("blocker");
+  it("asks one question per open point: unclear first, then missing, blockers first in each", () => {
+    const open = a.items.filter((i) => i.status !== "confirmed");
+    expect(a.questions.length).toBeLessThanOrEqual(open.length);
+    expect(a.questions.length).toBe(a.clarity.total - a.clarity.settled);
+    const rank = { blocker: 0, important: 1, nice: 2 };
+    const missingFrom = a.questions.findIndex((q) => q.from === "Not mentioned");
+    const groups = [a.questions.slice(0, missingFrom), a.questions.slice(missingFrom)];
+    for (const g of groups) for (let k = 1; k < g.length; k++) expect(rank[g[k].priority]).toBeGreaterThanOrEqual(rank[g[k - 1].priority]);
   });
 
   it("builds the brief only from confirmed points", () => {
@@ -193,7 +198,9 @@ describe("brief built with AI points", () => {
       ],
     };
     const brief = buildBrief(buildAnalysis([src], ai));
-    expect(brief.fields.find((f) => f.key === "budget")?.value).toBe("Rs 50,000");
+    // The value is in ₹; the receipt keeps the client's exact words.
+    expect(brief.fields.find((f) => f.key === "budget")?.value).toBe("₹50,000");
+    expect(brief.fields.find((f) => f.key === "budget")?.receipts[0].quote).toBe("Rs 50,000");
     expect(brief.deliverables.map((d) => d.text)).toContain("Android app");
     expect(JSON.stringify(brief)).not.toMatch(/Budget amount|App platform/);
   });

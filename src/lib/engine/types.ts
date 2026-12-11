@@ -75,6 +75,8 @@ export interface Question {
   priority: Priority;
   from: string;
   decisionKey: DecisionKey;
+  /** The point this question settles (see points.ts); older drafts may not have it. */
+  point?: string;
 }
 
 export interface Analysis {

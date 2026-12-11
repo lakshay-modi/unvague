@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, motion, useInView } from "motion/react";
+import { countsOf, pointsOf } from "@/lib/engine/points";
 import evalResults from "@/data/eval-results.json";
 import {
   Problem,
@@ -14,7 +15,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Draft } from "@/lib/drafts";
 import { ACCEPT, MAX_FILES } from "@/lib/extract";
 import { cleanWhatsApp } from "@/lib/whatsapp";
-import { Hero, HeroBackdrop, Intro } from "./Hero";
+import { Hero, HeroBackdrop } from "./Hero";
 import { Recorder, SpokenLanguagePicker } from "./Recorder";
 import type { SourceDoc, SourceKind } from "@/lib/engine/types";
 import {
@@ -65,7 +66,6 @@ const SAMPLES = [
   },
 ];
 
-const fadeUp = { hidden: { opacity: 0, y: 14 }, show: { opacity: 1, y: 0 } };
 
 export function InputView(props: {
   text: string;
@@ -141,7 +141,6 @@ export function InputView(props: {
       >
         Skip to the request box
       </a>
-      <Intro />
       <HeroBackdrop />
       <Hero
         onTry={() => {
@@ -151,19 +150,16 @@ export function InputView(props: {
         onSample={() => pick(3)}
       />
 
-      <motion.section
-        initial="hidden"
-        animate="show"
-        transition={{ staggerChildren: 0.08, delayChildren: 0.5 }}
-        className="mx-auto flex max-w-4xl flex-col items-center gap-6 px-5 pt-4 sm:px-8"
-      >
+      {/* Rendered complete on first paint: no script-driven fade, so the box never waits. */}
+      <section className="mx-auto flex max-w-4xl flex-col items-center gap-6 px-5 pt-4 sm:px-8">
 
         {/* ---------- Input card ---------- */}
-        <motion.section
-          variants={fadeUp}
+        <div className="glow-ring rise mt-2 w-full [--d:200ms]">
+          <span aria-hidden className="glow-spin" />
+        <section
           ref={cardRef}
-          className={`shadow-card relative mt-2 w-full scroll-mt-24 overflow-hidden rounded-[30px] border bg-white transition-[border-color,box-shadow] ${
-            drag ? "border-violet ring-4 ring-violet/15" : "border-line"
+          className={`relative w-full scroll-mt-24 overflow-hidden rounded-[30px] border bg-white transition-[border-color,box-shadow] ${
+            drag ? "border-violet ring-4 ring-violet/15" : "border-transparent"
           }`}
           onDragOver={(e) => {
             e.preventDefault();
@@ -426,9 +422,24 @@ export function InputView(props: {
               <ArrowIcon className="h-[18px] w-[18px] text-lime transition-transform group-hover:translate-x-0.5" />
             </motion.button>
           </div>
-        </motion.section>
+        </section>
+        </div>
 
-        <motion.div variants={fadeUp} className="w-full">
+        <AnimatePresence>
+          {props.error && (
+            <motion.p
+              role="alert"
+              initial={{ y: -6 }}
+              animate={{ y: 0 }}
+              exit={{ opacity: 0 }}
+              className="w-full rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200"
+            >
+              {props.error}
+            </motion.p>
+          )}
+        </AnimatePresence>
+
+        <div className="rise w-full [--d:260ms]">
           <details className="group w-full text-sm text-ink-2">
             <summary className="mx-auto flex w-fit cursor-pointer list-none flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full px-3 py-2 text-center hover:bg-white">
               <LockIcon className="h-4 w-4 text-ok" />
@@ -475,22 +486,9 @@ export function InputView(props: {
               </li>
             </ul>
           </details>
-        </motion.div>
+        </div>
 
-        <AnimatePresence>
-          {props.error && (
-            <motion.p
-              role="alert"
-              initial={{ opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              className="w-full rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200"
-            >
-              {props.error}
-            </motion.p>
-          )}
-        </AnimatePresence>
-      </motion.section>
+      </section>
 
       {props.drafts.length > 0 ? (
         <Drafts
@@ -545,9 +543,7 @@ function Drafts({
       <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         <AnimatePresence initial={false}>
           {drafts.slice(0, 10).map((d) => {
-            const pct = Math.round(
-              (d.analysis.clarity.settled / d.analysis.clarity.total) * 100,
-            );
+            const pct = countsOf(pointsOf(d.analysis)).pct;
             return (
               <motion.li
                 layout
@@ -613,14 +609,10 @@ function Steps() {
         >
           <div className="flex flex-wrap gap-1.5">
             {["WhatsApp chat", "Screenshot", "PDF", "Word", "Hinglish"].map(
-              (t, i) => (
+              (t) => (
                 <motion.span
                   key={t}
-                  initial={{ opacity: 0, y: 6 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true }}
-                  transition={{ delay: i * 0.07 }}
-                  className="rounded-lg border border-line bg-paper px-2.5 py-1 text-[13px]"
+                  className="reveal rounded-lg border border-line bg-paper px-2.5 py-1 text-[13px]"
                 >
                   {t}
                 </motion.span>
@@ -678,11 +670,8 @@ function StepCard({
 }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 18 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-60px" }}
       whileHover={{ y: -4 }}
-      className={`flex flex-col gap-3 rounded-[26px] p-6 ${dark ? "spot panel bg-ink text-white" : "spot border border-line bg-white"}`}
+      className={`reveal flex flex-col gap-3 rounded-[26px] p-6 ${dark ? "spot panel bg-ink text-white" : "spot border border-line bg-white"}`}
     >
       <span
         className="flex h-9 w-9 items-center justify-center rounded-xl bg-lime font-display text-lg font-bold text-[#121212]"
@@ -821,8 +810,8 @@ function LiveDemo({ onTry }: { onTry: () => void }) {
               ].map(([from, q], k) => (
                 <motion.li
                   key={q}
-                  initial={{ opacity: 0, x: 12 }}
-                  animate={inView ? { opacity: 1, x: 0 } : {}}
+                  initial={{ x: 16 }}
+                  animate={inView ? { x: 0 } : {}}
                   transition={{ delay: 1.6 + k * 0.18 }}
                   className="flex gap-3 rounded-2xl bg-[#25262b] p-3"
                 >
@@ -899,20 +888,14 @@ function Faq() {
         sub="Tap a question to see the answer."
       />
       {/* One column: questions read in order, and an opened answer never leaves a gap beside it. */}
-      <ul className="mx-auto flex max-w-3xl flex-col gap-3">
+      <ul className="reveal mx-auto flex max-w-3xl flex-col gap-3">
         {FAQS.map((f, i) => {
           const on = open.has(i);
           return (
             <motion.li
               layout
               key={f.q}
-              initial={{ opacity: 0, y: 14 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{
-                layout: { duration: 0.3, ease: [0.2, 0.8, 0.2, 1] },
-                delay: Math.min(i, 6) * 0.04,
-              }}
+              transition={{ layout: { duration: 0.3, ease: [0.2, 0.8, 0.2, 1] } }}
               className={`overflow-hidden rounded-[22px] transition-colors duration-300 ${
                 on
                   ? "panel shadow-pop bg-ink text-white dark:outline-2 dark:outline-lime/80"
@@ -973,10 +956,7 @@ function ClosingBand({ onStart }: { onStart: () => void }) {
     <>
       <section className="mx-auto mt-20 max-w-5xl px-5 sm:px-8">
         <motion.div
-          initial={{ opacity: 0, y: 18 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-60px" }}
-          className="relative isolate overflow-hidden rounded-[32px] bg-lime px-6 py-12 text-center sm:px-12 sm:py-16"
+          className="reveal relative isolate overflow-hidden rounded-[32px] bg-lime px-6 py-12 text-center sm:px-12 sm:py-16"
         >
           <div
             aria-hidden

@@ -56,7 +56,21 @@ export function PlanTab({
   const set = (patch: Partial<PlanSettings>) =>
     onPlan({ ...settings, ...patch });
   const first = plan.rows[0]?.start ?? new Date();
-  const span = Math.max(1, (plan.end.getTime() - first.getTime()) / DAY + 1);
+  // The timeline runs to the later of the finish and the deadline, so the deadline is always on it.
+  const last =
+    plan.deadline && plan.deadline > plan.end && plan.deadline.getTime() - plan.end.getTime() < 120 * DAY
+      ? plan.deadline
+      : plan.end;
+  const span = Math.max(1, (last.getTime() - first.getTime()) / DAY + 1);
+  const deadlineAt =
+    plan.deadline && plan.deadline >= first && plan.deadline <= last
+      ? (((plan.deadline.getTime() - first.getTime()) / DAY + 1) / span) * 100
+      : null;
+  const late = new Set(plan.late);
+  // Confirmed points the plan is built from, so it is clear what fed it.
+  const fedBy = draft.brief.fields.filter(
+    (f) => f.status !== "tbc" && f.value.trim() && ["deadline", "budget", "scope", "platform", "content"].includes(f.key),
+  );
   const startsLater =
     !!plan.rows[0] && toISO(plan.rows[0].start) !== settings.start;
   const deadlineQ = draft.questions.findIndex(
@@ -91,6 +105,21 @@ export function PlanTab({
             Your estimate, not the client’s words
           </span>
         </div>
+        {(fedBy.length > 0 || draft.brief.deliverables.length > 0) && (
+          <ul aria-label="Confirmed points this plan uses" className="mt-4 flex flex-wrap gap-2 text-[13px]">
+            {draft.brief.deliverables.length > 0 && (
+              <li className="rounded-full bg-ok-bg px-3 py-1 font-medium text-ok">
+                {draft.brief.deliverables.length} confirmed{" "}
+                {draft.brief.deliverables.length === 1 ? "deliverable" : "deliverables"} scheduled
+              </li>
+            )}
+            {fedBy.map((f) => (
+              <li key={f.key} className="rounded-full bg-ok-bg px-3 py-1 text-ok">
+                <span className="font-semibold">{f.label}:</span> {f.value}
+              </li>
+            ))}
+          </ul>
+        )}
 
         <div className="mt-5 flex flex-wrap gap-4">
           <label className="flex flex-col gap-1.5 text-sm font-medium">
@@ -188,13 +217,27 @@ export function PlanTab({
                 spare.
               </p>
             ) : (
-              <p className="flex items-start gap-2 rounded-2xl bg-[#3a1616] px-4 py-3 text-[15px] text-[#ffc9c9]">
-                <AlertIcon className="mt-1 h-4 w-4 shrink-0" />
-                Misses the client’s deadline ({fmtFar(plan.deadline, first)}) by{" "}
-                {plan.fit.days} working day{plan.fit.days === 1 ? "" : "s"}.
-                You’d need about {plan.fit.neededHoursPerWeek} h a week, or a
-                later date.
-              </p>
+              <div className="flex flex-col gap-2 rounded-2xl bg-[#3a1616] px-4 py-3 text-[15px] text-[#ffc9c9]">
+                <p className="flex items-start gap-2">
+                  <AlertIcon className="mt-1 h-4 w-4 shrink-0" />
+                  <span>
+                    <strong className="font-semibold text-white">Overrun:</strong> misses the client’s deadline (
+                    {fmtFar(plan.deadline, first)}) by {plan.fit.days || "less than 1"} working day
+                    {plan.fit.days === 1 ? "" : "s"}
+                    {late.size > 0 && `; ${late.size} ${late.size === 1 ? "phase runs" : "phases run"} past it`}.
+                  </span>
+                </p>
+                {Number.isFinite(plan.fit.neededHoursPerWeek) && plan.fit.neededHoursPerWeek <= 80 ? (
+                  <button
+                    onClick={() => set({ hoursPerWeek: plan.fit!.neededHoursPerWeek })}
+                    className="w-fit rounded-xl bg-white/10 px-3 py-1.5 text-sm font-semibold text-white ring-1 ring-white/20 transition-colors hover:bg-white/20"
+                  >
+                    Fit it: work {plan.fit.neededHoursPerWeek} h a week
+                  </button>
+                ) : (
+                  <span className="text-sm">Even 80 h a week won’t fit. Ask the client for a later date.</span>
+                )}
+              </div>
             )
           ) : (
             <p className="rounded-2xl bg-[#2a2b2f] px-4 py-3 text-[15px] text-[#d4d6db]">
@@ -209,14 +252,12 @@ export function PlanTab({
       <div className="rounded-[28px] border border-line bg-white p-4 sm:p-6">
         <div className="mb-3 flex justify-between px-1 font-mono text-[11px] text-ink-3">
           <span>{fmt(first)}</span>
-          {plan.deadline &&
-            plan.deadline > first &&
-            plan.deadline <= plan.end && (
-              <span className="text-red-700 dark:text-red-300">
-                deadline {fmt(plan.deadline)}
-              </span>
-            )}
-          <span>{fmt(plan.end)}</span>
+          {plan.deadline && (
+            <span className={plan.fit?.ok ? "text-ok" : "text-red-700 dark:text-red-300"}>
+              deadline {fmt(plan.deadline)}
+            </span>
+          )}
+          <span>{fmt(last)}</span>
         </div>
         <ol className="flex flex-col gap-2">
           {plan.rows.map((r, i) => {
@@ -232,10 +273,15 @@ export function PlanTab({
                 className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1.5 rounded-2xl px-1 py-1.5 sm:grid-cols-[minmax(0,15rem)_5.5rem_1fr]"
               >
                 <span
-                  className="min-w-0 truncate text-[15px] font-medium"
+                  className="flex min-w-0 items-center gap-2 text-[15px] font-medium"
                   title={r.label}
                 >
-                  {r.label}
+                  <span className="truncate">{r.label}</span>
+                  {late.has(r.id) && (
+                    <span className="shrink-0 rounded-md bg-red-50 px-1.5 py-0.5 text-[11px] font-semibold text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                      late
+                    </span>
+                  )}
                 </span>
                 <label className="flex items-center gap-1 text-sm text-ink-3">
                   <input
@@ -260,6 +306,13 @@ export function PlanTab({
                   h
                 </label>
                 <div className="relative col-span-2 h-8 rounded-lg bg-paper sm:col-span-1">
+                  {deadlineAt !== null && (
+                    <span
+                      aria-hidden
+                      className={`absolute inset-y-[-6px] z-10 w-0 border-l-2 border-dashed ${plan.fit?.ok ? "border-ok/70" : "border-red-500"}`}
+                      style={{ left: `${Math.min(100, deadlineAt)}%` }}
+                    />
+                  )}
                   {(() => {
                     const w = Math.min(width, 100 - left);
                     const label = `${fmt(r.start)}${r.end.getTime() !== r.start.getTime() ? ` – ${fmt(r.end)}` : ""}`;
@@ -278,7 +331,7 @@ export function PlanTab({
                             originX: 0,
                           }}
                           title={label}
-                          className={`absolute inset-y-1 flex min-w-2 items-center overflow-hidden rounded-md px-2 font-mono text-[11px] font-medium ${r.build ? "bg-lime text-ink" : "bg-ink text-white"}`}
+                          className={`absolute inset-y-1 flex min-w-2 items-center overflow-hidden rounded-md px-2 font-mono text-[11px] font-medium ${late.has(r.id) ? "bg-red-500 text-white ring-2 ring-red-300 dark:ring-red-900" : r.build ? "bg-lime text-ink" : "bg-ink text-white"}`}
                         >
                           {!narrow && <span className="truncate">{label}</span>}
                         </motion.div>
@@ -303,7 +356,9 @@ export function PlanTab({
           })}
         </ol>
         <p className="mt-3 px-1 text-[13px] text-ink-3">
-          Monday to Friday. Lime bars are the deliverables the client confirmed.
+          Monday to Friday. Lime bars are the deliverables the client confirmed
+          {plan.deadline ? "; the dashed line is their deadline" : ""}
+          {late.size > 0 ? "; red bars finish after it." : "."}
         </p>
       </div>
 

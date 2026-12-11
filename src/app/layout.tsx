@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { Ambient } from "@/components/Ambient";
 import { Spotlight } from "@/components/Spotlight";
 import { THEME_SCRIPT } from "@/components/ThemeToggle";
 
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body className="min-h-full">
+        <Ambient />
         <Spotlight />
         {children}
       </body>

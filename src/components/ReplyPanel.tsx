@@ -297,6 +297,8 @@ export function ReplyPanel({
           href={style === "whatsapp" ? whatsappLink(reply.text) : mailtoLink(reply)}
           target={style === "whatsapp" ? "_blank" : undefined}
           rel="noopener noreferrer"
+          // The link opens the app; copying too means nothing is lost if no app is set up for it.
+          onClick={() => copy(fullText, style === "whatsapp" ? "Opening WhatsApp. The message is copied too." : "Opening your mail app. The email is copied too.")}
           className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-line px-5 font-medium hover:border-ink sm:w-auto"
         >
           {style === "whatsapp" ? (

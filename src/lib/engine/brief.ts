@@ -1,5 +1,6 @@
 import { decisionsFor, PROJECT_TYPE_LABEL } from "./checklists";
 import type { Item, Analysis, Question, Receipt, SourceDoc } from "./types";
+import { formatBudget, resolveDeadline, toISODate } from "./values";
 
 export interface BriefField {
   key: string;
@@ -10,6 +11,8 @@ export interface BriefField {
   /** What the brief said before any edit, and every receipt it started with. */
   original: string;
   sourceReceipts: Receipt[];
+  /** Deadline only: the real date the words resolve to (yyyy-mm-dd), for the plan. */
+  date?: string;
 }
 
 export interface BriefDeliverable {
@@ -48,7 +51,22 @@ function distinct(values: string[]): string[] {
   return values.filter((v) => out.includes(v)).filter((v, k, arr) => arr.indexOf(v) === k);
 }
 
-export function buildBrief(analysis: Analysis): Brief {
+/** What a confirmed deadline or budget means in real terms: a date, or an amount in ₹. */
+export function resolvedValue(key: string, words: string[], ref: Date): { value: string; date?: string } | null {
+  for (const w of words) {
+    if (key === "deadline") {
+      const d = resolveDeadline(w, ref);
+      if (d) return { value: d.label, date: toISODate(d.date) };
+    } else if (key === "budget") {
+      const b = formatBudget(w);
+      if (b) return { value: b };
+    }
+  }
+  return null;
+}
+
+/** `ref` is when the request was read: "10 din me" counts from then. */
+export function buildBrief(analysis: Analysis, ref: Date = new Date()): Brief {
   const confirmed = analysis.items.filter((i) => i.status === "confirmed");
   const fields: BriefField[] = decisionsFor(analysis.projectType).map((d) => {
     const hits = confirmed.filter((i) => i.decisionKey === d.key);
@@ -56,9 +74,11 @@ export function buildBrief(analysis: Analysis): Brief {
     if (hits.length === 0 || unclear) {
       return { key: d.key, label: d.label, value: "", receipts: [], status: "tbc", original: "", sourceReceipts: [] };
     }
-    const value = distinct(hits.map(pointText)).join("; ");
+    const words = hits.flatMap((h) => [h.receipt?.quote ?? "", stripPrefix(h.title)]).filter(Boolean);
+    const real = resolvedValue(d.key, words, ref);
+    const value = real?.value ?? distinct(hits.map(pointText)).join("; ");
     const receipts = hits.map((h) => h.receipt!).filter(Boolean);
-    return { key: d.key, label: d.label, value, receipts, status: "confirmed", original: value, sourceReceipts: receipts };
+    return { key: d.key, label: d.label, value, receipts, status: "confirmed", original: value, sourceReceipts: receipts, ...(real?.date ? { date: real.date } : {}) };
   });
 
   const lineItems = confirmed.filter((i) => i.decisionKey === "deliverable" || i.decisionKey === "features");

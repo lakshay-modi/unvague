@@ -59,7 +59,7 @@ export default function HowPage() {
         <ThemeToggle />
       </div>
 
-      <header className="flex flex-col gap-3">
+      <header className="rise flex flex-col gap-3">
         <h1 className="font-display text-4xl font-[750] leading-tight tracking-tight sm:text-5xl">
           How it works, and where it falls short
         </h1>
@@ -70,7 +70,7 @@ export default function HowPage() {
         </p>
       </header>
 
-      <section className="flex flex-col gap-4">
+      <section className="reveal flex flex-col gap-4">
         <h2 className="font-display text-2xl font-bold tracking-tight">
           The pipeline
         </h2>
@@ -117,7 +117,7 @@ export default function HowPage() {
         </ol>
       </section>
 
-      <section className="flex flex-col gap-4">
+      <section className="reveal flex flex-col gap-4">
         <h2 className="font-display text-2xl font-bold tracking-tight">
           Measured accuracy
         </h2>
@@ -178,7 +178,7 @@ export default function HowPage() {
         </p>
       </section>
 
-      <section className="flex flex-col gap-3">
+      <section className="reveal flex flex-col gap-3">
         <h2 className="font-display text-2xl font-bold tracking-tight">
           Honest limits
         </h2>
@@ -219,7 +219,7 @@ export default function HowPage() {
         </ul>
       </section>
 
-      <section className="flex flex-col gap-3">
+      <section className="reveal flex flex-col gap-3">
         <h2 className="font-display text-2xl font-bold tracking-tight">
           Privacy
         </h2>

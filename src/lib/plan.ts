@@ -1,5 +1,5 @@
-import * as chrono from "chrono-node";
 import type { Brief } from "./engine/brief";
+import { resolveDeadline } from "./engine/values";
 import type { ProjectType, Question } from "./engine/types";
 
 /**
@@ -31,6 +31,9 @@ export interface PlanResult {
   end: Date;
   deadline: Date | null;
   fit: { ok: boolean; days: number; neededHoursPerWeek: number } | null;
+  /** Rows that finish after the deadline: the overrun, phase by phase. */
+  late: string[];
+  /** Waiting on the client, in question order. */
   blocked: { label: string; question: number | null; ask: string }[];
 }
 
@@ -88,8 +91,13 @@ export function buildPlan(brief: Brief, questions: Question[], type: ProjectType
   });
   const end = rows.length ? rows[rows.length - 1].end : start;
 
+  // The confirmed deadline as a real date: from the brief ("10 din me" → 22 Dec), or from the
+  // words the user typed into the brief themselves.
   const dl = brief.fields.find((f) => f.key === "deadline");
-  const deadline = dl && dl.status !== "tbc" && dl.value.trim() ? chrono.parseDate(dl.value, refDate, { forwardDate: true }) : null;
+  const deadline =
+    !dl || dl.status === "tbc" || !dl.value.trim()
+      ? null
+      : (dl.status === "confirmed" && dl.date ? fromISO(dl.date) : null) ?? resolveDeadline(dl.value, refDate)?.date ?? null;
 
   let fit: PlanResult["fit"] = null;
   if (deadline) {
@@ -99,14 +107,17 @@ export function buildPlan(brief: Brief, questions: Question[], type: ProjectType
     fit = { ok, days: Math.max(0, days), neededHoursPerWeek: available > 0 ? Math.ceil((cum / available) * 5) : Infinity };
   }
 
+  const late = deadline ? rows.filter((r) => r.end > deadline).map((r) => r.id) : [];
+
   const blocked = brief.fields
     .filter((f) => f.status === "tbc" && f.key !== "deadline")
     .map((f) => {
       const i = questions.findIndex((q) => q.decisionKey === f.key);
       return { label: f.label, question: i >= 0 ? i + 1 : null, ask: i >= 0 ? questions[i].text : "" };
-    });
+    })
+    .sort((a, b) => (a.question ?? 99) - (b.question ?? 99));
 
-  return { rows, totalHours: cum, end, deadline, fit, blocked };
+  return { rows, totalHours: cum, end, deadline, fit, late, blocked };
 }
 
 /* ---------------- Exports ---------------- */

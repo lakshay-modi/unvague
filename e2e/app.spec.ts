@@ -460,7 +460,11 @@ test("build plan: plan, fit check, blockers and calendar export", async ({
     page.getByRole("heading", { name: "Waiting on the client" }),
   ).toBeVisible();
   await page.getByRole("spinbutton", { name: "Hours per week" }).fill("1");
-  await expect(page.getByText(/Misses the client’s deadline/)).toBeVisible();
+  await expect(page.getByText(/misses the client’s deadline/i)).toBeVisible();
+  // The overrun is shown phase by phase, and one tap sets the hours that fit.
+  await expect(page.getByText("late", { exact: true }).first()).toBeVisible();
+  await page.getByRole("button", { name: /^Fit it: work \d+ h a week$/ }).click();
+  await expect(page.getByText(/Fits the client’s deadline/)).toBeVisible();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Add to calendar (.ics)" }).click();
   expect((await download).suggestedFilename()).toBe("unvague-work-plan.ics");
@@ -568,4 +572,85 @@ test("nothing is cut off at the edge of a 360px phone", async ({ page }) => {
   await expectFits();
   await page.getByRole("button", { name: "Go to Questions", exact: true }).click();
   await expectFits();
+});
+
+test("a greeting is not read as a project", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Client request").fill("hi");
+  await page.getByRole("button", { name: "Review request" }).click();
+  const alert = page.getByRole("alert").filter({ hasText: "is a greeting, not a request" });
+  await expect(alert).toBeVisible();
+  await expect(page.getByLabel("Client request")).toBeVisible();
+  await page.getByLabel("Client request").fill("hi, need a logo for my bakery");
+  await expect(alert).toHaveCount(0);
+});
+
+test("Hinglish example: one count everywhere, real values, safe links", async ({ page }) => {
+  await page.route("**/api/analyze", (route) => route.fulfill({ status: 503, json: { error: "no_ai", message: "Read by rules only." } }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Try a Hinglish example" }).click();
+  await expect(page.getByLabel("Client request")).toHaveValue(/10 din me chahiye/, { timeout: 10_000 });
+  // Every frame of the score count-up stays within 0–100.
+  await page.evaluate(() => {
+    const w = window as unknown as { scores: number[] };
+    w.scores = [];
+    new MutationObserver(() => {
+      for (const el of document.querySelectorAll("span.tabular-nums")) if (/%$/.test(el.textContent ?? "")) w.scores.push(parseInt(el.textContent ?? ""));
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  await page.getByRole("button", { name: "Review request" }).click();
+  await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(1000);
+  const scores = await page.evaluate(() => (window as unknown as { scores: number[] }).scores);
+  expect(scores.length).toBeGreaterThan(0);
+  expect(Math.min(...scores)).toBeGreaterThanOrEqual(0);
+  expect(Math.max(...scores)).toBeLessThanOrEqual(100);
+
+  // "x of y", the chips, the group headers and the meter all count the same points.
+  const facts = await page.evaluate(() => {
+    const m = document.body.innerText.match(/(\d+) of (\d+) key decisions/)!;
+    const chip = (l: string) => parseInt([...document.querySelectorAll("button")].find((b) => new RegExp(`^\\d+ ${l}$`).test(b.textContent!.trim()))!.textContent!);
+    const head = (id: string) => parseInt(document.querySelector(`#${id} h2`)!.textContent!.match(/\d+/)![0]);
+    return {
+      settled: +m[1],
+      total: +m[2],
+      chips: [chip("Confirmed"), chip("Unclear"), chip("Missing")],
+      heads: [head("group-confirmed"), head("group-unclear"), head("group-missing")],
+      segments: document.querySelectorAll('[aria-label="Key decisions"] button').length,
+    };
+  });
+  expect(facts.chips.reduce((a, b) => a + b, 0)).toBe(facts.total);
+  expect(facts.chips[0]).toBe(facts.settled);
+  expect(facts.heads).toEqual(facts.chips);
+  expect(facts.segments).toBe(facts.total);
+  const open = facts.total - facts.settled;
+  await expect(page.getByText(new RegExp(`^${open} points still open`))).toBeVisible();
+
+  // The brief shows rupees and a real date; the plan uses that date.
+  await page.getByRole("button", { name: "Build the brief", exact: true }).click();
+  await expect(page.getByText("₹15,000").first()).toBeVisible();
+  await expect(page.getByText(/Within 10 days, by \w{3}, \d+ \w{3} \d{4}/).first()).toBeVisible();
+
+  // One question per open point, numbered 1..n in order.
+  await page.getByRole("button", { name: "Go to questions", exact: true }).click();
+  const labels = await page.locator("label", { hasText: /^Question \d+$/ }).allTextContents();
+  expect(labels).toEqual(Array.from({ length: open }, (_, i) => `Question ${i + 1}`));
+
+  // wa.me and mailto carry the exact text: Hinglish, emoji and line breaks.
+  const text = (await page.locator("#reply-text").inputValue()).trim();
+  const wa = (await page.getByRole("link", { name: /Open in WhatsApp/ }).getAttribute("href"))!;
+  expect(wa.startsWith("https://wa.me/?text=")).toBe(true);
+  expect(decodeURIComponent(wa.slice("https://wa.me/?text=".length))).toBe(text);
+  expect(text).toContain("\n");
+  await page.getByRole("radio", { name: "Email" }).click();
+  const mail = (await page.getByRole("link", { name: /Open in mail app/ }).getAttribute("href"))!;
+  expect(mail.startsWith("mailto:?subject=")).toBe(true);
+  const body = decodeURIComponent(mail.split("&body=")[1]);
+  expect(body).toContain("\r\n");
+  expect(body.replace(/\r\n/g, "\n")).toBe((await page.locator("#reply-text").inputValue()).trim());
+
+  await page.getByRole("button", { name: "Make a work plan" }).click();
+  await expect(page.getByText(/isn’t confirmed/)).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: /deadline \(/ })).toBeVisible();
+  await expectNoSeriousA11yIssues(page);
 });

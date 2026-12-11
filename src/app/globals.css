@@ -192,24 +192,9 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
 }
 
 /* Endless strip of flagged words; pauses on hover, stops for reduced motion. */
-@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-.marquee { animation: marquee 38s linear infinite; }
-.marquee:hover { animation-play-state: paused; }
-@media (prefers-reduced-motion: reduce) { .marquee { animation: none; } }
+
 
 /* ================= Hero atmosphere ================= */
-.hero-mesh {
-  background:
-    radial-gradient(60% 50% at 15% 0%, rgba(215, 247, 91, 0.22), transparent 70%),
-    radial-gradient(50% 45% at 90% 10%, rgba(124, 110, 255, 0.14), transparent 70%),
-    linear-gradient(180deg, #f8f8f2 0%, var(--color-paper) 100%);
-}
-html.dark .hero-mesh {
-  background:
-    radial-gradient(60% 50% at 15% 0%, rgba(215, 247, 91, 0.07), transparent 70%),
-    radial-gradient(50% 45% at 90% 10%, rgba(124, 110, 255, 0.12), transparent 70%),
-    linear-gradient(180deg, #121318 0%, var(--color-paper) 100%);
-}
 /* Fine vertical rules, magazine style, fading out downwards. */
 .editorial-grid {
   background-image: linear-gradient(to right, rgba(18, 18, 18, 0.06) 1px, transparent 1px);
@@ -333,3 +318,87 @@ html.dark .ghost-num { -webkit-text-stroke: 1.5px rgba(255, 255, 255, .08); }
 
 /* Section numbers: an outlined numeral that draws in beside the heading. */
 .ghost-num { transition: opacity 0.9s ease, transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+
+/* ================= Ambient background: every page =================
+   Soft colour fields that drift slowly behind everything. Only transform moves (on the GPU, no
+   repaint), there is no blur filter (the gradients are soft already), and nothing here holds
+   text, so contrast is set by the cards and the page colour, in light and dark. */
+.ambient { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.ambient-orb { position: absolute; border-radius: 50%; will-change: transform; }
+.ambient-a { width: 70vmax; height: 70vmax; left: -22vmax; top: -34vmax; background: radial-gradient(closest-side, rgba(215, 247, 91, 0.62), rgba(215, 247, 91, 0.18) 55%, transparent); animation: amb-a 24s ease-in-out infinite alternate; }
+.ambient-b { width: 62vmax; height: 62vmax; right: -26vmax; top: -18vmax; background: radial-gradient(closest-side, rgba(124, 110, 255, 0.34), rgba(124, 110, 255, 0.1) 55%, transparent); animation: amb-b 30s ease-in-out infinite alternate; }
+.ambient-c { width: 56vmax; height: 56vmax; left: 18vw; bottom: -40vmax; background: radial-gradient(closest-side, rgba(255, 154, 107, 0.26), transparent); animation: amb-c 36s ease-in-out infinite alternate; }
+.ambient-d { width: 40vmax; height: 40vmax; right: 4vw; bottom: -24vmax; background: radial-gradient(closest-side, rgba(56, 214, 180, 0.16), transparent); animation: amb-a 42s ease-in-out infinite alternate-reverse; }
+html.dark .ambient-a { background: radial-gradient(closest-side, rgba(215, 247, 91, 0.2), rgba(215, 247, 91, 0.05) 55%, transparent); }
+html.dark .ambient-b { background: radial-gradient(closest-side, rgba(124, 110, 255, 0.32), rgba(124, 110, 255, 0.08) 55%, transparent); }
+html.dark .ambient-c { background: radial-gradient(closest-side, rgba(255, 130, 90, 0.12), transparent); }
+html.dark .ambient-d { background: radial-gradient(closest-side, rgba(56, 214, 180, 0.12), transparent); }
+@keyframes amb-a { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(8vw, 6vh, 0) scale(1.12); } }
+@keyframes amb-b { from { transform: translate3d(0, 0, 0) scale(1.05); } to { transform: translate3d(-9vw, 10vh, 0) scale(0.95); } }
+@keyframes amb-c { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-12vw, -8vh, 0) scale(1.1); } }
+/* A faint dot grid and grain give the colour some texture without competing with text. */
+.ambient-grid { position: absolute; inset: 0; background-image: radial-gradient(rgba(18, 18, 18, 0.05) 1px, transparent 1.2px); background-size: 26px 26px; mask-image: radial-gradient(ellipse 90% 70% at 50% 0%, #000 30%, transparent 85%); }
+html.dark .ambient-grid { background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1.2px); }
+
+/* ================= The request box: a slowly turning gradient ring ================= */
+.glow-ring { position: relative; isolation: isolate; border-radius: 32px; padding: 2px; overflow: hidden; box-shadow: 0 30px 80px -40px rgba(124, 110, 255, 0.55), 0 20px 60px -30px rgba(160, 200, 0, 0.55); }
+.glow-ring > .glow-spin { position: absolute; z-index: -1; left: 50%; top: 50%; width: 160%; aspect-ratio: 1; translate: -50% -50%; background: conic-gradient(from 0deg, #d7f75b, #7c6eff, #ff9a6b, #38d6b4, #d7f75b); animation: ring-spin 9s linear infinite; will-change: transform; }
+html.dark .glow-ring { box-shadow: 0 30px 80px -40px rgba(124, 110, 255, 0.6), 0 20px 60px -30px rgba(215, 247, 91, 0.35); }
+@keyframes ring-spin { to { transform: rotate(360deg); } }
+
+/* ================= Motion that never hides content =================
+   Content only moves; it is never faded, so text is at full contrast in every frame (and for
+   screen readers and accessibility checks). Only decorative, aria-hidden pieces fade.
+   .rise:     entrance at first paint, from CSS (no wait for script).
+   .reveal:   tied to scrolling where the browser supports it; elsewhere content just shows.
+   .step-in:  each step of the app (Review, Brief, Questions, Plan) as you switch to it. */
+@keyframes rise { from { transform: translate3d(0, 16px, 0); } to { transform: none; } }
+.rise { animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: var(--d, 0ms); }
+@keyframes step-in { from { transform: translate3d(0, 12px, 0); } to { transform: none; } }
+.step-in { animation: step-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+@keyframes reveal { from { transform: translate3d(0, 36px, 0); } to { transform: none; } }
+@supports (animation-timeline: view()) {
+  .reveal { animation: reveal cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-timeline: view(); animation-range: entry 0% entry 35%; }
+}
+
+/* Vague-words strip: two rows that drift opposite ways as you scroll; each word appears once. */
+.vague-strip { overflow-x: clip; }
+@supports (animation-timeline: view()) {
+  @media (min-width: 768px) {
+    .vague-row { flex-wrap: nowrap; justify-content: flex-start; width: max-content; animation: vague-a linear both; animation-timeline: view(); animation-range: cover 0% cover 100%; }
+    .vague-row-b { animation-name: vague-b; }
+  }
+}
+@keyframes vague-a { from { transform: translateX(4vw); } to { transform: translateX(calc(96vw - 100%)); } }
+@keyframes vague-b { from { transform: translateX(calc(96vw - 100%)); } to { transform: translateX(4vw); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-orb, .glow-ring > .glow-spin, .rise, .step-in, .reveal { animation: none !important; }
+  .vague-row { animation: none !important; flex-wrap: wrap !important; justify-content: center !important; width: auto !important; }
+}
+
+/* ================= Hero scene (CSS, so it plays from first paint) ================= */
+.hl-sweep { transform-origin: left center; animation: hl-sweep 0.5s 0.1s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes hl-sweep { from { transform: rotate(-1deg) scaleX(0); } to { transform: rotate(-1deg) scaleX(1); } }
+/* In dark mode the words sit on lime, so they turn dark as the highlight arrives. */
+html.dark .hl-text { animation: hl-text 0.5s 0.1s both; color: #121212; }
+@keyframes hl-text { from { color: var(--color-ink); } to { color: #121212; } }
+/* A soft light passes over the highlight now and then. */
+.hl-sheen { left: -40%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.65), transparent); animation: hl-sheen 6s 1.2s ease-in-out infinite; }
+@keyframes hl-sheen { 0% { transform: translateX(0); } 22%, 100% { transform: translateX(480%); } }
+.hero-chat-in { animation: hero-chat 0.7s 0.15s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes hero-chat { from { opacity: 0; transform: translateY(30px) rotate(-3deg); } to { opacity: 1; transform: rotate(-1.5deg); } }
+.hero-brief-in { animation: hero-brief 0.7s 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes hero-brief { from { opacity: 0; transform: translateY(40px) rotate(6deg); } to { opacity: 1; transform: rotate(3deg); } }
+.hero-row-in { animation: hero-row 0.4s var(--d, 0s) cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes hero-row { from { opacity: 0; transform: translateX(14px); } }
+.hero-chip-in { animation: hero-chip 0.45s var(--d, 0s) cubic-bezier(0.2, 0.8, 0.2, 1.4) both; }
+@keyframes hero-chip { from { opacity: 0; transform: scale(0.8); } }
+.mark-in { animation: mark-in 0.35s var(--d, 0s) both; }
+@keyframes mark-in { from { background-color: transparent; } }
+.scan-once { top: -30%; animation: scan-once 1.3s 0.45s ease-in-out both; }
+@keyframes scan-once { from { top: -30%; } to { top: 120%; } }
+@media (prefers-reduced-motion: reduce) {
+  .hl-sheen, .scan-once { display: none; }
+}

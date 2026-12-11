@@ -27,7 +27,7 @@ describe("festival deadlines", () => {
     const d = a.items.find((i) => i.decisionKey === "deadline")!;
     expect(d.status).toBe("confirmed");
     expect(d.receipt?.quote).toBe("Diwali se pehle");
-    expect(buildBrief(a).fields.find((f) => f.key === "deadline")?.value).toBe("before Diwali (29 Oct 2027)");
+    expect(buildBrief(a).fields.find((f) => f.key === "deadline")?.value).toBe("Before Diwali, 29 Oct 2027");
   });
 });
 

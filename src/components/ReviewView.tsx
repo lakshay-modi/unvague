@@ -7,12 +7,14 @@ import { refreshAnalysis } from "@/lib/engine/analyze";
 import {
   buildBrief,
   briefToText,
+  resolvedValue,
   isInChecklist,
   sourceLabel,
   type Brief,
   type BriefField,
 } from "@/lib/engine/brief";
 import { decisionsFor, PROJECT_TYPE_LABEL } from "@/lib/engine/checklists";
+import { countsOf, openInOrder, pointsOf, type Point } from "@/lib/engine/points";
 import type {
   Analysis,
   Item,
@@ -39,12 +41,6 @@ import {
 
 type Tab = "review" | "brief" | "questions" | "plan";
 
-/** Each step fades and rises in when you move to it. */
-const TAB_IN = {
-  initial: { opacity: 0, y: 12 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.32, ease: [0.2, 0.8, 0.2, 1] as const },
-};
 
 export function ReviewView({
   draft,
@@ -75,10 +71,11 @@ export function ReviewView({
       60,
     );
   };
-  const pct = Math.round(
-    (analysis.clarity.settled / analysis.clarity.total) * 100,
-  );
-  const open = analysis.clarity.total - analysis.clarity.settled;
+  // One source of truth for every number on this screen: the points (see engine/points.ts).
+  const points = useMemo(() => pointsOf(analysis), [analysis]);
+  const counts = countsOf(points);
+  const pct = counts.pct;
+  const open = counts.open;
 
   const copy = async (text: string, label: string) => {
     setToast(
@@ -91,7 +88,7 @@ export function ReviewView({
 
   const setAnalysis = (a: Analysis) => {
     const fresh = refreshAnalysis(a);
-    const rebuilt = buildBrief(fresh);
+    const rebuilt = buildBrief(fresh, new Date(draft.createdAt));
     const fields = rebuilt.fields.map(
       (f) =>
         draft.brief.fields.find(
@@ -160,8 +157,7 @@ export function ReviewView({
                 : pct >= 50
                   ? "Getting there. "
                   : "Still foggy. "}
-              {analysis.clarity.settled} of {analysis.clarity.total} key
-              decisions are settled.
+              {counts.settled} of {counts.total} key decisions are settled.
               {open > 0 && (
                 <span className="text-[#b8bbc2]">
                   {" "}
@@ -169,7 +165,7 @@ export function ReviewView({
                 </span>
               )}
             </div>
-            <Meter analysis={analysis} onJump={jumpTo} />
+            <Meter points={points} onJump={jumpTo} />
           </div>
           <div className="flex flex-wrap gap-2 text-sm font-semibold">
             {(
@@ -196,8 +192,7 @@ export function ReviewView({
                 onClick={() => jumpTo(`group-${status}`)}
                 className={`min-h-9 rounded-xl px-3 py-1.5 ring-2 ring-transparent transition-shadow ${cls}`}
               >
-                {analysis.items.filter((i) => i.status === status).length}{" "}
-                {label}
+                {counts[status]} {label}
               </button>
             ))}
           </div>
@@ -212,9 +207,11 @@ export function ReviewView({
         </section>
 
         {tab === "review" && (
-          <motion.div key="review" {...TAB_IN}>
+          <div key="review" className="step-in">
             <ReviewTab
               analysis={analysis}
+              points={points}
+              refDate={new Date(draft.createdAt)}
               sources={sources}
               selected={selected}
               setSelected={setSelected}
@@ -222,10 +219,10 @@ export function ReviewView({
               onNext={() => setTab("brief")}
               onGoStep={onGoStep}
             />
-          </motion.div>
+          </div>
         )}
         {tab === "brief" && (
-          <motion.div key="brief" {...TAB_IN}>
+          <div key="brief" className="step-in">
             <BriefTab
               onNext={() => setTab("questions")}
               onGoStep={onGoStep}
@@ -242,10 +239,10 @@ export function ReviewView({
               copy={copy}
               copied={toast}
             />
-          </motion.div>
+          </div>
         )}
         {tab === "questions" && (
-          <motion.div key="questions" {...TAB_IN}>
+          <div key="questions" className="step-in">
             <div className="mx-auto flex max-w-3xl flex-col gap-5">
               <QuestionsTab
                 questions={questions}
@@ -282,11 +279,11 @@ export function ReviewView({
                 }
               />
             </div>
-          </motion.div>
+          </div>
         )}
 
         {FEATURES.plan && tab === "plan" && (
-          <motion.div key="plan" {...TAB_IN} className="flex flex-col gap-5">
+          <div key="plan" className="step-in flex flex-col gap-5">
             <PlanTab
               draft={draft}
               onPlan={(plan) => onChange({ ...draft, plan })}
@@ -309,15 +306,15 @@ export function ReviewView({
                 }
               />
             </div>
-          </motion.div>
+          </div>
         )}
 
         <AnimatePresence>
           {toast && (
             <motion.div
               role="status"
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial={{ y: 16 }}
+              animate={{ y: 0 }}
               exit={{ opacity: 0, y: 16 }}
               className="no-print fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-ink px-5 py-3 text-sm font-medium text-white shadow-lg"
             >
@@ -330,53 +327,59 @@ export function ReviewView({
   );
 }
 
+const clamp100 = (n: number) => (Number.isFinite(n) ? Math.min(100, Math.max(0, Math.round(n))) : 0);
+
+/**
+ * Counts the score up to its value. The clock starts on the first frame it draws, not when the
+ * effect runs: a frame's timestamp can be from before a busy moment (reading the request), and
+ * a start time later than "now" once pushed the eased progress, and the score, below zero.
+ * Progress and the number shown are both clamped, so it only ever reads 0–100.
+ */
 function CountUp({ value, className }: { value: number; className?: string }) {
+  const target = clamp100(value);
   const [shown, setShown] = useState(0);
   const from = useRef(0);
   useEffect(() => {
-    const start = from.current;
-    const t0 = performance.now();
+    const start = clamp100(from.current);
     const still = window.matchMedia?.(
       "(prefers-reduced-motion: reduce)",
     ).matches;
+    let t0: number | null = null;
     let raf = 0;
     const tick = (now: number) => {
-      const k = still ? 1 : Math.min(1, (now - t0) / 700);
+      if (t0 === null) t0 = now;
+      const k = still ? 1 : Math.min(1, Math.max(0, (now - t0) / 700));
       const eased = 1 - Math.pow(1 - k, 3);
-      const v = Math.round(start + (value - start) * eased);
+      const v = clamp100(start + (target - start) * eased);
+      from.current = v;
       setShown(v);
       if (k < 1) raf = requestAnimationFrame(tick);
-      else from.current = value;
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [value]);
+  }, [target]);
   return (
     <span className={`relative tabular-nums ${className ?? ""}`}>{shown}%</span>
   );
 }
 
 function Meter({
-  analysis,
+  points,
   onJump,
 }: {
-  analysis: Analysis;
+  points: Point[];
   onJump: (targetId: string, itemId?: string) => void;
 }) {
-  const decisions = decisionsFor(analysis.projectType);
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex h-4 gap-1" role="group" aria-label="Key decisions">
-        {decisions.map((d, k) => {
-          const items = analysis.items.filter((i) => i.decisionKey === d.key);
+        {points.map((d, k) => {
           const target =
-            items.find((i) => i.status === "unclear") ??
-            items.find((i) => i.status === "confirmed") ??
-            items.find((i) => i.status === "missing");
+            d.items.find((i) => i.status === "unclear") ?? d.items[0];
           const state =
-            target?.status === "unclear"
+            d.status === "unclear"
               ? "Unclear"
-              : target?.status === "confirmed"
+              : d.status === "confirmed"
                 ? "Confirmed"
                 : "Missing";
           return (
@@ -425,6 +428,8 @@ function Meter({
 
 function ReviewTab({
   analysis,
+  points,
+  refDate,
   sources,
   selected,
   setSelected,
@@ -433,6 +438,8 @@ function ReviewTab({
   onGoStep,
 }: {
   analysis: Analysis;
+  points: Point[];
+  refDate: Date;
   sources: SourceDoc[];
   selected: string | null;
   setSelected: (id: string) => void;
@@ -440,9 +447,28 @@ function ReviewTab({
   onNext: () => void;
   onGoStep: (k: number) => void;
 }) {
-  const confirmed = analysis.items.filter((i) => i.status === "confirmed");
-  const unclear = analysis.items.filter((i) => i.status === "unclear");
-  const missing = analysis.items.filter((i) => i.status === "missing");
+  // Grouped by point, so the headers match the chips and the score: "simple" and "premium"
+  // are two quotes about one decision (look and feel), shown together and counted once.
+  // Open points follow question order, and their numbers run on from Unclear into Missing,
+  // so "3" here is question 3 on the next screens.
+  const confirmed = points.filter((p) => p.status === "confirmed");
+  const ordered = openInOrder(points);
+  const unclear = ordered.filter((p) => p.status === "unclear");
+  const missing = ordered.filter((p) => p.status === "missing");
+  const open = unclear.length + missing.length;
+  const cards = (group: Point[], from = 1) =>
+    group.map((p, n) => (
+      <PointCards
+        key={p.key}
+        n={n + from}
+        point={p}
+        sources={sources}
+        selected={selected}
+        onSelect={select}
+        onRelabel={relabel}
+        refDate={refDate}
+      />
+    ));
 
   const relabel = (id: string, status: "confirmed" | "unclear" | "remove") => {
     const items =
@@ -491,19 +517,7 @@ function ReviewTab({
           dot="bg-[#1e9e57]"
           empty="Nothing in the request is stated clearly enough to confirm yet."
         >
-          <AnimatePresence initial={false}>
-            {confirmed.map((i, n) => (
-              <ItemCard
-                key={i.id}
-                n={n + 1}
-                item={i}
-                sources={sources}
-                selected={selected === i.id}
-                onSelect={select}
-                onRelabel={relabel}
-              />
-            ))}
-          </AnimatePresence>
+          <AnimatePresence initial={false}>{cards(confirmed)}</AnimatePresence>
         </Group>
         <Group
           id="group-unclear"
@@ -512,19 +526,7 @@ function ReviewTab({
           dot="bg-[#e3a008]"
           empty="No vague wording found."
         >
-          <AnimatePresence initial={false}>
-            {unclear.map((i, n) => (
-              <ItemCard
-                key={i.id}
-                n={n + 1}
-                item={i}
-                sources={sources}
-                selected={selected === i.id}
-                onSelect={select}
-                onRelabel={relabel}
-              />
-            ))}
-          </AnimatePresence>
+          <AnimatePresence initial={false}>{cards(unclear)}</AnimatePresence>
         </Group>
         <Group
           id="group-missing"
@@ -535,35 +537,37 @@ function ReviewTab({
           empty="Every key decision is mentioned."
         >
           <ol className="flex flex-col gap-2">
-            {missing.map((m, n) => (
-              <motion.li
-                layout
-                key={m.id}
-                id={`item-${m.id}`}
-                onClick={() => setSelected(m.id)}
-                className={`flex scroll-mt-24 gap-3 rounded-2xl border-[1.5px] border-dashed px-4 py-3 transition-colors ${
-                  selected === m.id
-                    ? "border-ink bg-white"
-                    : "border-[#b9bcc2] dark:border-[#3d3f46] bg-[#fafaf8] dark:bg-[#141519]"
-                }`}
-              >
-                <Num n={n + 1} tone="missing" />
-                <span>
-                  <span className="block font-semibold">{m.title}</span>
-                  <span className="block text-sm text-ink-2">
-                    Ask: {m.question}
+            {missing.map((p, n) => {
+              const m = p.items[0];
+              const id = m?.id ?? p.key;
+              return (
+                <motion.li
+                  layout
+                  key={p.key}
+                  id={`item-${id}`}
+                  onClick={() => setSelected(id)}
+                  className={`flex scroll-mt-24 gap-3 rounded-2xl border-[1.5px] border-dashed px-4 py-3 transition-colors ${
+                    selected === id
+                      ? "border-ink bg-white"
+                      : "border-[#b9bcc2] dark:border-[#3d3f46] bg-[#fafaf8] dark:bg-[#141519]"
+                  }`}
+                >
+                  <Num n={unclear.length + n + 1} tone="missing" />
+                  <span>
+                    <span className="block font-semibold">{p.label}</span>
+                    <span className="block text-sm text-ink-2">Ask: {p.ask}</span>
                   </span>
-                </span>
-              </motion.li>
-            ))}
+                </motion.li>
+              );
+            })}
           </ol>
         </Group>
         <NextStep
           onGo={onGoStep}
           step={0}
           title={
-            missing.length + unclear.length > 0
-              ? `${missing.length + unclear.length} points still open`
+            open > 0
+              ? `${open} ${open === 1 ? "point" : "points"} still open, ${open === 1 ? "one question" : `${open} questions`} to send`
               : "Everything checks out"
           }
           body="Next, turn the confirmed points into a brief you can edit, print or share."
@@ -598,10 +602,7 @@ function NextStep({
 }) {
   return (
     <motion.section
-      initial={{ opacity: 0, y: 14 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }}
-      className="no-print flex flex-col gap-5 rounded-[26px] border border-line bg-white p-6 sm:p-7"
+      className="reveal no-print flex flex-col gap-5 rounded-[26px] border border-line bg-white p-6 sm:p-7"
     >
       <ol
         className={`grid ${STEPS.length === 3 ? "grid-cols-3" : "grid-cols-2"} gap-2 text-[13px] font-semibold sm:flex sm:items-center`}
@@ -731,6 +732,56 @@ function Group({
   );
 }
 
+/** One point: a single card, or several quotes about the same decision shown (and counted) together. */
+function PointCards({
+  n,
+  point,
+  sources,
+  selected,
+  onSelect,
+  onRelabel,
+  refDate,
+}: {
+  n: number;
+  point: Point;
+  sources: SourceDoc[];
+  selected: string | null;
+  onSelect: (id: string) => void;
+  onRelabel: (id: string, s: "confirmed" | "unclear" | "remove") => void;
+  refDate: Date;
+}) {
+  const card = (i: Item, num: number) => (
+    <ItemCard
+      key={i.id}
+      n={num}
+      item={i}
+      sources={sources}
+      selected={selected === i.id}
+      onSelect={onSelect}
+      onRelabel={onRelabel}
+      refDate={refDate}
+    />
+  );
+  if (point.items.length === 1 && point.tensions.length === 0) return card(point.items[0], n);
+  return (
+    <motion.div
+      layout
+      id={`point-${point.key}`}
+      className="flex scroll-mt-24 flex-col gap-2 rounded-[24px] border border-line bg-white/50 p-2 dark:bg-white/[0.03]"
+    >
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-2 pt-1.5">
+        <Num n={n} tone={point.status === "confirmed" ? "confirmed" : "unclear"} />
+        <span className="text-[17px] font-semibold">{point.label}</span>
+        <span className="text-sm text-ink-3">
+          · {point.items.length} {point.items.length === 1 ? "quote" : "quotes"}
+          {point.tensions.length > 0 && ", pulling in different directions"} · one question
+        </span>
+      </div>
+      {point.items.map((i) => card(i, 0))}
+    </motion.div>
+  );
+}
+
 function ItemCard({
   n,
   item,
@@ -738,22 +789,30 @@ function ItemCard({
   selected,
   onSelect,
   onRelabel,
+  refDate,
 }: {
+  /** 0 inside a group of quotes: the group carries the number. */
   n: number;
   item: Item;
   sources: SourceDoc[];
   selected: boolean;
   onSelect: (id: string) => void;
   onRelabel: (id: string, s: "confirmed" | "unclear" | "remove") => void;
+  refDate: Date;
 }) {
   const ok = item.status === "confirmed";
   const many = sources.length > 1;
+  // What a confirmed deadline or budget means in real terms: "10 din" → a date, "15000" → ₹15,000.
+  const meaning =
+    ok && (item.decisionKey === "deadline" || item.decisionKey === "budget")
+      ? resolvedValue(item.decisionKey, [item.receipt?.quote ?? "", item.title], refDate)?.value
+      : undefined;
   return (
     <motion.div
       layout
       id={`item-${item.id}`}
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
+      initial={{ y: 8 }}
+      animate={{ y: 0 }}
       exit={{ opacity: 0, scale: 0.97 }}
       transition={{ duration: 0.2 }}
       onClick={() => onSelect(item.id)}
@@ -765,7 +824,11 @@ function ItemCard({
     >
       <div className="flex items-start gap-3 py-3 pl-4 pr-2">
         <span className="pt-0.5">
-          <Num n={n} tone={ok ? "confirmed" : "unclear"} />
+          {n > 0 ? (
+            <Num n={n} tone={ok ? "confirmed" : "unclear"} />
+          ) : (
+            <span aria-hidden className={`mx-2 mt-2 block h-2.5 w-2.5 rounded-full ${ok ? "bg-[#1e9e57]" : "bg-[#e3a008]"}`} />
+          )}
         </span>
         <button
           onClick={(e) => {
@@ -784,6 +847,11 @@ function ItemCard({
               </span>
             )}
           </span>
+          {meaning && (
+            <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg bg-ok-bg px-2 py-0.5 text-sm font-semibold text-ok">
+              <ArrowIcon className="h-3.5 w-3.5" /> {meaning}
+            </span>
+          )}
           {item.why && (
             <span className="mt-1 block text-sm leading-relaxed text-ink-2">
               {item.why}
@@ -1008,8 +1076,8 @@ function SourceCard({
 function TensionCard({ t }: { t: Tension }) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
+      initial={{ y: 8 }}
+      animate={{ y: 0 }}
       className="flex gap-3.5 rounded-[22px] border border-[#f2d78a] dark:border-[#5c4a14] bg-[#fff8e1] dark:bg-[#231b05] px-5 py-4"
     >
       <AlertIcon className="mt-0.5 h-5 w-5 shrink-0 text-warn" />
@@ -1276,7 +1344,7 @@ function QuestionsTab({
           Ask the client
         </h2>
         <span className="text-sm text-[#b8bbc2]">
-          most important first · edit, then send below
+          numbered as in the review · edit, then send below
         </span>
       </div>
       {questions.length === 0 && (
@@ -1290,8 +1358,8 @@ function QuestionsTab({
             <motion.li
               layout
               key={q.id}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial={{ y: 8 }}
+              animate={{ y: 0 }}
               exit={{ opacity: 0, x: -20 }}
               className="flex gap-3 rounded-2xl bg-[#1e1f23] p-3.5"
             >

@@ -1,4 +1,5 @@
 import * as chrono from "chrono-node";
+import { resolveDeadline } from "./values";
 import {
   BUDGET_PATTERN,
   CONTENT_OWNER_PATTERN,
@@ -111,7 +112,11 @@ export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate =
   const fd = festival ? festivalDate(festival.quote, refDate) : null;
   if (festival && fd) items.push(item("confirmed", "deadline", `Deadline: before ${fd.festival} (${formatFestival(fd)})`, festival));
   const hinglishDeadline = festival && fd ? null : firstMatch(sources, HINGLISH_DEADLINE_PATTERN);
-  if (hinglishDeadline) items.push(item("confirmed", "deadline", `Time given: ${hinglishDeadline.quote}`, hinglishDeadline));
+  if (hinglishDeadline) {
+    // "10 din me" → "Deadline: within 10 days, by Tue, 22 Dec 2026"; the receipt keeps the client's words.
+    const real = resolveDeadline(hinglishDeadline.quote, refDate);
+    items.push(item("confirmed", "deadline", real ? `Deadline: ${real.label.charAt(0).toLowerCase()}${real.label.slice(1)}` : `Time given: ${hinglishDeadline.quote}`, hinglishDeadline));
+  }
 
   for (const doc of sources) {
     if (hinglishDeadline || (festival && fd)) break;
