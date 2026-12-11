@@ -80,3 +80,20 @@ export const PrintIcon = ({ className }: P) => (
     <path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z" />
   </svg>
 );
+export const MicIcon = ({ className }: P) => (
+  <svg viewBox="0 0 24 24" className={className} {...base}>
+    <rect x="9" y="3" width="6" height="11" rx="3" />
+    <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+  </svg>
+);
+export const PlayIcon = ({ className }: P) => (
+  <svg viewBox="0 0 24 24" className={className} {...base}>
+    <path d="M8 5.5v13l11-6.5z" fill="currentColor" />
+  </svg>
+);
+export const MailIcon = ({ className }: P) => (
+  <svg viewBox="0 0 24 24" className={className} {...base}>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="m4 7 8 6 8-6" />
+  </svg>
+);

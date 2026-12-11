@@ -1,8 +1,8 @@
 /**
- * Features held back for a later round. The code stays in the repo and
- * keeps its tests; flip a flag to bring the feature back.
+ * Feature switches. Round 3 turned the work plan back on; flip a flag to
+ * hold a feature back again (its code and tests stay in the repo).
  */
 export const FEATURES = {
-  /** Build Timeline: the Plan step after Questions (next round). */
-  plan: false,
+  /** Build plan: the Plan step after Questions. */
+  plan: true,
 } as const;

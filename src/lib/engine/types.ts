@@ -1,4 +1,4 @@
-export type SourceKind = "text" | "pdf" | "image" | "docx" | "txt";
+export type SourceKind = "text" | "pdf" | "image" | "docx" | "txt" | "audio";
 
 export interface SourcePage {
   page: number;
@@ -12,6 +12,10 @@ export interface SourceDoc {
   kind: SourceKind;
   text: string;
   pages?: SourcePage[];
+  /** Voice notes: when each stretch of the transcript was said (seconds), and the recording itself, kept only in this browser. */
+  segments?: { start: number; end: number; text: string }[];
+  audio?: Blob;
+  duration?: number;
 }
 
 export type Status = "confirmed" | "unclear" | "missing";

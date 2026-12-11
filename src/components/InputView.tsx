@@ -15,6 +15,7 @@ import type { Draft } from "@/lib/drafts";
 import { ACCEPT, MAX_FILES } from "@/lib/extract";
 import { cleanWhatsApp } from "@/lib/whatsapp";
 import { Hero, HeroBackdrop, Intro } from "./Hero";
+import { Recorder } from "./Recorder";
 import type { SourceDoc, SourceKind } from "@/lib/engine/types";
 import {
   ArrowIcon,
@@ -23,6 +24,7 @@ import {
   FileIcon,
   ImageIcon,
   LockIcon,
+  MicIcon,
   PaperclipIcon,
   ReceiptIcon,
   TrashIcon,
@@ -299,7 +301,7 @@ export function InputView(props: {
                   )
                     submit();
                 }}
-                placeholder="Paste a client message, email or WhatsApp chat… or drop screenshots, PDFs and Word files here."
+                placeholder="Paste a client message, email or WhatsApp chat… or drop screenshots, PDFs, Word files and voice notes here."
                 className="block min-h-[160px] w-full resize-y bg-transparent px-5 pb-4 pt-2 text-lg leading-relaxed text-ink caret-[#b07d00] outline-none placeholder:text-[#9a8a55] dark:placeholder:text-[#9a8f6a] focus-visible:outline-none sm:text-xl"
               />
               {(note || props.text.length >= MAX_TEXT) && (
@@ -343,6 +345,8 @@ export function InputView(props: {
                     <span className="relative flex items-center gap-2">
                       {f.kind === "image" ? (
                         <ImageIcon className="h-4 w-4 shrink-0" />
+                      ) : f.kind === "audio" ? (
+                        <MicIcon className="h-4 w-4 shrink-0" />
                       ) : (
                         <FileIcon className="h-4 w-4 shrink-0" />
                       )}
@@ -354,7 +358,9 @@ export function InputView(props: {
                           ? f.message || "Reading…"
                           : f.status === "error"
                             ? f.message
-                            : `${f.source?.text.length ?? 0} chars`}
+                            : f.kind === "audio"
+                              ? "transcribed"
+                              : `${f.source?.text.length ?? 0} chars`}
                       </span>
                       {f.status === "ready" && (
                         <CheckIcon className="h-3.5 w-3.5 text-ok" />
@@ -394,8 +400,14 @@ export function InputView(props: {
                 <PaperclipIcon className="h-4 w-4" />
                 Attach files
               </button>
+              <Recorder
+                onAudio={(f) => props.onAddFiles([f])}
+                onError={setNote}
+                disabled={props.files.length >= MAX_FILES}
+              />
               <span className="text-xs text-ink-3">
-                Screenshots, PDF, Word, .txt · {props.files.length}/{MAX_FILES}
+                Screenshots, PDF, Word, .txt, voice notes ·{" "}
+                {props.files.length}/{MAX_FILES}
               </span>
             </div>
             <motion.button
@@ -596,7 +608,7 @@ function Steps() {
         <StepCard
           n="1"
           title="Paste anything"
-          body="A WhatsApp chat, an email, screenshots, a PDF or a Word file. English or Hinglish."
+          body="A WhatsApp chat, an email, a voice note, screenshots, a PDF or a Word file. English or Hinglish."
         >
           <div className="flex flex-wrap gap-1.5">
             {["WhatsApp chat", "Screenshot", "PDF", "Word", "Hinglish"].map(

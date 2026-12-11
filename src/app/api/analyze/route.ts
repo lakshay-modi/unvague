@@ -3,22 +3,9 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { buildPrompt, runModel } from "@/lib/ai/run";
 import { MAX_TOTAL_CHARS, requestSchema } from "@/lib/ai/schema";
 import type { AiResult } from "@/lib/engine/analyze";
-
-/** Accept the documented name and the name used in the Vercel dashboard. */
-const groqKey = () => process.env.GROQ_API_KEY || process.env.Groq_API || process.env.GROQ_API || undefined;
+import { clientIp, cloudflareOn, groqKey, rateLimited } from "@/lib/server/ratelimit";
 
 export const maxDuration = 60;
-
-// Best-effort per-instance rate limit: 8 reviews per minute per IP.
-const hits = new Map<string, number[]>();
-function rateLimited(ip: string): boolean {
-  const now = Date.now();
-  const recent = (hits.get(ip) ?? []).filter((t) => now - t < 60_000);
-  recent.push(now);
-  hits.set(ip, recent);
-  if (hits.size > 5000) hits.clear();
-  return recent.length > 8;
-}
 
 type Attempt = { name: string; run: () => Promise<AiResult> };
 
@@ -34,7 +21,7 @@ function attempts(prompt: string): Attempt[] {
       list.push({ name: `groq:${m}`, run: () => runModel(groq(m), prompt, { groq: { structuredOutputs: true, reasoningEffort: "low" } }) });
     }
   }
-  if (process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN) {
+  if (cloudflareOn()) {
     const cf = createOpenAICompatible({
       name: "cloudflare",
       baseURL: `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/ai/v1`,
@@ -52,7 +39,7 @@ export async function GET() {
   // Names only, so each fallback can be health-checked.
   const providers = [
     ...(groqKey() ? ["groq"] : []),
-    ...(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN ? ["cloudflare"] : []),
+    ...(cloudflareOn() ? ["cloudflare"] : []),
   ];
   return Response.json({ ai: providers.length > 0, providers });
 }
@@ -79,8 +66,8 @@ export async function POST(req: Request) {
   }
 
   // Only requests that will actually use the free AI quota count toward the per-minute limit.
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  if (rateLimited(ip)) {
+  // Best-effort per-instance rate limit: 8 reviews per minute per IP.
+  if (rateLimited("analyze", clientIp(req), 8)) {
     return Response.json({ error: "rate_limited", message: "Too many reviews in a minute. Read by rules only for now." }, { status: 429 });
   }
 

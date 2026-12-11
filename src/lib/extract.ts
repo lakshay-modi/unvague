@@ -2,15 +2,17 @@
 import { cleanWhatsApp } from "./whatsapp";
 
 import type { SourceDoc, SourceKind, SourcePage } from "./engine/types";
+import { AUDIO_ACCEPT, isAudio, MAX_AUDIO_BYTES, readSegments } from "./transcript";
 
 export const MAX_FILES = 5;
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
-export const ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp,.docx,.txt,.md,image/*,application/pdf";
+export const ACCEPT = `.pdf,.png,.jpg,.jpeg,.webp,.docx,.txt,.md,image/*,application/pdf,${AUDIO_ACCEPT}`;
 
 export function kindOf(file: File): SourceKind | null {
   const n = file.name.toLowerCase();
   if (file.type === "application/pdf" || n.endsWith(".pdf")) return "pdf";
   if (file.type.startsWith("image/") || /\.(png|jpe?g|webp|bmp|gif)$/.test(n)) return "image";
+  if (isAudio(n, file.type)) return "audio";
   if (n.endsWith(".docx")) return "docx";
   if (file.type.startsWith("text/") || /\.(txt|md|csv)$/.test(n)) return "txt";
   return null;
@@ -74,9 +76,33 @@ async function extractDocx(file: File): Promise<string> {
   return String(result.value).replace(/\n{3,}/g, "\n\n").trim();
 }
 
+/**
+ * Voice note → transcript with timings. The audio goes to our server only to be passed to the
+ * speech service; it is never stored there. The recording stays in this browser for replay.
+ */
+async function transcribe(file: File, onProgress?: Progress): Promise<Pick<SourceDoc, "text" | "segments" | "duration">> {
+  onProgress?.("Listening to the voice note");
+  const form = new FormData();
+  form.append("file", file, file.name);
+  let res: Response;
+  try {
+    res = await fetch("/api/transcribe", { method: "POST", body: form });
+  } catch {
+    throw new Error("Couldn’t reach the speech service. Type or paste the message instead.");
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.message || "Couldn’t read this voice note. Type or paste the message instead.");
+  const { text, segments, duration } = readSegments(data);
+  return { text, segments, duration };
+}
+
 export async function extractFile(file: File, id: string, onProgress?: Progress): Promise<SourceDoc> {
   const kind = kindOf(file);
-  if (!kind) throw new Error("This file type is not supported. Use PDF, image, Word (.docx) or text files.");
+  if (!kind) throw new Error("This file type is not supported. Use PDF, image, Word (.docx), text or audio files.");
+  if (kind === "audio") {
+    if (file.size > MAX_AUDIO_BYTES) throw new Error("Voice notes can be up to 4 MB.");
+    return { id, name: file.name, kind, audio: file, ...(await transcribe(file, onProgress)) };
+  }
   if (file.size > MAX_FILE_BYTES) throw new Error("This file is larger than 10 MB.");
   if (kind === "pdf") {
     const { text, pages } = await extractPdf(file, onProgress);

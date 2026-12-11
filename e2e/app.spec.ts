@@ -110,9 +110,16 @@ test("paste → review → brief → questions, rules only", async ({ page }) =>
   await expect(page.getByRole("listitem").first()).toBeVisible();
   await expectNoSeriousA11yIssues(page);
 
-  // Copy works, with or without the Clipboard API.
-  await page.getByRole("button", { name: "Copy for WhatsApp" }).click();
-  await expect(page.getByRole("status")).toHaveText("Copied for WhatsApp");
+  // Ready-to-send reply: template first, copy works with or without the Clipboard API.
+  await expect(
+    page.getByRole("heading", { name: "Ready-to-send reply" }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Message to send")).toHaveValue(/^Hi!/);
+  await page.getByLabel("Client’s name").fill("Priya");
+  await page.getByLabel("Your name").fill("Asha");
+  await expect(page.getByLabel("Message to send")).toHaveValue(/^Hi Priya![\s\S]*Asha$/);
+  await page.getByRole("button", { name: "Copy message" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Message copied" })).toBeVisible();
   await page.waitForTimeout(2400);
   await page.evaluate(() =>
     Object.defineProperty(navigator, "clipboard", {
@@ -120,8 +127,52 @@ test("paste → review → brief → questions, rules only", async ({ page }) =>
       configurable: true,
     }),
   );
-  await page.getByRole("button", { name: "Copy for email" }).click();
-  await expect(page.getByRole("status")).toHaveText("Copied for email");
+  await page.getByRole("radio", { name: "Email" }).click();
+  await expect(page.getByLabel("Message to send")).toHaveValue(/^Dear Priya,/);
+  await expect(page.getByRole("link", { name: "Open in mail app" })).toHaveAttribute("href", /^mailto:\?subject=/);
+  await page.getByRole("button", { name: "Copy email" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Email copied" })).toBeVisible();
+  await expectNoSeriousA11yIssues(page);
+});
+
+test("ready-to-send reply: a checked AI draft is used, an unsupported claim falls back to the template", async ({
+  page,
+}) => {
+  let promise = false;
+  await page.route("**/api/reply", (route) => {
+    const body = route.request().postDataJSON() as { questions: string[] };
+    route.fulfill({
+      json: {
+        reply: {
+          subject: "Quick questions",
+          opening: "Thanks a lot for the details!",
+          questions: body.questions.map((q) => `Could you tell me: ${q}`),
+          nextStep: promise ? "I will deliver it in 3 days for 5000." : "Once you reply I’ll share the brief.",
+        },
+      },
+    });
+  });
+  await page.goto("/");
+  await page
+    .getByLabel("Client request")
+    .fill("Need a logo for my bakery by 20 December.");
+  await page.getByRole("button", { name: "Review request" }).click();
+  await expect(page.getByText("in the request").first()).toBeVisible({
+    timeout: 30_000,
+  });
+  await page
+    .getByRole("button", { name: "Build the brief", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Go to questions", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Write it with AI" }).click();
+  await expect(page.getByText("Written by AI, checked by code")).toBeVisible();
+  await expect(page.getByLabel("Message to send")).toHaveValue(/Thanks a lot for the details!/);
+  promise = true;
+  await page.getByRole("button", { name: "Write it again" }).click();
+  await expect(page.getByText(/mentioned something that isn’t in the brief/)).toBeVisible();
+  await expect(page.getByLabel("Message to send")).not.toHaveValue(/3 days/);
 });
 
 test("no tab switcher at the top; progress pills navigate", async ({
@@ -349,6 +400,8 @@ test("no screen scrolls sideways, even with a long draft title", async ({
     .getByRole("button", { name: "Go to questions", exact: true })
     .click();
   await fits();
+  await page.getByRole("button", { name: "Go to Plan", exact: true }).click();
+  await fits();
   await page.getByRole("button", { name: "New request" }).first().click();
   await expect(
     page.getByRole("button", { name: /Delete draft/ }),
@@ -385,8 +438,7 @@ test("sample projects load into the drafts and open", async ({ page }) => {
   ).toBeVisible();
 });
 
-// Build Timeline is held back for the next round (FEATURES.plan).
-test.skip("build timeline: plan, fit check, blockers and calendar export", async ({
+test("build plan: plan, fit check, blockers and calendar export", async ({
   page,
 }) => {
   await page.goto("/");

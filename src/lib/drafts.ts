@@ -1,6 +1,7 @@
 "use client";
 
 import type { PlanSettings } from "./plan";
+import type { AiReply, ReplyLang, ReplyStyle } from "./reply";
 import { createStore, del, entries, get, set } from "idb-keyval";
 import type { Brief } from "./engine/brief";
 import type { Analysis, Question, SourceDoc } from "./engine/types";
@@ -16,6 +17,16 @@ export interface Draft {
   questions: Question[];
   /** Build Timeline settings (start date, hours per week, edited hours). */
   plan?: PlanSettings;
+  /** Ready-to-send reply: the client's name and the last draft per style. */
+  reply?: ReplyState;
+}
+
+export interface ReplyState {
+  clientName?: string;
+  style?: ReplyStyle;
+  lang?: ReplyLang;
+  /** Per style: the AI's checked parts (names are added live), or the text as the user edited it. */
+  drafts?: Partial<Record<ReplyStyle, { by: "ai" | "edited"; parts?: AiReply; text?: string; subject?: string; basis: string }>>;
 }
 
 let store: ReturnType<typeof createStore> | null = null;

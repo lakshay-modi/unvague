@@ -1,7 +1,29 @@
 "use client";
 
+import { useEffect, useMemo } from "react";
 import type { SourceDoc } from "@/lib/engine/types";
+import { formatTime } from "@/lib/transcript";
 import { ArrowIcon } from "./icons";
+
+/** A player for a voice note kept in this browser. */
+export function AudioPlayer({ source, className = "" }: { source: SourceDoc; className?: string }) {
+  const url = useMemo(
+    () => (source.audio && typeof window !== "undefined" ? URL.createObjectURL(source.audio) : null),
+    [source.audio],
+  );
+  useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url]);
+  if (!url) return null;
+  return (
+    <audio
+      id={`audio-${source.id}`}
+      controls
+      preload="metadata"
+      src={url}
+      aria-label={`Recording: ${source.name}`}
+      className={`h-10 w-full ${className}`}
+    />
+  );
+}
 
 export function ConfirmView({
   sources,
@@ -25,8 +47,9 @@ export function ConfirmView({
           Check the text we read
         </h1>
         <p className="mt-2 max-w-2xl text-ink-2">
-          Reading screenshots and scans can make mistakes. Fix anything that
-          looks wrong: every receipt will be checked against this text.
+          Reading screenshots, scans and voice notes can make mistakes. Fix
+          anything that looks wrong: every receipt will be checked against this
+          text.
         </p>
       </div>
       {sources.map((s) => (
@@ -39,9 +62,20 @@ export function ConfirmView({
               {s.name}
             </label>
             <span className="font-mono text-xs text-ink-3">
-              {s.text.length} chars
+              {s.kind === "audio"
+                ? `transcript${s.duration ? ` · ${formatTime(s.duration)}` : ""}`
+                : `${s.text.length} chars`}
             </span>
           </div>
+          {s.kind === "audio" && (
+            <>
+              <AudioPlayer source={s} className="mb-2" />
+              <p className="mb-2 text-sm text-ink-2">
+                Written out by a speech service. Play it back and fix any word
+                it misheard.
+              </p>
+            </>
+          )}
           <textarea
             id={`src-${s.id}`}
             value={s.text}
@@ -50,7 +84,9 @@ export function ConfirmView({
           />
           {s.text.trim().length === 0 && (
             <p className="mt-2 text-sm text-warn">
-              No text was found in this file. Type what it says, or remove it.
+              {s.kind === "audio"
+                ? "No speech was found. Type what the client said, or remove it."
+                : "No text was found in this file. Type what it says, or remove it."}
             </p>
           )}
         </section>

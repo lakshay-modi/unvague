@@ -8,7 +8,6 @@ import {
   buildBrief,
   briefToText,
   isInChecklist,
-  questionsToText,
   sourceLabel,
   type Brief,
   type BriefField,
@@ -23,17 +22,29 @@ import type {
 } from "@/lib/engine/types";
 import type { Draft } from "@/lib/drafts";
 import { FieldEditor } from "./FieldEditor";
+import { AudioPlayer } from "./ConfirmView";
+import { ReplyPanel } from "./ReplyPanel";
+import { formatTime, timeAt } from "@/lib/transcript";
 import { PlanTab } from "./PlanTab";
 import { FEATURES } from "@/lib/features";
 import {
   AlertIcon,
   ArrowIcon,
-  ChatIcon,
   CheckIcon,
   CopyIcon,
+  PlayIcon,
   PrintIcon,
   XIcon,
 } from "./icons";
+
+/** Play a voice note from the moment a quote was said. */
+function playAt(sourceId: string, seconds: number) {
+  const el = document.getElementById(`audio-${sourceId}`) as HTMLAudioElement | null;
+  if (!el) return;
+  el.currentTime = Math.max(0, seconds - 0.3);
+  void el.play().catch(() => {});
+  el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
 
 type Tab = "review" | "brief" | "questions" | "plan";
 
@@ -241,9 +252,15 @@ export function ReviewView({
               <QuestionsTab
                 questions={questions}
                 onQuestions={(q) => onChange({ ...draft, questions: q })}
-                copy={copy}
-                copied={toast}
               />
+              {questions.length > 0 && (
+                <ReplyPanel
+                  draft={draft}
+                  onReply={(reply) => onChange({ ...draft, reply })}
+                  copy={copy}
+                  copied={toast}
+                />
+              )}
               <NextStep
                 onGo={onGoStep}
                 step={2}
@@ -837,6 +854,24 @@ function ItemCard({
             )}
             <CheckIcon className="h-3 w-3" /> in the request
           </span>
+          {(() => {
+            const r = item.receipt;
+            const src = sources.find((x) => x.id === r.sourceId);
+            const t = src?.kind === "audio" && src.audio ? timeAt(src.text, src.segments, r.start) : null;
+            return t === null ? null : (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  playAt(r.sourceId, t);
+                }}
+                aria-label={`Play the voice note from ${formatTime(t)}`}
+                className="flex min-h-8 items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 font-mono text-[12px] text-ink-2 hover:border-ink hover:text-ink"
+              >
+                <PlayIcon className="h-3 w-3" /> said at {formatTime(t)}
+              </button>
+            );
+          })()}
         </div>
       )}
     </motion.div>
@@ -904,12 +939,17 @@ function SourceCard({
     >
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-3">
-          {source.kind === "text" ? "What the client said" : source.name}
+          {source.kind === "text"
+            ? "What the client said"
+            : source.kind === "audio"
+              ? `Voice note · ${source.name}`
+              : source.name}
         </h2>
         <span className="font-mono text-xs text-ink-3">
-          original · unedited
+          {source.kind === "audio" ? "transcript · checked by you" : "original · unedited"}
         </span>
       </div>
+      {source.kind === "audio" && <AudioPlayer source={source} className="mb-3" />}
       <p className="max-h-[60vh] overflow-auto whitespace-pre-wrap text-[19px] leading-[1.75]">
         {segments.map((s, k) =>
           s.id ? (
@@ -1216,15 +1256,10 @@ const PRIORITY_STYLE: Record<Question["priority"], [string, string]> = {
 function QuestionsTab({
   questions,
   onQuestions,
-  copy,
-  copied,
 }: {
   questions: Question[];
   onQuestions: (q: Question[]) => void;
-  copy: (t: string, label: string) => void;
-  copied: string | null;
 }) {
-  const wa = `https://wa.me/?text=${encodeURIComponent(questionsToText(questions, "whatsapp"))}`;
   return (
     <section className="panel flex flex-col gap-4 rounded-[28px] bg-ink p-6 text-white sm:p-8">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -1232,7 +1267,7 @@ function QuestionsTab({
           Ask the client
         </h2>
         <span className="text-sm text-[#b8bbc2]">
-          most important first · edit before sending
+          most important first · edit, then send below
         </span>
       </div>
       {questions.length === 0 && (
@@ -1295,47 +1330,6 @@ function QuestionsTab({
           ))}
         </AnimatePresence>
       </ol>
-      {questions.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() =>
-              copy(
-                questionsToText(questions, "whatsapp"),
-                "Copied for WhatsApp",
-              )
-            }
-            className="flex min-h-12 w-full items-center justify-center sm:w-auto gap-2 rounded-2xl bg-lime px-5 font-semibold text-ink"
-          >
-            {copied === "Copied for WhatsApp" ? (
-              <CheckIcon className="h-4 w-4" />
-            ) : (
-              <CopyIcon className="h-4 w-4" />
-            )}
-            {copied === "Copied for WhatsApp" ? "Copied" : "Copy for WhatsApp"}
-          </button>
-          <button
-            onClick={() =>
-              copy(questionsToText(questions, "email"), "Copied for email")
-            }
-            className="flex min-h-12 w-full items-center justify-center sm:w-auto gap-2 rounded-2xl border border-[#3a3b40] px-5 font-medium"
-          >
-            {copied === "Copied for email" ? (
-              <CheckIcon className="h-4 w-4" />
-            ) : (
-              <CopyIcon className="h-4 w-4" />
-            )}
-            {copied === "Copied for email" ? "Copied" : "Copy for email"}
-          </button>
-          <a
-            href={wa}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex min-h-12 w-full items-center justify-center sm:w-auto gap-2 rounded-2xl border border-[#3a3b40] px-5 font-medium"
-          >
-            <ChatIcon className="h-4 w-4" /> Open in WhatsApp
-          </a>
-        </div>
-      )}
     </section>
   );
 }

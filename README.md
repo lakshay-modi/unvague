@@ -8,12 +8,14 @@ Built by Team O(1) (Lakshay Modi) for CodeCrafters India 2026, during the offici
 
 ## What it does
 
-- Paste text and attach up to 5 files: screenshots, PDFs, Word (.docx) or text files. Text is extracted in the browser and shown to you to check.
+- Paste text and attach up to 5 files: screenshots, PDFs, Word (.docx), text files or **voice notes** (WhatsApp .opus, .m4a, .mp3, .wav, or record one in the browser). Text is extracted and shown to you to check.
+- Voice notes are written out by Whisper, line by line with timings; every receipt from a voice note has a **said at 0:42** button that replays that moment.
 - Every point is labelled **Confirmed**, **Unclear** or **Missing**. Confirmed and Unclear points quote the client; the quote checker drops any point whose quote is not in the request.
 - Vague words ("modern", "quickly", "simple") and missing decisions (pages, budget, deadline, content owner…) are flagged per project type.
 - Phrases that pull against each other ("simple" + "online booking") are called out.
 - The editable brief is built only from Confirmed points; the rest reads *To be confirmed*.
-- A prioritised list of questions, ready to copy for WhatsApp or email.
+- A prioritised list of questions, and a **ready-to-send reply**: a short, friendly WhatsApp message (in Hinglish if the client wrote in Hinglish) or a formal email with subject, recap of confirmed points and your sign-off. Code checks that every price, date and number in the AI's words is already in the brief; otherwise a clean template is used and the screen says so.
+- A **work plan** from the confirmed brief: phases, your hours per week, dated bars, a fit check against a confirmed deadline, open decisions listed as blocked with their question number, copy or export to a calendar (.ics).
 - Drafts are saved only in your browser (IndexedDB). No accounts, no database. Deleted drafts can be restored with Undo.
 - Tap any segment of the clarity meter to jump to that point; points are numbered in each group.
 - Light and dark themes (follows your device, remembers your choice).
@@ -27,6 +29,9 @@ Built by Team O(1) (Lakshay Modi) for CodeCrafters India 2026, during the offici
 3. `/api/analyze` asks an open model on Groq (free tier) for confirmed and unclear points with exact quotes, using a Zod schema via the Vercel AI SDK. Cloudflare Workers AI is the fallback.
 4. In the browser, the rules engine adds vague-word flags, checklist gaps and tensions, and the **quote checker** verifies every AI quote against the original text.
 5. If no AI is available, Unvague still works on rules alone.
+6. `/api/transcribe` passes a voice note to Whisper on Groq (`whisper-large-v3`, then `whisper-large-v3-turbo`), then Cloudflare Workers AI's Whisper. Audio is never stored on the server; the recording stays in the browser for replay.
+7. `/api/reply` lets the AI write only the opening line, the next step and the wording of the questions. Code adds the greeting, recap and sign-off and checks the draft again in the browser before showing it.
+8. The work plan is computed in the browser from a phase template per project type; no AI call.
 
 The home page loads about 237 KB of JavaScript (gzip); the review screens, the TipTap editor and the analysis engine load on demand.
 
@@ -47,13 +52,15 @@ npm test
 | `GROQ_MODELS` | No | Comma list, default `openai/gpt-oss-120b,openai/gpt-oss-20b` |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | No | Free Workers AI fallback |
 | `CLOUDFLARE_MODEL` | No | Default `@cf/meta/llama-3.3-70b-instruct-fp8-fast` |
+| `GROQ_WHISPER_MODELS` | No | Comma list, default `whisper-large-v3,whisper-large-v3-turbo` |
+| `CLOUDFLARE_WHISPER_MODEL` | No | Default `@cf/openai/whisper-large-v3-turbo` |
 
 ## Quality checks
 
 Every push to `main` runs [CI](.github/workflows/ci.yml): type-check, lint, unit tests, the evaluation script, a production build, and Playwright end-to-end tests with axe-core accessibility checks on desktop and mobile. Dependabot keeps dependencies current.
 
 ```bash
-npm test        # engine, quote checker, masking, mocked-AI tests
+npm test        # engine, quote checker, masking, mocked-AI, work plan, transcript and reply-check tests
 npm run eval    # scores eval/heldout.json and eval/requests.json, writes src/data/eval-results.json
 npm run e2e     # Playwright + axe (set PW_CHROMIUM to use a preinstalled Chromium)
 ```

@@ -229,8 +229,8 @@ const ROWS: {
     you: [null, "Depends on the day"],
   },
   {
-    label: "Ranked questions ready for WhatsApp",
-    us: "One tap to copy",
+    label: "Ranked questions ready for WhatsApp or email",
+    us: "A checked draft, one tap to send",
     gpt: [null, "With the right prompt"],
     you: [false, "Written by hand"],
   },
@@ -289,7 +289,7 @@ export function Proof() {
     {
       value: "71",
       label: "automated tests on every change",
-      how: "36 unit tests + 35 browser test runs on desktop and phone, with accessibility checks, run by GitHub Actions",
+      how: "45 unit tests + 43 browser test runs on desktop and phone, with accessibility checks, run by GitHub Actions",
     },
     {
       value: "0",
@@ -405,7 +405,7 @@ export function Proof() {
 const STAGES: { name: string; what: string; out: React.ReactNode }[] = [
   {
     name: "Read",
-    what: "Text is used as is, and WhatsApp chats are stripped of timestamps and names. Screenshots are read with on-device OCR, PDFs and Word files in your browser.",
+    what: "Text is used as is, and WhatsApp chats are stripped of timestamps and names. Screenshots are read with on-device OCR, PDFs and Word files in your browser, and voice notes are written out line by line with their times.",
     out: (
       <code>
         Hi! We need a modern website for our café, quickly. Contact ravi@cafe.in
@@ -449,8 +449,13 @@ const STAGES: { name: string; what: string; out: React.ReactNode }[] = [
   },
   {
     name: "Brief & questions",
-    what: "The brief is filled only from Confirmed points. Everything else becomes a ranked question ready for WhatsApp.",
+    what: "The brief is filled only from Confirmed points. Everything else becomes a ranked question, drafted as a WhatsApp message or a formal email ready to send.",
     out: <code>1. By what exact date do you need it? (from “quickly”)</code>,
+  },
+  {
+    name: "Plan",
+    what: "Confirmed deliverables become a dated work plan with a deadline fit check. Unanswered items stay blocked, never guessed.",
+    out: <code>51 h · finishes 24 Dec · fits the 20 Jan deadline</code>,
   },
 ];
 
@@ -467,7 +472,7 @@ export function UnderTheHood() {
         kicker="Under the hood"
         title={
           <span id="hood-title">
-            Six steps, and every one leaves a trail.
+            Seven steps, and every one leaves a trail.
           </span>
         }
         sub="Tap a step to see what it does to a real message."
@@ -566,7 +571,7 @@ const PEOPLE = [
   {
     who: "Students doing client work",
     pain: "First real projects, no template for what to ask, and Hinglish messages.",
-    gets: "A checklist per project type, so nothing basic gets missed, plus Hinglish messages read properly.",
+    gets: "A checklist per project type, so nothing basic gets missed, plus a work plan that fits the deadline.",
   },
 ];
 

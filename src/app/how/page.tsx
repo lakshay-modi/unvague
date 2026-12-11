@@ -78,7 +78,7 @@ export default function HowPage() {
           {[
             [
               "Read",
-              "Pasted text is used as is. Screenshots go through on-device OCR (English and Hindi); PDFs and Word files are read in the browser. You can fix the extracted text before review.",
+              "Pasted text is used as is. Screenshots go through on-device OCR (English and Hindi); PDFs and Word files are read in the browser. Voice notes are written out by Whisper, with the time of every line. You can fix the extracted text before review.",
             ],
             [
               "Mask",
@@ -98,7 +98,7 @@ export default function HowPage() {
             ],
             [
               "Build",
-              "The brief is filled only from Confirmed points. Everything else becomes To be confirmed, and the open points become ranked questions to send the client.",
+              "The brief is filled only from Confirmed points. Everything else becomes To be confirmed, and the open points become ranked questions, drafted as a ready-to-send WhatsApp message or formal email. Confirmed deliverables become a dated work plan.",
             ],
           ].map(([t, body], i) => (
             <li
