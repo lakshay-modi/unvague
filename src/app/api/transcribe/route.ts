@@ -10,7 +10,7 @@ type Attempt = { name: string; run: (file: File) => Promise<Result> };
  * Whisper reads Hindi and English. A short prompt in romanised Hinglish nudges it to keep
  * mixed speech in Latin script, which is how clients type and what the rules engine reads.
  */
-const HINT = "Hi, mujhe ek website chahiye. Budget 15000 hai, 10 din me chahiye, Diwali se pehle.";
+const HINT = "Hello, I need a website. Mujhe ek website chahiye, budget 15000, 10 din me chahiye, Diwali se pehle.";
 
 function attempts(): Attempt[] {
   const list: Attempt[] = [];
@@ -28,6 +28,9 @@ function attempts(): Attempt[] {
           form.append("file", file, file.name);
           form.append("model", model);
           form.append("response_format", "verbose_json");
+          // Word timings let long segments be split into sentences, each with its own time.
+          form.append("timestamp_granularities[]", "word");
+          form.append("timestamp_granularities[]", "segment");
           form.append("temperature", "0");
           form.append("prompt", HINT);
           const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {

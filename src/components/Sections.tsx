@@ -289,7 +289,7 @@ export function Proof() {
     {
       value: "71",
       label: "automated tests on every change",
-      how: "45 unit tests + 43 browser test runs on desktop and phone, with accessibility checks, run by GitHub Actions",
+      how: "46 unit tests + 43 browser test runs on desktop and phone, with accessibility checks, run by GitHub Actions",
     },
     {
       value: "0",

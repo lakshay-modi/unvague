@@ -49,6 +49,30 @@ describe("voice notes", () => {
     expect(cf.duration).toBe(2);
   });
 
+  it("splits a long segment into sentences at their first word, for Groq and Cloudflare shapes", () => {
+    const text = " Hi, I need a website for my bakery. It should have a menu. My budget is 15000 rupees.";
+    const words = [
+      ["Hi", 0.0], ["I", 0.6], ["need", 0.8], ["a", 1.0], ["website", 1.1], ["for", 1.6], ["my", 1.8], ["bakery", 2.0],
+      ["It", 3.1], ["should", 3.3], ["have", 3.6], ["a", 3.8], ["menu", 4.0],
+      ["My", 5.2], ["budget", 5.5], ["is", 5.9], ["15000", 6.1], ["rupees", 6.8],
+    ].map(([word, start]) => ({ word, start, end: (start as number) + 0.2 }));
+    const groq = readSegments({ text, duration: 7.4, segments: [{ start: 0, end: 7.4, text }], words });
+    expect(groq.segments.map((x) => x.start)).toEqual([0, 3.1, 5.2]);
+    expect(groq.text).toBe("Hi, I need a website for my bakery.\nIt should have a menu.\nMy budget is 15000 rupees.");
+    expect(timeAt(groq.text, groq.segments, groq.text.indexOf("15000"))).toBe(5.2);
+
+    const cf = readSegments({ text, segments: [{ start: 0, end: 7.4, text, words: words.map((w) => ({ ...w, word: ` ${w.word}` })) }] });
+    expect(cf.segments.map((x) => x.start)).toEqual([0, 3.1, 5.2]);
+
+    // A sentence whose first word has no timing stays with the one before it.
+    const gap = readSegments({ text, segments: [{ start: 0, end: 7.4, text }], words: words.filter((w) => w.word !== "It") });
+    expect(gap.segments.map((x) => x.start)).toEqual([0, 5.2]);
+    expect(gap.segments[0].text).toBe("Hi, I need a website for my bakery. It should have a menu.");
+
+    // The browser re-reads the server's answer (no word timings): it must come back unchanged.
+    expect(readSegments(groq).segments).toEqual(groq.segments);
+  });
+
   it("finds when a quote was said, even after the user fixed another line", () => {
     const segments = [
       { start: 0, end: 3, text: "Bhai website chahiye." },

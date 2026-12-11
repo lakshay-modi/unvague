@@ -59,18 +59,68 @@ export function formatTime(seconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
+type RawWord = { word?: unknown; start?: unknown };
+type RawSegment = { start?: unknown; end?: unknown; text?: unknown; words?: unknown };
+
+const norm = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+/**
+ * Whisper often returns one segment for 20-30 seconds of speech, so every quote would replay from
+ * the same moment. When word timings are available, split each segment into sentences and start
+ * each sentence at the word it begins with. A sentence whose first word can't be found stays with
+ * the sentence before it: a coarser time, never a guessed one.
+ */
+function splitSentences(seg: Segment, words: { word: string; start: number }[]): Segment[] {
+  const parts = seg.text.trim().split(/(?<=[.?!\u0964])\s+/).filter(Boolean);
+  if (parts.length < 2 || words.length === 0) return [seg];
+  const inSeg = words.filter((w) => w.start >= seg.start - 0.05 && w.start <= seg.end + 0.05);
+  const tokens = (t: string) => t.split(/\s+/).map(norm).filter(Boolean);
+  // Walk the words in order alongside the text; a word the speech service spelled differently is skipped.
+  let p = 0;
+  const find = (tok: string) => {
+    for (let j = p; j < Math.min(inSeg.length, p + 4); j++) if (norm(inSeg[j].word) === tok) return j;
+    return -1;
+  };
+  const consume = (part: string) => {
+    for (const t of tokens(part)) {
+      const j = find(t);
+      if (j >= 0) p = j + 1;
+    }
+  };
+  const out: Segment[] = [{ start: seg.start, end: seg.end, text: parts[0] }];
+  consume(parts[0]);
+  for (const part of parts.slice(1)) {
+    const prev = out[out.length - 1];
+    const first = tokens(part)[0];
+    const j = first ? find(first) : -1;
+    if (j < 0 || inSeg[j].start <= prev.start) {
+      prev.text = `${prev.text} ${part}`;
+    } else {
+      prev.end = inSeg[j].start;
+      out.push({ start: inSeg[j].start, end: seg.end, text: part });
+    }
+    consume(part);
+  }
+  return out;
+}
+
 /** Whisper's verbose answer (Groq and Cloudflare both use this shape) → our segments. */
 export function readSegments(raw: unknown): { text: string; segments: Segment[]; duration?: number } {
-  const r = (raw ?? {}) as { text?: unknown; segments?: unknown; duration?: unknown; transcription_info?: { duration?: unknown } };
-  const segments: Segment[] = Array.isArray(r.segments)
-    ? r.segments
-        .map((s: { start?: unknown; end?: unknown; text?: unknown }) => ({
-          start: Number(s.start) || 0,
-          end: Number(s.end) || 0,
-          text: typeof s.text === "string" ? s.text : "",
-        }))
-        .filter((s) => s.text.trim())
-    : [];
+  const r = (raw ?? {}) as { text?: unknown; segments?: unknown; words?: unknown; duration?: unknown; transcription_info?: { duration?: unknown } };
+  const rawSegs: RawSegment[] = Array.isArray(r.segments) ? r.segments : [];
+  // Groq puts word timings at the top level; Cloudflare puts them inside each segment.
+  const rawWords: RawWord[] = Array.isArray(r.words) ? r.words : rawSegs.flatMap((x) => (Array.isArray(x.words) ? x.words : []));
+  const words = rawWords
+    .map((w) => ({ word: typeof w.word === "string" ? w.word : "", start: Number(w.start) }))
+    .filter((w) => w.word.trim() && Number.isFinite(w.start));
+  const segments: Segment[] = rawSegs
+    .map((x) => ({
+      start: Number(x.start) || 0,
+      end: Number(x.end) || 0,
+      text: typeof x.text === "string" ? x.text.replace(/\s+/g, " ").trim() : "",
+    }))
+    .filter((x) => x.text)
+    .flatMap((x) => splitSentences(x, words));
   const whole = typeof r.text === "string" ? r.text.trim() : "";
   const duration = Number(r.duration ?? r.transcription_info?.duration) || undefined;
   if (segments.length === 0 && whole) return { text: whole, segments: [{ start: 0, end: duration ?? 0, text: whole }], duration };
