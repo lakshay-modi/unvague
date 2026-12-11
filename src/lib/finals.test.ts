@@ -57,6 +57,16 @@ describe("one source of truth for every count", () => {
     expect(a.questions[0].decisionKey).toBe("style");
   });
 
+  it("files a conflict under look and feel when its quotes are split across points", () => {
+    const split: AiResult = {
+      ...AI,
+      items: AI.items.map((i) => (i.quote === "simple" ? { ...i, decisionKey: "scope" as const, title: "Number of pages" } : i)),
+    };
+    const pts = pointsOf(buildAnalysis([src], split, {}, undefined, ref));
+    expect(pts.find((p) => p.decisionKey === "style")!.tensions).toHaveLength(1);
+    expect(pts.find((p) => p.decisionKey === "scope")!.tensions).toHaveLength(0);
+  });
+
   it("keeps the score between 0 and 100", () => {
     expect(c.pct).toBe(44);
     expect(countsOf([]).pct).toBe(0);

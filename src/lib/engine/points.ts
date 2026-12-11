@@ -91,10 +91,16 @@ export function pointsOf(analysis: Pick<Analysis, "projectType" | "items" | "ten
       });
   }
 
-  // A conflict belongs to the point its quotes are about, preferring one that is still open.
+  // A conflict belongs to the point its quotes are about: first one holding both quotes,
+  // then one about look and feel (where taste words clash), then any open one.
   for (const t of analysis.tensions) {
-    const hit = points.filter((p) => p.items.some((i) => i.status !== "missing" && (overlaps(i.receipt, t.a) || overlaps(i.receipt, t.b))));
-    const target = hit.find((p) => p.items.some((i) => i.status === "unclear")) ?? hit[0];
+    const has = (p: (typeof points)[number], r: Tension["a"]) => p.items.some((i) => i.status !== "missing" && overlaps(i.receipt, r));
+    const hit = points.filter((p) => has(p, t.a) || has(p, t.b));
+    const target =
+      hit.find((p) => has(p, t.a) && has(p, t.b)) ??
+      hit.find((p) => p.decisionKey === "style") ??
+      hit.find((p) => p.items.some((i) => i.status === "unclear")) ??
+      hit[0];
     if (target) target.tensions.push(t);
     else
       points.push({ key: `tension:${t.id}`, decisionKey: "scope", label: "Conflicting wishes", priority: "important", items: [], tensions: [t] });

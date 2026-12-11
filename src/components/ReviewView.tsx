@@ -733,6 +733,19 @@ function Group({
 }
 
 /** One point: a single card, or several quotes about the same decision shown (and counted) together. */
+/** "2 quotes, pulling in different directions" or, for one quote, the words it clashes with. */
+function pointNote(point: Point): string {
+  const quotes = new Set(point.items.map((i) => i.receipt?.quote).filter(Boolean));
+  const n = point.items.length;
+  const count = `${n} ${n === 1 ? "quote" : "quotes"}`;
+  if (point.tensions.length === 0) return count;
+  if (n > 1) return `${count}, pulling in different directions`;
+  const other = point.tensions
+    .flatMap((t) => [t.a.quote, t.b.quote])
+    .filter((q) => !quotes.has(q));
+  return other.length ? `clashes with “${other[0]}”` : `${count}, pulling in different directions`;
+}
+
 function PointCards({
   n,
   point,
@@ -773,8 +786,7 @@ function PointCards({
         <Num n={n} tone={point.status === "confirmed" ? "confirmed" : "unclear"} />
         <span className="text-[17px] font-semibold">{point.label}</span>
         <span className="text-sm text-ink-3">
-          · {point.items.length} {point.items.length === 1 ? "quote" : "quotes"}
-          {point.tensions.length > 0 && ", pulling in different directions"} · one question
+          · {pointNote(point)} · one question
         </span>
       </div>
       {point.items.map((i) => card(i, 0))}
