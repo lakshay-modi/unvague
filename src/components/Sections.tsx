@@ -23,12 +23,19 @@ export function SectionHead({
     <div
       className={`relative isolate mb-8 flex flex-col gap-3 ${center ? "items-center text-center" : ""}`}
     >
-      <span
-        aria-hidden
-        className={`ghost-num pointer-events-none absolute -top-14 -z-10 hidden select-none sm:block font-display text-[140px] font-[800] leading-none tracking-[-0.06em] sm:-top-20 sm:text-[200px] ${center ? "left-1/2 -translate-x-1/2" : "-left-3 sm:-left-6"}`}
-      >
-        {n}
-      </span>
+      {!center && (
+        // Beside the heading, never under it: the numeral rises in as the section arrives.
+        <motion.span
+          aria-hidden
+          initial={{ opacity: 0, y: 40 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-80px" }}
+          transition={{ duration: 0.9, ease: [0.2, 0.8, 0.2, 1] }}
+          className="ghost-num pointer-events-none absolute -top-10 right-0 -z-10 hidden select-none font-display text-[220px] font-[800] leading-none tracking-[-0.06em] lg:block"
+        >
+          {n}
+        </motion.span>
+      )}
       <span className="flex items-center gap-3 font-mono text-xs uppercase tracking-[0.14em] text-ink-3">
         {n} <span aria-hidden className="h-px w-8 bg-ink-3/60" /> {kicker}
       </span>
@@ -273,6 +280,10 @@ function Mark({ v, text }: { v: boolean | null; text: string }) {
   );
 }
 
+/** Test counts shown on the page: update both when tests are added; the total adds itself up. */
+const UNIT_TESTS = 49;
+const BROWSER_TEST_RUNS = 43;
+
 export function Proof() {
   const h = evalResults.heldout;
   const stats = [
@@ -287,9 +298,9 @@ export function Proof() {
       how: `${h.labels} labels on ${h.requests} requests never used for tuning, rules only`,
     },
     {
-      value: "71",
+      value: String(UNIT_TESTS + BROWSER_TEST_RUNS),
       label: "automated tests on every change",
-      how: "49 unit tests + 43 browser test runs on desktop and phone, with accessibility checks, run by GitHub Actions",
+      how: `${UNIT_TESTS} unit tests + ${BROWSER_TEST_RUNS} browser test runs on desktop and phone, with accessibility checks, run by GitHub Actions`,
     },
     {
       value: "0",

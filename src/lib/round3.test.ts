@@ -134,6 +134,7 @@ describe("Hindi in Devanagari (voice notes set to Hindi)", () => {
     expect(by("deliverable")).toBe("दुकान के लिए एक वेबसाइट");
     expect(by("features")).toBe("ऑनलाइन ऑर्डर");
     expect(by("budget")).toBe("बजट 15000");
+    expect(a.items.find((i) => i.decisionKey === "budget")?.title).toBe("Budget: 15000");
     expect(by("content")).toBe("फोटो हम देंगे");
     expect(a.items.find((i) => i.decisionKey === "deadline")?.title).toBe("Deadline: before Diwali (29 Oct 2027)");
     expect(by("style", "unclear")).toBe("प्रीमियम");

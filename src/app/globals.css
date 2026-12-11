@@ -30,10 +30,13 @@
 html { color-scheme: light; }
 html.dark { color-scheme: dark; }
 html, body {
-  background: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-sans);
 }
+/* The page colour lives on <html> only. A <body> background would paint over the hero's
+   backdrop, which sits at a negative z-index, so the colour fields and fog never showed. */
+html { background: var(--color-paper); }
+body { background: transparent; }
 
 @layer base {
   /* In the base layer so components can replace it with their own focus style. */
@@ -270,3 +273,63 @@ html.dark .band-glow::before {
 /* Big outlined numerals behind section heads */
 .ghost-num { -webkit-text-stroke: 1.5px rgba(18, 18, 18, .10); color: transparent; }
 html.dark .ghost-num { -webkit-text-stroke: 1.5px rgba(255, 255, 255, .08); }
+
+/* ================= Hero fog: vague words clear under the light ================= */
+@property --fx { syntax: "<length-percentage>"; inherits: true; initial-value: 8%; }
+@property --fy { syntax: "<length-percentage>"; inherits: true; initial-value: 22%; }
+.vfog {
+  --fog-r: 190px;
+  animation: vfog-wander 30s ease-in-out infinite;
+  transition: --fx 0.35s ease-out, --fy 0.35s ease-out;
+}
+.vfog.vfog-pointer { animation: none; }
+@keyframes vfog-wander {
+  0%, 100% { --fx: 6%; --fy: 16%; }
+  22% { --fx: 94%; --fy: 26%; }
+  48% { --fx: 7%; --fy: 58%; }
+  74% { --fx: 93%; --fy: 74%; }
+}
+.vfog-vague {
+  -webkit-mask-image: radial-gradient(circle var(--fog-r) at var(--fx) var(--fy), transparent 0%, transparent 62%, #000 82%);
+  mask-image: radial-gradient(circle var(--fog-r) at var(--fx) var(--fy), transparent 0%, transparent 62%, #000 82%);
+}
+.vfog-clear {
+  -webkit-mask-image: radial-gradient(circle var(--fog-r) at var(--fx) var(--fy), #000 0%, #000 52%, transparent 72%);
+  mask-image: radial-gradient(circle var(--fog-r) at var(--fx) var(--fy), #000 0%, #000 52%, transparent 72%);
+}
+.vfog-word { animation: vfog-drift 16s ease-in-out infinite; will-change: transform; }
+@keyframes vfog-drift {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  33% { transform: translate3d(12px, -16px, 0); }
+  66% { transform: translate3d(-8px, -6px, 0); }
+}
+.vfog-vague-word {
+  display: inline-block;
+  font-family: var(--font-display, inherit);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-ink-3);
+  opacity: 0.55;
+  filter: blur(0.9px);
+  text-decoration: underline wavy rgba(194, 122, 0, 0.55);
+  text-underline-offset: 5px;
+}
+.vfog-clear-word {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-ok);
+  background: var(--color-ok-bg);
+  box-shadow: 0 6px 20px -10px rgba(15, 107, 57, 0.45);
+}
+.vfog-tick { font-size: 11px; }
+@media (prefers-reduced-motion: reduce) {
+  .vfog, .vfog-word { animation: none; }
+}
+
+/* Section numbers: an outlined numeral that draws in beside the heading. */
+.ghost-num { transition: opacity 0.9s ease, transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1); }

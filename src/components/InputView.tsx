@@ -898,7 +898,8 @@ function Faq() {
         title={<span id="faq-title">Before you paste your first message</span>}
         sub="Tap a question to see the answer."
       />
-      <ul className="grid items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {/* One column: questions read in order, and an opened answer never leaves a gap beside it. */}
+      <ul className="mx-auto flex max-w-3xl flex-col gap-3">
         {FAQS.map((f, i) => {
           const on = open.has(i);
           return (
@@ -910,7 +911,7 @@ function Faq() {
               viewport={{ once: true }}
               transition={{
                 layout: { duration: 0.3, ease: [0.2, 0.8, 0.2, 1] },
-                delay: (i % 3) * 0.05,
+                delay: Math.min(i, 6) * 0.04,
               }}
               className={`overflow-hidden rounded-[22px] transition-colors duration-300 ${
                 on

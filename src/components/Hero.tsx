@@ -1,6 +1,7 @@
 "use client";
 
 import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "motion/react";
+import { FogWords } from "./FogWords";
 import { useEffect, useState } from "react";
 import { ArrowIcon, CheckIcon, LockIcon, ReceiptIcon } from "./icons";
 
@@ -14,6 +15,7 @@ export function HeroBackdrop() {
       <div className="drift-b absolute -right-40 top-10 h-[560px] w-[560px] rounded-full bg-[radial-gradient(circle,rgba(124,110,255,0.30),transparent_62%)] blur-2xl dark:bg-[radial-gradient(circle,rgba(124,110,255,0.22),transparent_62%)]" />
       <div className="drift-c absolute left-1/3 top-[420px] h-[480px] w-[480px] rounded-full bg-[radial-gradient(circle,rgba(255,170,120,0.28),transparent_62%)] blur-2xl dark:bg-[radial-gradient(circle,rgba(255,140,90,0.10),transparent_62%)]" />
       <div className="editorial-grid absolute inset-0" />
+      <FogWords />
       <div className="grain absolute inset-0" />
       <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-b from-transparent to-paper" />
     </div>

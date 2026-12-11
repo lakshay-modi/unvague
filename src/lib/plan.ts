@@ -112,7 +112,7 @@ export function buildPlan(brief: Brief, questions: Question[], type: ProjectType
 /* ---------------- Exports ---------------- */
 
 export function planToText(title: string, p: PlanResult): string {
-  const f = (d: Date) => d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  const f = (d: Date) => d.toLocaleDateString("en-IN", { day: "numeric", month: "short", ...(p.rows[0] && d.getFullYear() !== p.rows[0].start.getFullYear() ? { year: "numeric" } : {}) });
   const lines = [`WORK PLAN · ${title}`, "(My estimate, not the client's words)", ""];
   for (const r of p.rows) lines.push(`${f(r.start)} – ${f(r.end)}  ${r.label}  (${r.hours} h)`);
   lines.push("", `Total: ${p.totalHours} h · finishes ${f(p.end)}`);

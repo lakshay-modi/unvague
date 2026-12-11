@@ -115,6 +115,7 @@ test("paste → review → brief → questions, rules only", async ({ page }) =>
     page.getByRole("heading", { name: "Ready-to-send reply" }),
   ).toBeVisible();
   await expect(page.getByLabel("Message to send")).toHaveValue(/^Hi!/);
+  await page.getByRole("button", { name: "Add names (optional)" }).click();
   await page.getByLabel("Client’s name").fill("Priya");
   await page.getByLabel("Your name").fill("Asha");
   await expect(page.getByLabel("Message to send")).toHaveValue(/^Hi Priya![\s\S]*Asha$/);

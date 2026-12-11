@@ -93,7 +93,9 @@ export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate =
   if (pages) items.push(item("confirmed", "scope", `Size: ${pages.quote}`, pages));
 
   const budget = firstMatch(sources, BUDGET_PATTERN);
-  if (budget) items.push(item("confirmed", "budget", `Budget: ${budget.quote}`, budget));
+  // "budget 15000 hai" reads "Budget: 15000", not "Budget: budget 15000"; the receipt keeps the client's words.
+  const amount = budget?.quote.replace(/^(?:budget|बजट)(?:\s*(?:is|hai|of|around|का|है|लगभग|:))?\s*/i, "").trim();
+  if (budget) items.push(item("confirmed", "budget", `Budget: ${amount || budget.quote}`, budget));
 
   const content = firstMatch(sources, CONTENT_OWNER_PATTERN);
   if (content) items.push(item("confirmed", "content", `Content: ${content.quote}`, content));

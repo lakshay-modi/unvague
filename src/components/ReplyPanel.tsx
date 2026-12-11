@@ -50,6 +50,7 @@ export function ReplyPanel({
   const detected = useMemo(() => detectLang(draft.sources), [draft.sources]);
   const lang: ReplyLang = state.lang ?? detected;
   const [profile, setProfile] = useState<Profile>(readProfile);
+  const [namesOpen, setNamesOpen] = useState(() => Boolean(state.clientName || profile.name || profile.business));
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
@@ -193,7 +194,21 @@ export function ReplyPanel({
         )}
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <button
+        type="button"
+        onClick={() => setNamesOpen((o) => !o)}
+        aria-expanded={namesOpen}
+        aria-controls="reply-names"
+        className="flex min-h-10 w-fit items-center gap-2 rounded-xl text-sm font-medium text-ink-2 hover:text-ink"
+      >
+        <span aria-hidden className={`inline-block transition-transform ${namesOpen ? "rotate-90" : ""}`}>›</span>
+        {namesOpen
+          ? "Names for the greeting and sign-off"
+          : state.clientName || profile.name
+            ? `Names: ${[state.clientName && `to ${state.clientName}`, profile.name && `from ${profile.name}`].filter(Boolean).join(", ")}`
+            : "Add names (optional)"}
+      </button>
+      <div id="reply-names" hidden={!namesOpen} className="grid gap-3 sm:grid-cols-3">
         <label className="flex flex-col gap-1.5 text-sm font-medium">
           Client’s name
           <input

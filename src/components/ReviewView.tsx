@@ -39,6 +39,13 @@ import {
 
 type Tab = "review" | "brief" | "questions" | "plan";
 
+/** Each step fades and rises in when you move to it. */
+const TAB_IN = {
+  initial: { opacity: 0, y: 12 },
+  animate: { opacity: 1, y: 0 },
+  transition: { duration: 0.32, ease: [0.2, 0.8, 0.2, 1] as const },
+};
+
 export function ReviewView({
   draft,
   onChange,
@@ -205,7 +212,7 @@ export function ReviewView({
         </section>
 
         {tab === "review" && (
-          <div>
+          <motion.div key="review" {...TAB_IN}>
             <ReviewTab
               analysis={analysis}
               sources={sources}
@@ -215,10 +222,10 @@ export function ReviewView({
               onNext={() => setTab("brief")}
               onGoStep={onGoStep}
             />
-          </div>
+          </motion.div>
         )}
         {tab === "brief" && (
-          <div>
+          <motion.div key="brief" {...TAB_IN}>
             <BriefTab
               onNext={() => setTab("questions")}
               onGoStep={onGoStep}
@@ -235,10 +242,10 @@ export function ReviewView({
               copy={copy}
               copied={toast}
             />
-          </div>
+          </motion.div>
         )}
         {tab === "questions" && (
-          <div>
+          <motion.div key="questions" {...TAB_IN}>
             <div className="mx-auto flex max-w-3xl flex-col gap-5">
               <QuestionsTab
                 questions={questions}
@@ -275,11 +282,11 @@ export function ReviewView({
                 }
               />
             </div>
-          </div>
+          </motion.div>
         )}
 
         {FEATURES.plan && tab === "plan" && (
-          <div className="flex flex-col gap-5">
+          <motion.div key="plan" {...TAB_IN} className="flex flex-col gap-5">
             <PlanTab
               draft={draft}
               onPlan={(plan) => onChange({ ...draft, plan })}
@@ -302,7 +309,7 @@ export function ReviewView({
                 }
               />
             </div>
-          </div>
+          </motion.div>
         )}
 
         <AnimatePresence>

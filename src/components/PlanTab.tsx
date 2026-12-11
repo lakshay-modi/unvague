@@ -8,12 +8,18 @@ import {
   defaultSettings,
   planToIcs,
   planToText,
+  toISO,
   type PlanSettings,
 } from "@/lib/plan";
 import { AlertIcon, CheckIcon, CopyIcon } from "./icons";
 
 const fmt = (d: Date) =>
   d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+/** Adds the year when it isn't the plan's own year, e.g. a Diwali deadline next year. */
+const fmtFar = (d: Date, ref: Date) =>
+  d.getFullYear() === ref.getFullYear()
+    ? fmt(d)
+    : d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 const DAY = 86_400_000;
 
 export function PlanTab({
@@ -51,6 +57,8 @@ export function PlanTab({
     onPlan({ ...settings, ...patch });
   const first = plan.rows[0]?.start ?? new Date();
   const span = Math.max(1, (plan.end.getTime() - first.getTime()) / DAY + 1);
+  const startsLater =
+    !!plan.rows[0] && toISO(plan.rows[0].start) !== settings.start;
   const deadlineQ = draft.questions.findIndex(
     (q) => q.decisionKey === "deadline",
   );
@@ -93,6 +101,12 @@ export function PlanTab({
               onChange={(e) => e.target.value && set({ start: e.target.value })}
               className="min-h-11 rounded-xl border border-line bg-paper px-3 text-ink outline-none focus:border-ink"
             />
+            {startsLater && (
+              <span className="text-xs font-normal text-ink-3">
+                A weekend, so work starts{" "}
+                {first.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}
+              </span>
+            )}
           </label>
           <div className="flex flex-col gap-1.5 text-sm font-medium">
             <span id="hpw-label">Hours per week</span>
@@ -169,14 +183,14 @@ export function PlanTab({
             plan.fit.ok ? (
               <p className="flex items-start gap-2 rounded-2xl bg-[#133722] px-4 py-3 text-[15px] text-[#bff0d0]">
                 <CheckIcon className="mt-1 h-4 w-4 shrink-0" />
-                Fits the client’s deadline ({fmt(plan.deadline)}) with{" "}
+                Fits the client’s deadline ({fmtFar(plan.deadline, first)}) with{" "}
                 {plan.fit.days} working day{plan.fit.days === 1 ? "" : "s"} to
                 spare.
               </p>
             ) : (
               <p className="flex items-start gap-2 rounded-2xl bg-[#3a1616] px-4 py-3 text-[15px] text-[#ffc9c9]">
                 <AlertIcon className="mt-1 h-4 w-4 shrink-0" />
-                Misses the client’s deadline ({fmt(plan.deadline)}) by{" "}
+                Misses the client’s deadline ({fmtFar(plan.deadline, first)}) by{" "}
                 {plan.fit.days} working day{plan.fit.days === 1 ? "" : "s"}.
                 You’d need about {plan.fit.neededHoursPerWeek} h a week, or a
                 later date.
