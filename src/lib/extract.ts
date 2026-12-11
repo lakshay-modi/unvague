@@ -80,10 +80,13 @@ async function extractDocx(file: File): Promise<string> {
  * Voice note → transcript with timings. The audio goes to our server only to be passed to the
  * speech service; it is never stored there. The recording stays in this browser for replay.
  */
-async function transcribe(file: File, onProgress?: Progress): Promise<Pick<SourceDoc, "text" | "segments" | "duration">> {
+export type SpokenLanguage = "auto" | "hi" | "en";
+
+async function transcribe(file: File, language: SpokenLanguage, onProgress?: Progress): Promise<Pick<SourceDoc, "text" | "segments" | "words" | "duration" | "language">> {
   onProgress?.("Listening to the voice note");
   const form = new FormData();
   form.append("file", file, file.name);
+  form.append("language", language);
   let res: Response;
   try {
     res = await fetch("/api/transcribe", { method: "POST", body: form });
@@ -92,16 +95,16 @@ async function transcribe(file: File, onProgress?: Progress): Promise<Pick<Sourc
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.message || "Couldn’t read this voice note. Type or paste the message instead.");
-  const { text, segments, duration } = readSegments(data);
-  return { text, segments, duration };
+  const { text, segments, words, duration, language: heard } = readSegments(data);
+  return { text, segments, words, duration, language: heard };
 }
 
-export async function extractFile(file: File, id: string, onProgress?: Progress): Promise<SourceDoc> {
+export async function extractFile(file: File, id: string, onProgress?: Progress, language: SpokenLanguage = "auto"): Promise<SourceDoc> {
   const kind = kindOf(file);
   if (!kind) throw new Error("This file type is not supported. Use PDF, image, Word (.docx), text or audio files.");
   if (kind === "audio") {
     if (file.size > MAX_AUDIO_BYTES) throw new Error("Voice notes can be up to 4 MB.");
-    return { id, name: file.name, kind, audio: file, ...(await transcribe(file, onProgress)) };
+    return { id, name: file.name, kind, audio: file, ...(await transcribe(file, language, onProgress)) };
   }
   if (file.size > MAX_FILE_BYTES) throw new Error("This file is larger than 10 MB.");
   if (kind === "pdf") {

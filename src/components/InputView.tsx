@@ -15,7 +15,7 @@ import type { Draft } from "@/lib/drafts";
 import { ACCEPT, MAX_FILES } from "@/lib/extract";
 import { cleanWhatsApp } from "@/lib/whatsapp";
 import { Hero, HeroBackdrop, Intro } from "./Hero";
-import { Recorder } from "./Recorder";
+import { Recorder, SpokenLanguagePicker } from "./Recorder";
 import type { SourceDoc, SourceKind } from "@/lib/engine/types";
 import {
   ArrowIcon,
@@ -405,6 +405,7 @@ export function InputView(props: {
                 onError={setNote}
                 disabled={props.files.length >= MAX_FILES}
               />
+              <SpokenLanguagePicker />
               <span className="text-xs text-ink-3">
                 Screenshots, PDF, Word, .txt, voice notes ·{" "}
                 {props.files.length}/{MAX_FILES}

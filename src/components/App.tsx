@@ -16,6 +16,7 @@ import {
 import { extractFile, kindOf, MAX_FILES } from "@/lib/extract";
 import { Header } from "./Header";
 import { InputView, type FileEntry } from "./InputView";
+import { readSpoken } from "./Recorder";
 
 // Loaded only when needed, so the home page stays light.
 const loadReview = () => import("./ReviewView");
@@ -134,10 +135,14 @@ export default function App() {
             message: "Reading…",
           },
         ]);
-        extractFile(file, id, (message) =>
-          setFiles((fs) =>
-            fs.map((f) => (f.id === id ? { ...f, message } : f)),
-          ),
+        extractFile(
+          file,
+          id,
+          (message) =>
+            setFiles((fs) =>
+              fs.map((f) => (f.id === id ? { ...f, message } : f)),
+            ),
+          readSpoken(),
         )
           .then((source) =>
             setFiles((fs) =>

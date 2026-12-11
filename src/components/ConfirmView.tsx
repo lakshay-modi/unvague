@@ -1,29 +1,9 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
 import type { SourceDoc } from "@/lib/engine/types";
 import { formatTime } from "@/lib/transcript";
 import { ArrowIcon } from "./icons";
-
-/** A player for a voice note kept in this browser. */
-export function AudioPlayer({ source, className = "" }: { source: SourceDoc; className?: string }) {
-  const url = useMemo(
-    () => (source.audio && typeof window !== "undefined" ? URL.createObjectURL(source.audio) : null),
-    [source.audio],
-  );
-  useEffect(() => () => void (url && URL.revokeObjectURL(url)), [url]);
-  if (!url) return null;
-  return (
-    <audio
-      id={`audio-${source.id}`}
-      controls
-      preload="metadata"
-      src={url}
-      aria-label={`Recording: ${source.name}`}
-      className={`h-10 w-full ${className}`}
-    />
-  );
-}
+import { VoicePlayer } from "./VoicePlayer";
 
 export function ConfirmView({
   sources,
@@ -69,10 +49,12 @@ export function ConfirmView({
           </div>
           {s.kind === "audio" && (
             <>
-              <AudioPlayer source={s} className="mb-2" />
+              <VoicePlayer source={s} className="mb-2" />
               <p className="mb-2 text-sm text-ink-2">
-                Written out by a speech service. Play it back and fix any word
-                it misheard.
+                Written out by a speech service
+                {s.language === "hi" ? " in Hindi" : s.language === "en" ? " in English" : ""}. Play
+                it back and fix any word it misheard. Wrong language? Go back,
+                set “Voice in” to Hindi or English, and attach it again.
               </p>
             </>
           )}

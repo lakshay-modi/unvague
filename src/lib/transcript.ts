@@ -62,7 +62,8 @@ export function formatTime(seconds: number): string {
 type RawWord = { word?: unknown; start?: unknown };
 type RawSegment = { start?: unknown; end?: unknown; text?: unknown; words?: unknown };
 
-const norm = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+/** Letters, Hindi vowel signs (\p{M}) and digits only, lowercased: "15,000" → "15000", "चाहिए।" → "चाहिए". */
+const norm = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, "");
 
 /**
  * Whisper often returns one segment for 20-30 seconds of speech, so every quote would replay from
@@ -104,9 +105,40 @@ function splitSentences(seg: Segment, words: { word: string; start: number }[]):
   return out;
 }
 
-/** Whisper's verbose answer (Groq and Cloudflare both use this shape) → our segments. */
-export function readSegments(raw: unknown): { text: string; segments: Segment[]; duration?: number } {
-  const r = (raw ?? {}) as { text?: unknown; segments?: unknown; words?: unknown; duration?: unknown; transcription_info?: { duration?: unknown } };
+/** Whisper names languages ("Hindi", "urdu") or codes them ("hi", "ur"); we keep the code. */
+const LANG_CODES: Record<string, string> = { english: "en", hindi: "hi", urdu: "ur", punjabi: "pa", arabic: "ar", persian: "fa", marathi: "mr", bengali: "bn", gujarati: "gu", tamil: "ta", telugu: "te", nepali: "ne" };
+export function langCode(raw: unknown): string | undefined {
+  if (typeof raw !== "string" || !raw.trim()) return undefined;
+  const l = raw.trim().toLowerCase();
+  return LANG_CODES[l] ?? l.slice(0, 5);
+}
+
+/** Text in Arabic script: how Whisper writes Hindi speech it has mistaken for Urdu. */
+export const ARABIC_SCRIPT = /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/;
+
+export interface Word {
+  start: number;
+  word: string;
+}
+
+export interface Transcript {
+  text: string;
+  segments: Segment[];
+  words: Word[];
+  duration?: number;
+  language?: string;
+}
+
+/** Whisper's verbose answer (Groq and Cloudflare both use this shape) → our transcript. */
+export function readSegments(raw: unknown): Transcript {
+  const r = (raw ?? {}) as {
+    text?: unknown;
+    segments?: unknown;
+    words?: unknown;
+    duration?: unknown;
+    language?: unknown;
+    transcription_info?: { duration?: unknown; language?: unknown };
+  };
   const rawSegs: RawSegment[] = Array.isArray(r.segments) ? r.segments : [];
   // Groq puts word timings at the top level; Cloudflare puts them inside each segment.
   const rawWords: RawWord[] = Array.isArray(r.words) ? r.words : rawSegs.flatMap((x) => (Array.isArray(x.words) ? x.words : []));
@@ -123,6 +155,49 @@ export function readSegments(raw: unknown): { text: string; segments: Segment[];
     .flatMap((x) => splitSentences(x, words));
   const whole = typeof r.text === "string" ? r.text.trim() : "";
   const duration = Number(r.duration ?? r.transcription_info?.duration) || undefined;
-  if (segments.length === 0 && whole) return { text: whole, segments: [{ start: 0, end: duration ?? 0, text: whole }], duration };
-  return { text: segmentsToText(segments), segments, duration };
+  const language = langCode(r.language ?? r.transcription_info?.language);
+  if (segments.length === 0 && whole) return { text: whole, segments: [{ start: 0, end: duration ?? 0, text: whole }], words, duration, language };
+  return { text: segmentsToText(segments), segments, words, duration, language };
+}
+
+/**
+ * Where each timed word sits in the transcript. Words are found in order; a word the user has
+ * since corrected is simply skipped, so later words still line up.
+ */
+export function alignWords(text: string, words: Word[]): { from: number; to: number; start: number }[] {
+  let stream = "";
+  const at: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i].toLowerCase();
+    if (/[\p{L}\p{M}\p{N}]/u.test(c)) {
+      stream += c;
+      at.push(i);
+    }
+  }
+  const out: { from: number; to: number; start: number }[] = [];
+  let cursor = 0;
+  for (const w of words) {
+    const n = norm(w.word);
+    if (!n) continue;
+    const k = stream.indexOf(n, cursor);
+    // A match far ahead means this word was edited away; don't jump over the text between.
+    if (k < 0 || k - cursor > 80) continue;
+    out.push({ from: at[k], to: at[k + n.length - 1] + 1, start: w.start });
+    cursor = k + n.length;
+  }
+  return out;
+}
+
+/**
+ * The moment the words at `index` were said: the exact word when word timings exist, otherwise
+ * the sentence. Null when that part of the transcript was rewritten by the user.
+ */
+export function momentAt(source: { text: string; segments?: Segment[]; words?: Word[] }, index: number): number | null {
+  if (source.words?.length) {
+    const anchors = alignWords(source.text, source.words);
+    const hit = anchors.find((a) => a.to > index);
+    // The quote starts at this word, or a quote mark or space before it.
+    if (hit && hit.from - index <= 3) return hit.start;
+  }
+  return timeAt(source.text, source.segments, index);
 }

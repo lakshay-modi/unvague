@@ -97,3 +97,8 @@ export const MailIcon = ({ className }: P) => (
     <path d="m4 7 8 6 8-6" />
   </svg>
 );
+export const PauseIcon = ({ className }: P) => (
+  <svg viewBox="0 0 24 24" className={className} {...base}>
+    <path d="M8 5v14M16 5v14" strokeWidth={3} />
+  </svg>
+);

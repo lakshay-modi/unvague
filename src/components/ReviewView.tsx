@@ -22,9 +22,9 @@ import type {
 } from "@/lib/engine/types";
 import type { Draft } from "@/lib/drafts";
 import { FieldEditor } from "./FieldEditor";
-import { AudioPlayer } from "./ConfirmView";
 import { ReplyPanel } from "./ReplyPanel";
-import { formatTime, timeAt } from "@/lib/transcript";
+import { playVoiceAt, VoicePlayer } from "./VoicePlayer";
+import { formatTime, momentAt } from "@/lib/transcript";
 import { PlanTab } from "./PlanTab";
 import { FEATURES } from "@/lib/features";
 import {
@@ -36,15 +36,6 @@ import {
   PrintIcon,
   XIcon,
 } from "./icons";
-
-/** Play a voice note from the moment a quote was said. */
-function playAt(sourceId: string, seconds: number) {
-  const el = document.getElementById(`audio-${sourceId}`) as HTMLAudioElement | null;
-  if (!el) return;
-  el.currentTime = Math.max(0, seconds - 0.3);
-  void el.play().catch(() => {});
-  el.scrollIntoView({ behavior: "smooth", block: "nearest" });
-}
 
 type Tab = "review" | "brief" | "questions" | "plan";
 
@@ -857,13 +848,13 @@ function ItemCard({
           {(() => {
             const r = item.receipt;
             const src = sources.find((x) => x.id === r.sourceId);
-            const t = src?.kind === "audio" && src.audio ? timeAt(src.text, src.segments, r.start) : null;
+            const t = src?.kind === "audio" && src.audio ? momentAt(src, r.start) : null;
             return t === null ? null : (
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  playAt(r.sourceId, t);
+                  playVoiceAt(r.sourceId, t);
                 }}
                 aria-label={`Play the voice note from ${formatTime(t)}`}
                 className="flex min-h-8 items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 font-mono text-[12px] text-ink-2 hover:border-ink hover:text-ink"
@@ -949,7 +940,18 @@ function SourceCard({
           {source.kind === "audio" ? "transcript · checked by you" : "original · unedited"}
         </span>
       </div>
-      {source.kind === "audio" && <AudioPlayer source={source} className="mb-3" />}
+      {source.kind === "audio" && (
+        <VoicePlayer
+          source={source}
+          className="mb-3"
+          onMark={onSelect}
+          marks={analysis.items.flatMap((i) => {
+            if (!i.receipt || i.receipt.sourceId !== source.id || i.status === "missing") return [];
+            const t = momentAt(source, i.receipt.start);
+            return t === null ? [] : [{ id: i.id, t, tone: i.status === "confirmed" ? ("confirmed" as const) : ("unclear" as const), label: i.title }];
+          })}
+        />
+      )}
       <p className="max-h-[60vh] overflow-auto whitespace-pre-wrap text-[19px] leading-[1.75]">
         {segments.map((s, k) =>
           s.id ? (

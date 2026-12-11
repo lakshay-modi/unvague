@@ -1,16 +1,21 @@
 import { clientIp, cloudflareOn, groqKey, rateLimited } from "@/lib/server/ratelimit";
-import { isAudio, MAX_AUDIO_BYTES, readSegments, type Segment } from "@/lib/transcript";
+import { ARABIC_SCRIPT, isAudio, MAX_AUDIO_BYTES, readSegments, type Transcript } from "@/lib/transcript";
 
 export const maxDuration = 60;
 
-type Result = { text: string; segments: Segment[]; duration?: number };
-type Attempt = { name: string; run: (file: File) => Promise<Result> };
+/** "auto" lets Whisper decide; "hi" and "en" fix the language of the transcript. */
+type Lang = "auto" | "hi" | "en";
+type Attempt = { name: string; run: (file: File, lang: Lang) => Promise<Transcript> };
 
 /**
- * Whisper reads Hindi and English. A short prompt in romanised Hinglish nudges it to keep
- * mixed speech in Latin script, which is how clients type and what the rules engine reads.
+ * A short example of the expected speech nudges Whisper's spelling. In Hindi it shows
+ * Devanagari with English words kept as people say them; otherwise plain English.
  */
-const HINT = "Hello, I need a website. Mujhe ek website chahiye, budget 15000, 10 din me chahiye, Diwali se pehle.";
+const HINTS: Record<Lang, string> = {
+  auto: "Hello, I need a website for my shop. Budget 15000, needed in 10 days, before Diwali.",
+  en: "Hello, I need a website for my shop. Budget 15000, needed in 10 days, before Diwali.",
+  hi: "नमस्ते, मुझे अपनी दुकान के लिए एक वेबसाइट चाहिए। बजट 15000 है, 10 दिन में चाहिए, दिवाली से पहले।",
+};
 
 function attempts(): Attempt[] {
   const list: Attempt[] = [];
@@ -23,16 +28,17 @@ function attempts(): Attempt[] {
     for (const model of models) {
       list.push({
         name: `groq:${model}`,
-        run: async (file) => {
+        run: async (file, lang) => {
           const form = new FormData();
           form.append("file", file, file.name);
           form.append("model", model);
+          if (lang !== "auto") form.append("language", lang);
           form.append("response_format", "verbose_json");
           // Word timings let long segments be split into sentences, each with its own time.
           form.append("timestamp_granularities[]", "word");
           form.append("timestamp_granularities[]", "segment");
           form.append("temperature", "0");
-          form.append("prompt", HINT);
+          form.append("prompt", HINTS[lang]);
           const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
             method: "POST",
             headers: { Authorization: `Bearer ${key}` },
@@ -48,12 +54,12 @@ function attempts(): Attempt[] {
     const model = process.env.CLOUDFLARE_WHISPER_MODEL ?? "@cf/openai/whisper-large-v3-turbo";
     list.push({
       name: `cloudflare:${model}`,
-      run: async (file) => {
+      run: async (file, lang) => {
         const audio = Buffer.from(await file.arrayBuffer()).toString("base64");
         const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/ai/run/${model}`, {
           method: "POST",
           headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ audio, initial_prompt: HINT }),
+          body: JSON.stringify({ audio, initial_prompt: HINTS[lang], ...(lang !== "auto" ? { language: lang } : {}) }),
         });
         if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 160)}`);
         const data = (await res.json()) as { result?: unknown };
@@ -74,8 +80,12 @@ const fail = (status: number, error: string, message: string) => Response.json({
 
 export async function POST(req: Request) {
   let file: FormDataEntryValue | null = null;
+  let lang: Lang = "auto";
   try {
-    file = (await req.formData()).get("file");
+    const form = await req.formData();
+    file = form.get("file");
+    const l = form.get("language");
+    if (l === "hi" || l === "en") lang = l;
   } catch {
     return fail(400, "bad_request", "Send the voice note as a file.");
   }
@@ -96,7 +106,12 @@ export async function POST(req: Request) {
   // The audio is passed straight through and never stored or logged.
   for (const a of list) {
     try {
-      const result = await a.run(file);
+      let result = await a.run(file, lang);
+      // Whisper often hears Hindi as Urdu and writes it in Arabic script. Spoken Hindi and Urdu
+      // are nearly the same, and Unvague's clients write Hindi, so read it again as Hindi.
+      if (lang === "auto" && (result.language === "ur" || ARABIC_SCRIPT.test(result.text))) {
+        result = await a.run(file, "hi");
+      }
       if (!result.text.trim()) return fail(422, "no_speech", "No speech was found in this recording.");
       return Response.json({ ...result, provider: a.name });
     } catch (e) {

@@ -14,7 +14,7 @@ import {
   unsupportedClaims,
   type ReplyInput,
 } from "./reply";
-import { formatTime, isAudio, readSegments, timeAt } from "./transcript";
+import { ARABIC_SCRIPT, alignWords, formatTime, isAudio, langCode, momentAt, readSegments, timeAt } from "./transcript";
 
 const ref = new Date(2026, 11, 7);
 const briefOf = (text: string) => {
@@ -73,6 +73,40 @@ describe("voice notes", () => {
     expect(readSegments(groq).segments).toEqual(groq.segments);
   });
 
+  it("gives every quote the moment its first word was said, in Hindi and English", () => {
+    const text = "नमस्ते, मुझे अपनी दुकान के लिए एक वेबसाइट चाहिए।\nबजट 15,000 है और दिवाली से पहले चाहिए।";
+    const words = [
+      ["नमस्ते", 0.0], ["मुझे", 0.9], ["अपनी", 1.2], ["दुकान", 1.5], ["के", 1.9], ["लिए", 2.0], ["एक", 2.3], ["वेबसाइट", 2.5], ["चाहिए", 3.2],
+      ["बजट", 4.4], ["15000", 4.8], ["है", 5.6], ["और", 5.8], ["दिवाली", 6.1], ["से", 6.6], ["पहले", 6.8], ["चाहिए", 7.2],
+    ].map(([word, start]) => ({ word: word as string, start: start as number }));
+    const src = { text, segments: [{ start: 0, end: 8, text }], words };
+    expect(momentAt(src, text.indexOf("दुकान"))).toBe(1.5);
+    expect(momentAt(src, text.indexOf("बजट"))).toBe(4.4);
+    expect(momentAt(src, text.indexOf("15,000"))).toBe(4.8);
+    expect(momentAt(src, text.indexOf("दिवाली"))).toBe(6.1);
+    // Every quote gets its own moment, not 0:00 for all.
+    expect(new Set(alignWords(text, words).map((a) => a.start)).size).toBe(17);
+
+    // The user fixed a misheard word: that word loses its time; the words after keep theirs.
+    const fixed = text.replace("दिवाली", "होली");
+    expect(momentAt({ ...src, text: fixed }, fixed.indexOf("होली"))).toBeNull();
+    expect(momentAt({ ...src, text: fixed }, fixed.indexOf("पहले"))).toBe(6.8);
+
+    // A quote that starts with a quote mark still finds its word.
+    const en = { text: "He said “simple” twice.", words: [{ word: "He", start: 0 }, { word: "said", start: 0.3 }, { word: "simple", start: 0.7 }, { word: "twice", start: 1.2 }] };
+    expect(momentAt(en, en.text.indexOf("“"))).toBe(0.7);
+  });
+
+  it("reads the language Whisper reports and spots Hindi written in Arabic script", () => {
+    expect(langCode("Hindi")).toBe("hi");
+    expect(langCode("urdu")).toBe("ur");
+    expect(langCode("en")).toBe("en");
+    expect(langCode(undefined)).toBeUndefined();
+    expect(readSegments({ text: "x", transcription_info: { language: "ur" } }).language).toBe("ur");
+    expect(ARABIC_SCRIPT.test("مجھے ایک ویب سائٹ چاہیے")).toBe(true);
+    expect(ARABIC_SCRIPT.test("मुझे एक वेबसाइट चाहिए")).toBe(false);
+  });
+
   it("finds when a quote was said, even after the user fixed another line", () => {
     const segments = [
       { start: 0, end: 3, text: "Bhai website chahiye." },
@@ -88,6 +122,25 @@ describe("voice notes", () => {
     expect(timeAt(fixed, segments, fixed.indexOf("10 din"))).toBe(7);
     expect(timeAt(text, undefined, 0)).toBeNull();
     expect(formatTime(75.9)).toBe("1:15");
+  });
+});
+
+describe("Hindi in Devanagari (voice notes set to Hindi)", () => {
+  it("reads deliverable, feature, budget, content, festival deadline, vague words and a tension", () => {
+    const text = "नमस्ते, मुझे अपनी दुकान के लिए एक वेबसाइट चाहिए। सिंपल सी लेकिन प्रीमियम दिखनी चाहिए। ऑनलाइन ऑर्डर वाला फीचर भी हो। बजट 15000 है और दिवाली से पहले चाहिए। फोटो हम देंगे।";
+    const a = buildAnalysis([{ id: "v", name: "Voice note", kind: "audio", text }], null, {}, undefined, ref);
+    const by = (k: string, st = "confirmed") => a.items.find((i) => i.decisionKey === k && i.status === st)?.receipt?.quote;
+    expect(a.projectType).toBe("website");
+    expect(by("deliverable")).toBe("दुकान के लिए एक वेबसाइट");
+    expect(by("features")).toBe("ऑनलाइन ऑर्डर");
+    expect(by("budget")).toBe("बजट 15000");
+    expect(by("content")).toBe("फोटो हम देंगे");
+    expect(a.items.find((i) => i.decisionKey === "deadline")?.title).toBe("Deadline: before Diwali (29 Oct 2027)");
+    expect(by("style", "unclear")).toBe("प्रीमियम");
+    expect(by("scope", "unclear")).toBe("सिंपल");
+    expect(a.tensions.map((t) => [t.a.quote, t.b.quote])).toEqual([["सिंपल", "ऑनलाइन ऑर्डर"]]);
+    // A word inside a longer Hindi word is not matched: "साइट" alone must not fire inside "वेबसाइट".
+    expect(a.items.filter((i) => i.decisionKey === "deliverable")).toHaveLength(1);
   });
 });
 

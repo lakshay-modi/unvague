@@ -14,6 +14,10 @@ export interface SourceDoc {
   pages?: SourcePage[];
   /** Voice notes: when each stretch of the transcript was said (seconds), and the recording itself, kept only in this browser. */
   segments?: { start: number; end: number; text: string }[];
+  /** Voice notes: when each word was said, for "said at" on every receipt. */
+  words?: { start: number; word: string }[];
+  /** Voice notes: the language the speech was written out in ("hi", "en"). */
+  language?: string;
   audio?: Blob;
   duration?: number;
 }

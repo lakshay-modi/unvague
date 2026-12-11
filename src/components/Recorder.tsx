@@ -1,10 +1,65 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { SpokenLanguage } from "@/lib/extract";
 import { formatTime, MAX_RECORD_SECONDS } from "@/lib/transcript";
 import { MicIcon } from "./icons";
 
 const TYPES = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+
+/* The language voice notes are spoken in, remembered in this browser. */
+const SPOKEN_KEY = "unvague:spoken";
+const SPOKEN_EVENT = "unvague:spoken";
+
+export function readSpoken(): SpokenLanguage {
+  if (typeof window === "undefined") return "auto";
+  try {
+    const v = localStorage.getItem(SPOKEN_KEY);
+    return v === "hi" || v === "en" ? v : "auto";
+  } catch {
+    return "auto";
+  }
+}
+
+export function useSpokenLanguage(): [SpokenLanguage, (l: SpokenLanguage) => void] {
+  const value = useSyncExternalStore(
+    (cb) => {
+      window.addEventListener(SPOKEN_EVENT, cb);
+      return () => window.removeEventListener(SPOKEN_EVENT, cb);
+    },
+    readSpoken,
+    () => "auto" as SpokenLanguage,
+  );
+  const set = (l: SpokenLanguage) => {
+    try {
+      localStorage.setItem(SPOKEN_KEY, l);
+    } catch {
+      /* storage can be unavailable; the choice then lasts until reload */
+    }
+    window.dispatchEvent(new Event(SPOKEN_EVENT));
+  };
+  return [value, set];
+}
+
+/** "Voice notes in: Auto / Hindi / English" beside the Record button. */
+export function SpokenLanguagePicker() {
+  const [lang, setLang] = useSpokenLanguage();
+  return (
+    <label className="flex min-h-11 items-center gap-1.5 rounded-2xl border border-line bg-white pl-3 pr-1 text-sm text-ink-2">
+      <span className="whitespace-nowrap">Voice in</span>
+      <select
+        value={lang}
+        onChange={(e) => setLang(e.target.value as SpokenLanguage)}
+        aria-label="Language of voice notes"
+        className="min-h-9 rounded-xl bg-transparent px-1 font-medium text-ink outline-none"
+      >
+        <option value="auto">Auto</option>
+        <option value="hi">Hindi</option>
+        <option value="en">English</option>
+      </select>
+    </label>
+  );
+}
 
 /** Record a voice note in the browser. The recording becomes a file like any attached voice note. */
 export function Recorder({
