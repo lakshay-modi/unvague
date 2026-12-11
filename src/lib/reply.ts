@@ -156,7 +156,8 @@ export function cleanAiReply(ai: AiReply): AiReply {
     subject: t(ai.subject),
     opening: t(ai.opening),
     nextStep: t(ai.nextStep),
-    questions: ai.questions.map((q) => t(q.replace(/^\s*(?:\d+[.)]|[-•*])\s*/, ""))),
+    // Strips numbering, bullets and stray leading punctuation, e.g. "2. ", "- " or ",Aapke".
+    questions: ai.questions.map((q) => t(q.replace(/^[\s,;:.]*(?:\d+[.)]|[-•*])?[\s,;:]*/, ""))),
   };
 }
 

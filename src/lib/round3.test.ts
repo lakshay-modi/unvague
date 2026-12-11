@@ -207,6 +207,10 @@ describe("ready-to-send reply", () => {
       nextStep: "Once you reply, I'll share the final brief.",
     });
     expect(good.questions[0]).toBe("Which colours do you like?");
+    expect(cleanAiReply({ ...good, questions: [",Aapke site me kaun se features?", "- “Simple” matlab?"] }).questions).toEqual([
+      "Aapke site me kaun se features?",
+      "“Simple” matlab?",
+    ]);
     expect(checkAiReply(input, good)).toEqual([]);
     expect(assemble(input, good).text).toContain("1. Which colours do you like?");
 
