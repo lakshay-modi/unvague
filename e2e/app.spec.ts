@@ -869,6 +869,8 @@ test.describe("round 4 fixes", () => {
     );
     expect(await page.locator('[aria-label="Key decisions"] button').evaluateAll((els) => els.every((e) => /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/.test(getComputedStyle(e).transform)))).toBe(true);
 
+    // The panel with the step buttons doesn't move with scrolling: a click lands where it's aimed.
+    expect(await page.getByRole("list", { name: "Progress" }).evaluate((ol) => getComputedStyle(ol.closest("section")!).animationName)).toBe("none");
     await page.getByRole("button", { name: "Go to Questions", exact: true }).click();
     const items = page.locator("ol > li");
     const n = await items.count();

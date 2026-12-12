@@ -625,9 +625,10 @@ function NextStep({
   secondary?: { label: string; onClick: () => void };
 }) {
   return (
-    <motion.section
-      className="reveal no-print flex flex-col gap-5 rounded-[26px] border border-line bg-white p-6 sm:p-7"
-    >
+    // Static: this panel holds the step buttons. A scroll-linked entrance moved it (and them) up to
+    // 36 px while the page scrolled, so a click could land where the button no longer was, and the
+    // panel became its own layer just as it came in at the bottom of the screen.
+    <section className="no-print flex flex-col gap-5 rounded-[26px] border border-line bg-white p-6 sm:p-7">
       <ol
         className={`grid ${STEPS.length === 3 ? "grid-cols-3" : "grid-cols-2"} gap-2 text-[13px] font-semibold sm:flex sm:items-center`}
         aria-label="Progress"
@@ -695,7 +696,7 @@ function NextStep({
           </button>
         </div>
       </div>
-    </motion.section>
+    </section>
   );
 }
 
