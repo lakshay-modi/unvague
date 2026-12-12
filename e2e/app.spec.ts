@@ -954,6 +954,10 @@ test.describe("round 4 fixes", () => {
     await page.waitForTimeout(500);
     // The glowing border can't be scrolled by the link (that showed its gradient as a block).
     expect(await page.locator(".glow-ring").evaluate((e) => e.scrollTop)).toBe(0);
+    // …and the card is on screen from its top (example chips) to the request box.
+    const card = (await page.locator(".glow-ring").boundingBox())!;
+    expect(card.y).toBeGreaterThanOrEqual(0);
+    await expect(page.locator("#req")).toBeInViewport();
     test.skip(isMobile, "chips and uploads are covered on desktop");
     await page.getByRole("button", { name: /Logo for a bakery/ }).click();
     const tick = page.getByRole("button", { name: /Logo for a bakery/ }).locator("svg");
