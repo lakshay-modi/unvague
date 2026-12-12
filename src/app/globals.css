@@ -351,7 +351,10 @@ html.dark .ambient-grid { background-image: radial-gradient(rgba(255, 255, 255, 
 .glow-ring > .glow-spin { position: absolute; z-index: -1; left: 50%; top: 50%; width: 160%; aspect-ratio: 1; translate: -50% -50%; background: conic-gradient(from 0deg, #d7f75b, #7c6eff, #ff9a6b, #38d6b4, #d7f75b); animation: ring-spin 9s linear infinite; will-change: transform; }
 html.dark .glow-ring { box-shadow: 0 30px 80px -40px rgba(124, 110, 255, 0.6), 0 20px 60px -30px rgba(215, 247, 91, 0.35); }
 @keyframes ring-spin { to { transform: rotate(360deg); } }
-#req { scroll-margin-top: 150px; }
+/* "Skip to the request box" lands on the box with the whole card in view: the example chips
+   above the box take 152 px on phones and 200–248 px from 640 px wide. */
+#req { scroll-margin-top: 184px; }
+@media (min-width: 640px) { #req { scroll-margin-top: 272px; } }
 /* Toasts slide up a little; they are readable in every frame, so nothing waits on the animation. */
 .toast-in { animation: toast-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
 /* transform, not translate: Tailwind's -translate-x-1/2 centring uses translate and must stay put. */
