@@ -5,7 +5,8 @@ import { useSyncExternalStore } from "react";
 export const THEME_KEY = "unvague-theme";
 
 /** Runs in <head> before first paint: saved choice, else the device setting. */
-export const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem("${THEME_KEY}");if(!t){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}if(t==="dark")document.documentElement.classList.add("dark")}catch(e){}})()`;
+/** Dark unless the visitor chose light: the site opens in dark mode by default. */
+export const THEME_SCRIPT = `(function(){var d=true;try{d=localStorage.getItem("${THEME_KEY}")!=="light"}catch(e){}document.documentElement.classList.toggle("dark",d)})()`;
 
 export function ThemeToggle() {
   const dark = useSyncExternalStore(subscribe, isDark, () => null);

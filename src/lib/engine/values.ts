@@ -114,3 +114,41 @@ export function formatBudget(text: string): string | null {
       : "";
   return `${prefix}${money(v)}`;
 }
+
+/* ---------------- Two values for one decision ---------------- */
+
+export interface ValueHit {
+  /** What the brief would show: "₹25,000", "By Fri, 15 Jan 2027". */
+  value: string;
+  /** Deadlines: yyyy-mm-dd. */
+  date?: string;
+  /** The client's words it came from. */
+  quote: string;
+}
+
+/**
+ * The different budgets or deadlines a request gives. "₹25,000" and "Rs 25000" are one;
+ * "₹25,000" and "8000" are two, and then neither may be picked silently.
+ */
+export function distinctValues(key: string, words: { quote?: string; title?: string }[], ref: Date): ValueHit[] {
+  const out: ValueHit[] = [];
+  for (const w of words) {
+    for (const t of [w.quote, w.title?.replace(/^[^:]{0,24}:\s*/, "")]) {
+      if (!t) continue;
+      let hit: ValueHit | null = null;
+      if (key === "deadline") {
+        const d = resolveDeadline(t, ref);
+        if (d) hit = { value: d.label, date: toISODate(d.date), quote: w.quote ?? t };
+      } else if (key === "budget") {
+        const b = formatBudget(t);
+        if (b) hit = { value: b, quote: w.quote ?? t };
+      }
+      if (hit) {
+        const same = out.some((o) => (key === "deadline" ? o.date === hit.date : o.value.replace(/^(?:About|Up to) /, "") === hit.value.replace(/^(?:About|Up to) /, "")));
+        if (!same) out.push(hit);
+        break;
+      }
+    }
+  }
+  return out;
+}

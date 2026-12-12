@@ -1,9 +1,10 @@
 import { decisionsFor } from "./checklists";
-import { unmaskText } from "./mask";
+import { EXAMPLES_OF } from "./lexicon";
+import { contactSpans, unmaskText } from "./mask";
 import { findQuote } from "./normalize";
 import { countsOf, pointsOf, questionsOf } from "./points";
-import { detectProjectType, newId, rulesAnalysis } from "./rules";
-import type { Analysis, DecisionKey, Item, ProjectType, Receipt, SourceDoc, Tension } from "./types";
+import { detectProjectType, mergeJoined, newId, rulesAnalysis } from "./rules";
+import type { Analysis, Contact, DecisionKey, Item, ProjectType, Receipt, SourceDoc, Tension } from "./types";
 
 export interface AiItem {
   status: "confirmed" | "unclear";
@@ -40,6 +41,71 @@ function overlaps(a?: Receipt, b?: Receipt): boolean {
   return a.start < b.end && b.start < a.end;
 }
 
+/** Words that only join others. A quote never starts or ends on one, and is never only one. */
+const JOINERS = /^(?:and|or|but|yet|so|also|the|a|an|to|of|with|aur|ya|lekin|par|sa|si|se|wala|wali|wale|hai|hain|bhi|ki|ka|ke|&|\+|,|-)$/i;
+
+/** Trims joining words off the ends of a quote; null when nothing else is left. */
+function tidy(r: Receipt | null, sources: SourceDoc[]): Receipt | null {
+  if (!r) return null;
+  const doc = sources.find((d) => d.id === r.sourceId);
+  if (!doc) return r;
+  let { start, end } = r;
+  for (let guard = 0; guard < 6; guard++) {
+    const text = doc.text.slice(start, end);
+    const lead = /^\s*([^\s]+)\s+/.exec(text);
+    const trail = /\s+([^\s]+)\s*$/.exec(text);
+    if (lead && JOINERS.test(lead[1].replace(/[.,;:!?]+$/, ""))) start += lead[0].length;
+    else if (trail && JOINERS.test(trail[1].replace(/[.,;:!?]+$/, ""))) end -= trail[0].length;
+    else break;
+  }
+  const quote = doc.text.slice(start, end).trim();
+  if (!quote || quote.split(/\s+/).every((w) => JOINERS.test(w.replace(/[.,;:!?]+$/, "")))) return null;
+  const at = doc.text.indexOf(quote, start);
+  return { ...r, quote, start: at, end: at + quote.length };
+}
+
+/** Phone numbers, emails and UPI IDs in the request, kept apart as contact details. */
+export function findContacts(sources: SourceDoc[]): Contact[] {
+  const out: Contact[] = [];
+  for (const doc of sources) {
+    for (const c of contactSpans(doc.text)) {
+      if (out.some((o) => o.value.replace(/\D/g, "") === c.value.replace(/\D/g, "") && o.kind === c.kind && c.kind === "phone")) continue;
+      if (out.some((o) => o.value.toLowerCase() === c.value.toLowerCase())) continue;
+      const page = doc.pages?.find((p) => c.start >= p.start && c.start < p.end)?.page;
+      out.push({ kind: c.kind, value: c.value, receipt: { quote: c.value, sourceId: doc.id, start: c.start, end: c.end, page } });
+    }
+  }
+  return out;
+}
+
+const CONTACT_FILLER =
+  /\b(?:call|calls|me|on|at|mail|email|e-mail|whatsapp|wa|contact|contacts|phone|number|no|mob|mobile|my|is|or|and|reach|ping|message|msg|par|pe|karo|kar|do|mera|meri|hai|us|here|this|anytime|for|details|more|info|text|dm|id|upi|pay|via|to|the|you|can|also|please|pls)\b/gi;
+
+/** A point that is only someone's phone number or email ("Call me on 98…") is contact details, not a decision. */
+function onlyContact(r: Receipt | undefined, contacts: Contact[]): boolean {
+  if (!r) return false;
+  const inside = contacts.filter((c) => c.receipt.sourceId === r.sourceId && c.receipt.start < r.end && r.start < c.receipt.end);
+  if (!inside.length) return false;
+  let rest = r.quote;
+  for (const c of inside) rest = rest.split(c.value).join(" ");
+  return rest.replace(/\[(?:PHONE|EMAIL|UPI)_\d+\]/g, " ").replace(CONTACT_FILLER, " ").replace(/[^\p{L}\p{N}]+/gu, "").length === 0;
+}
+
+const KIND_NOUNS: Partial<Record<ProjectType, RegExp>> = {
+  website: /\b(?:web ?sites?|sites|web pages?|landing pages?)\b/i,
+  mobile_app: /\b(?:apps|mobile apps?)\b/i,
+  branding: /\b(?:logos|brands)\b/i,
+};
+
+/**
+ * An AI question that asks about the wrong kind of work ("which websites do you like?" to a
+ * client who wants a logo) is replaced by one made for this project.
+ */
+function fitsProject(question: string, type: ProjectType, sources: SourceDoc[]): boolean {
+  const all = sources.map((s) => s.text).join(" ");
+  return Object.entries(KIND_NOUNS).every(([t, re]) => t === type || !re!.test(question) || re!.test(all));
+}
+
 /**
  * Builds the final review. Every Confirmed or Unclear point must carry a receipt that the
  * quote checker found in the sources; AI points whose quote is not found are dropped.
@@ -59,12 +125,25 @@ export function buildAnalysis(
   let droppedQuotes = 0;
   const items: Item[] = [];
 
+  const contacts = findContacts(sources);
+
   for (const a of ai?.items ?? []) {
-    const receipt = findQuote(sources, unmaskText(a.quote, maskMap));
-    if (!receipt) {
+    const found = findQuote(sources, unmaskText(a.quote, maskMap));
+    if (!found) {
       droppedQuotes++;
       continue;
     }
+    const receipt = tidy(found, sources);
+    if (!receipt || onlyContact(receipt, contacts)) continue;
+    const asked = a.question ? unmaskText(a.question, maskMap) : undefined;
+    const question =
+      asked && fitsProject(asked, projectType, sources)
+        ? asked
+        : a.decisionKey === "style"
+          ? `You said “${receipt.quote}”. Can you share 2–3 ${EXAMPLES_OF[projectType]} that show what you mean?`
+          : asked
+            ? `What exactly do you mean by “${receipt.quote}”?`
+            : undefined;
     const decisionKey = (KEYS.includes(a.decisionKey as DecisionKey) ? a.decisionKey : "other") as DecisionKey;
     const dup = items.find((i) => i.status === a.status && i.decisionKey === decisionKey && overlaps(i.receipt, receipt));
     if (dup) continue;
@@ -74,13 +153,14 @@ export function buildAnalysis(
       decisionKey,
       title: unmaskText(a.title, maskMap).trim() || receipt.quote,
       why: a.why ? unmaskText(a.why, maskMap) : undefined,
-      question: a.question ? unmaskText(a.question, maskMap) : undefined,
+      question,
       receipt,
       origin: "ai",
     });
   }
 
   for (const r of rules.items) {
+    if (onlyContact(r.receipt, contacts)) continue;
     if (r.status === "unclear") {
       // Prefer the rule's tighter quote ("ASAP") over an AI quote of the whole sentence.
       const wide = items.find((i) => i.status === "unclear" && i.decisionKey === r.decisionKey && contains(i.receipt, r.receipt));
@@ -98,6 +178,9 @@ export function buildAnalysis(
     }
   }
 
+  // "clean" and "fresh" from the AI, or one from each side, become one point: "clean and fresh".
+  mergeJoined(items, sources, projectType);
+
   // A vague word inside a confirmed phrase makes that decision unclear, not confirmed.
   for (const c of items.filter((i) => i.status === "confirmed")) {
     const vague = items.find((u) => u.status === "unclear" && u.decisionKey === c.decisionKey && overlaps(u.receipt, c.receipt));
@@ -106,8 +189,8 @@ export function buildAnalysis(
 
   const tensions: Tension[] = [...rules.tensions];
   for (const t of ai?.tensions ?? []) {
-    const a = findQuote(sources, unmaskText(t.quoteA, maskMap));
-    const b = findQuote(sources, unmaskText(t.quoteB, maskMap));
+    const a = tidy(findQuote(sources, unmaskText(t.quoteA, maskMap)), sources);
+    const b = tidy(findQuote(sources, unmaskText(t.quoteB, maskMap)), sources);
     if (!a || !b) {
       droppedQuotes++;
       continue;
@@ -123,7 +206,7 @@ export function buildAnalysis(
     }
   }
 
-  const points = pointsOf({ projectType, items, tensions });
+  const points = pointsOf({ projectType, items, tensions }, refDate);
   const counts = countsOf(points);
 
   return {
@@ -135,6 +218,7 @@ export function buildAnalysis(
     usedAI: !!ai,
     aiNote,
     droppedQuotes,
+    contacts,
   };
 }
 

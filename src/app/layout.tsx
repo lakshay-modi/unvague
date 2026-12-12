@@ -25,15 +25,14 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f5f5f2" },
-    { media: "(prefers-color-scheme: dark)", color: "#0e0f12" },
-  ],
+  // The site opens dark by default, so the browser bar matches it.
+  themeColor: "#0e0f12",
+  colorScheme: "dark light",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="h-full antialiased" suppressHydrationWarning>
+    <html lang="en" className="dark h-full antialiased" suppressHydrationWarning>
       <head>
         {/* Applies the saved theme before first paint, so the page never flashes the wrong colours. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />

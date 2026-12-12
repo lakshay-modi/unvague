@@ -10,6 +10,7 @@
  */
 import { isInChecklist, type Brief } from "./engine/brief";
 import type { SourceDoc } from "./engine/types";
+import { englishCore, isHinglish, youify } from "./phrasing";
 
 export type ReplyStyle = "whatsapp" | "email";
 export type ReplyLang = "english" | "hinglish";
@@ -40,14 +41,28 @@ export interface Reply {
 
 /* ---------------- Inputs from a draft ---------------- */
 
+/**
+ * The recap of what the request settled, said back in plain English: rephrased, never the
+ * client's own words returned to them ("Website for my gym" → "Website for your gym"), and no
+ * half-Hinglish phrases ("Online order wala feature" → "Online ordering feature").
+ */
 export function confirmedLines(brief: Brief): string[] {
   const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
-  const lines = brief.deliverables.map((d) => `Deliverable: ${cap(d.text)}`);
+  const plain = (t: string) => {
+    const v = youify(t.trim());
+    return isHinglish(v) ? englishCore(v) : v;
+  };
+  const lines: string[] = [];
+  for (const d of brief.deliverables) {
+    const v = plain(d.summary ?? d.text);
+    if (v) lines.push(`${d.key === "features" ? "Feature" : "Deliverable"}: ${cap(v)}`);
+  }
   for (const f of brief.fields) {
     if (f.status === "tbc" || !f.value.trim() || isInChecklist(brief, f)) continue;
-    lines.push(`${f.label}: ${f.value.trim()}`);
+    const v = plain(f.value);
+    if (v) lines.push(`${f.label}: ${v}`);
   }
-  return lines;
+  return [...new Set(lines)];
 }
 
 const HINGLISH_WORDS =
@@ -95,7 +110,7 @@ export function assemble(input: ReplyInput, parts: AiReply): Reply {
     return { text };
   }
   // Email is always formal English, whatever language the client wrote in.
-  const recap = input.confirmed.length ? `What I have confirmed so far:\n${input.confirmed.map((c) => `- ${c}`).join("\n")}` : "";
+  const recap = input.confirmed.length ? `From your message, I have noted:\n${input.confirmed.map((c) => `- ${c}`).join("\n")}` : "";
   const text = [
     name ? `Dear ${name},` : "Hello,",
     parts.opening.trim(),
@@ -161,14 +176,44 @@ export function cleanAiReply(ai: AiReply): AiReply {
   };
 }
 
+/**
+ * Things the client never said: that they "confirmed" or "agreed" to anything (they only wrote
+ * a message), or work they never asked for (a logo in a website reply).
+ */
+const SAID_FOR_THEM =
+  /\b(?:(?:you|you've|you have|you had|aap(?:ne)?)\b[^.?!\n]{0,40}\b(?:confirmed|agreed|approved|finali[sz]ed|decided|signed off|confirm kar (?:diya|chuke)|confirm kiya|tay kar)|as (?:discussed|agreed|confirmed|per our (?:call|chat|discussion))|thanks? (?:you )?for (?:confirming|agreeing|approving)|(?:already |been )(?:confirmed|agreed|approved|finali[sz]ed))/i;
+const WORK_WORDS =
+  /\b(?:web ?sites?|sites?|landing pages?|apps?|logos?|branding|business cards?|blog|seo|e-?commerce|online store|shop|booking|payments?|login|hosting|domain|gallery|menu|newsletter|chatbot|dashboard|admin panel|videos?|reels?|social media)\b/gi;
+
+export function inventedFacts(aiText: string, allowed: string): string[] {
+  const out: string[] = [];
+  const said = SAID_FOR_THEM.exec(aiText);
+  if (said) out.push(`“${said[0].trim()}”`);
+  const ok = allowed.toLowerCase();
+  for (const m of aiText.matchAll(WORK_WORDS)) {
+    const w = m[0].toLowerCase();
+    const stem = w.replace(/s$/, "").replace(/\s+/g, "");
+    if (!ok.replace(/\s+/g, "").includes(stem)) out.push(m[0]);
+  }
+  return [...new Set(out)];
+}
+
 /** Checks an AI draft; returns the reasons it can't be used (empty = usable). */
 export function checkAiReply(input: ReplyInput, ai: AiReply): string[] {
   const problems: string[] = [];
   if (ai.questions.length !== input.questions.length) problems.push("question count changed");
   if (ai.questions.some((q) => !q.trim())) problems.push("empty question");
   const allowed = [...input.confirmed, ...input.questions].join("\n");
-  const claims = unsupportedClaims([ai.subject, ai.opening, ai.nextStep, ...ai.questions].join("\n"), allowed);
+  const all = [ai.subject, ai.opening, ai.nextStep, ...ai.questions].join("\n");
+  const claims = unsupportedClaims(all, allowed);
   if (claims.length) problems.push(`not in the brief: ${claims.join(", ")}`);
+  const invented = inventedFacts(all, allowed);
+  if (invented.length) problems.push(`invented: ${invented.join(", ")}`);
+  // One language per reply: an email or English WhatsApp has no Hinglish the brief didn't have;
+  // a Hinglish WhatsApp asks every question in Hinglish.
+  const lang = input.style === "email" ? "english" : input.lang;
+  if (lang === "english" && [ai.opening, ai.nextStep, ai.subject].some(isHinglish)) problems.push("Hinglish in an English reply");
+  if (lang === "hinglish" && ai.questions.some((q) => !isHinglish(q))) problems.push("English question in a Hinglish reply");
   return problems;
 }
 
@@ -185,9 +230,25 @@ export function sendable(text: string): string {
     .trim();
 }
 
-/** wa.me opens WhatsApp (app or web) with the message filled in; the user picks the chat. */
-export function whatsappLink(text: string): string {
-  return `https://wa.me/?text=${encodeURIComponent(sendable(text))}`;
+/**
+ * A phone number as wa.me wants it: country code and number, digits only. Indian mobile
+ * numbers written without a code get 91. Null when it can't be a WhatsApp number.
+ */
+export function waNumber(raw: string): string | null {
+  const plus = raw.trim().startsWith("+") || raw.trim().startsWith("00");
+  let d = raw.replace(/\D/g, "");
+  if (raw.trim().startsWith("00")) d = d.slice(2);
+  if (!plus) {
+    if (d.length === 11 && d.startsWith("0")) d = d.slice(1);
+    if (d.length === 10 && /^[6-9]/.test(d)) d = `91${d}`;
+  }
+  return d.length >= 11 && d.length <= 15 ? d : null;
+}
+
+/** wa.me opens WhatsApp (app or web) with the message filled in, to the client's number when the request gave one. */
+export function whatsappLink(text: string, phone?: string | null): string {
+  const to = phone ? waNumber(phone) : null;
+  return `https://wa.me/${to ?? ""}?text=${encodeURIComponent(sendable(text))}`;
 }
 
 /** Some mail apps and Windows refuse very long mailto links; past this the body is shortened. */
@@ -198,11 +259,12 @@ export const MAILTO_MAX = 1800;
  * Outlook needs. A body too long for a link is cut at a line, with a note to paste the full
  * text, which the button copies at the same time.
  */
-export function mailtoLink(reply: Pick<Reply, "subject" | "text">): string {
+export function mailtoLink(reply: Pick<Reply, "subject" | "text">, to?: string | null): string {
   const subject = encodeURIComponent(sendable(reply.subject ?? "").replace(/\s*\n\s*/g, " "));
   const lines = sendable(reply.text).split("\n");
+  const addr = to && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to.trim()) ? encodeURIComponent(to.trim()).replace(/%40/g, "@") : "";
   const build = (ls: string[], cut: boolean) =>
-    `mailto:?subject=${subject}&body=${encodeURIComponent((cut ? [...ls, "", "[The full message is copied: paste it here]"] : ls).join("\r\n"))}`;
+    `mailto:${addr}?subject=${subject}&body=${encodeURIComponent((cut ? [...ls, "", "[The full message is copied: paste it here]"] : ls).join("\r\n"))}`;
   let url = build(lines, false);
   for (let n = lines.length - 1; url.length > MAILTO_MAX && n > 0; n--) url = build(lines.slice(0, n), true);
   return url;

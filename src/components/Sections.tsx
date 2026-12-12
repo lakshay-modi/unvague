@@ -188,22 +188,28 @@ export function VagueStrip() {
       className="vague-strip mt-20 border-y border-line bg-white py-5"
     >
       {rows.map((row, r) => (
-        // Wide screens: each row drifts sideways as you scroll (opposite ways). Phones, older
-        // browsers and reduced motion: the words simply wrap. Either way each word is shown once.
-        <ul
-          key={r}
-          className={`vague-row ${r ? "vague-row-b mt-3" : "vague-row-a"} flex flex-wrap justify-center gap-3 px-5`}
-        >
-          {row.map(([word, kind]) => (
-            <li
-              key={word}
-              className="flex shrink-0 items-center gap-2 rounded-full border border-line bg-paper/60 px-4 py-1.5"
-            >
-              <span className="mark-unclear font-display text-lg italic">“{word}”</span>
-              <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-ink-3">{kind}</span>
-            </li>
-          ))}
-        </ul>
+        // Each row glides on its own, continuously; the copy after it only closes the loop.
+        <div key={r} className={`vague-row ${r ? "vague-row-b mt-3" : "vague-row-a"}`}>
+          <div className="vague-track">
+            {[false, true].map((copy) => (
+              <ul
+                key={String(copy)}
+                aria-hidden={copy || undefined}
+                className={`${copy ? "vague-copy " : ""}flex shrink-0 gap-3 pr-3`}
+              >
+                {row.map(([word, kind]) => (
+                  <li
+                    key={word}
+                    className="flex shrink-0 items-center gap-2 rounded-full border border-line bg-paper/60 px-4 py-1.5"
+                  >
+                    <span className="mark-unclear font-display text-lg italic">“{word}”</span>
+                    <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-ink-3">{kind}</span>
+                  </li>
+                ))}
+              </ul>
+            ))}
+          </div>
+        </div>
       ))}
     </section>
   );
@@ -281,8 +287,8 @@ function Mark({ v, text }: { v: boolean | null; text: string }) {
 }
 
 /** Test counts shown on the page: update both when tests are added; the total adds itself up. */
-const UNIT_TESTS = 64;
-const BROWSER_TEST_RUNS = 47;
+const UNIT_TESTS = 88;
+const BROWSER_TEST_RUNS = 57;
 
 export function Proof() {
   const h = evalResults.heldout;

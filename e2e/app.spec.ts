@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { join } from "node:path";
 
 async function expectNoSeriousA11yIssues(page: Page) {
   // Let one-off entrance animations finish (looping ones are ignored);
@@ -237,10 +238,14 @@ test("API refuses empty input and reports AI availability", async ({
 });
 
 test.describe("dark theme", () => {
-  test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() =>
-      localStorage.setItem("unvague-theme", "dark"),
-    );
+  test("opens dark by default; a saved light choice stays light", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveClass(/dark/);
+    await page.evaluate(() => localStorage.setItem("unvague-theme", "light"));
+    await page.reload();
+    await expect(page.locator("html")).not.toHaveClass(/dark/);
+    await expectNoSeriousA11yIssues(page);
   });
 
   test("every screen is readable in dark mode", async ({ page }) => {
@@ -653,4 +658,118 @@ test("Hinglish example: one count everywhere, real values, safe links", async ({
   await expect(page.getByText(/isn’t confirmed/)).toHaveCount(0);
   await expect(page.getByRole("status").filter({ hasText: /deadline \(/ })).toBeVisible();
   await expectNoSeriousA11yIssues(page);
+});
+
+test.describe("fixes from the live review", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route("**/api/analyze", (route) => route.fulfill({ status: 503, json: { error: "no_ai", message: "Read by rules only." } }));
+  });
+
+  test("keyboard mashing and lorem ipsum are refused like “hi”, and the note clears as you type", async ({ page }) => {
+    await page.goto("/");
+    await page.getByLabel("Client request").fill("asdkjh qwe zzz lorem ipsum");
+    await page.getByRole("button", { name: "Review request" }).click();
+    const alert = page.getByRole("alert").filter({ hasText: /placeholder text|doesn’t read like a request/ });
+    await expect(alert).toBeVisible();
+    await expect(page.getByText("in the request")).toHaveCount(0);
+    await page.getByLabel("Client request").press("End");
+    await page.getByLabel("Client request").pressSequentially(" x");
+    await expect(alert).toHaveCount(0);
+  });
+
+  test("two separate requests are not merged: pick one, or review both with the clashes flagged", async ({ page }) => {
+    await page.goto("/");
+    await page
+      .getByLabel("Client request")
+      .fill("Need a website for my gym, budget Rs25,000, due 15 Jan. Also a logo for my bakery, budget 8000, by 20 Dec.");
+    await page.getByRole("button", { name: "Review request" }).click();
+    await expect(page.getByRole("heading", { name: "This looks like 2 separate requests" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("heading", { name: "Website for the gym" })).toBeVisible();
+    await expect(page.getByText("Budget ₹25,000")).toBeVisible();
+    await expect(page.getByText("Budget ₹8,000")).toBeVisible();
+    await expectNoSeriousA11yIssues(page);
+
+    await page.getByRole("button", { name: /Review them together, with the different budgets and deadlines flagged/ }).click();
+    await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/2 different budgets in the message/)).toBeVisible();
+    await page.getByRole("button", { name: "Build the brief", exact: true }).click();
+    await expect(page.getByText(/The message gives 2 different budgets: ₹25,000 and ₹8,000/)).toBeVisible();
+    await page.getByRole("button", { name: "Go to Plan", exact: true }).click();
+    await expect(page.getByText(/Two deadlines in the request/)).toBeVisible();
+
+    // Back to the choice, and just the logo this time: one budget, one date, nothing mixed in.
+    await page.goBack();
+    await expect(page.getByRole("heading", { name: "This looks like 2 separate requests" })).toBeVisible();
+    await page.getByRole("listitem").filter({ hasText: "Logo for the bakery" }).getByRole("button", { name: "Review this one" }).click();
+    await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Build the brief", exact: true }).click();
+    await expect(page.getByText("₹8,000").first()).toBeVisible();
+    await expect(page.getByText("₹25,000")).toHaveCount(0);
+  });
+
+  test("the same file twice is skipped, a broken PDF gets a plain message and doesn't take a place", async ({ page, isMobile }) => {
+    test.skip(isMobile, "covered on desktop");
+    await page.goto("/");
+    const input = page.locator('input[type="file"]');
+    await input.setInputFiles(join(__dirname, "fixtures", "request.pdf"));
+    await expect(page.getByText(/\d+ chars/)).toHaveCount(1, { timeout: 30_000 });
+    await input.setInputFiles(join(__dirname, "fixtures", "request.pdf"));
+    await expect(page.getByRole("alert").filter({ hasText: "“request.pdf” is already attached, so it was skipped." })).toBeVisible();
+
+    const same = "Need a logo for my bakery by 20 December. Budget 8000.";
+    await input.setInputFiles([
+      { name: "a.txt", mimeType: "text/plain", buffer: Buffer.from(same) },
+      { name: "b.txt", mimeType: "text/plain", buffer: Buffer.from(same) },
+    ]);
+    await expect(page.getByText(/Same text as “(?:a\.txt|request\.pdf)”, so it was left out/)).toBeVisible({ timeout: 15_000 });
+
+    await input.setInputFiles({ name: "broken.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 this is not really a pdf") });
+    await expect(page.getByText(/Couldn’t open this PDF\. It may be damaged/)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Invalid PDF structure/)).toHaveCount(0);
+    // request.pdf and one of the .txt files count; the copy and the broken PDF don't.
+    await expect(page.getByText("2/5")).toBeVisible();
+  });
+
+  test("steps are ticked only once opened; a removed question can be undone and leaves the plan", async ({ page }) => {
+    await page.goto("/");
+    await page.getByLabel("Client request").fill("Need a logo for my bakery by 20 December. Call me on 98765 43210.");
+    await page.getByRole("button", { name: "Review request" }).click();
+    await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+
+    await page.getByRole("button", { name: "Go to Plan", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Work plan" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Go to Review", exact: true })).toHaveAttribute("data-done", "true");
+    await expect(page.getByRole("button", { name: "Go to Brief", exact: true })).not.toHaveAttribute("data-done", "true");
+    await expect(page.getByRole("button", { name: "Go to Questions", exact: true })).not.toHaveAttribute("data-done", "true");
+    await expect(page.getByText(/You skipped the brief and questions/)).toBeVisible();
+    const waiting = page.locator("div", { has: page.getByRole("heading", { name: "Waiting on the client" }) }).last();
+    await expect(waiting.getByRole("button", { name: /^Budget · question \d+$/ })).toBeVisible();
+
+    await page.getByRole("button", { name: "Go to Brief", exact: true }).click();
+    // The phone number is a contact detail, not part of the brief.
+    await expect(page.getByRole("heading", { name: "Contact details" })).toBeVisible();
+    await expect(page.getByText("98765 43210").first()).toBeVisible();
+
+    await page.getByRole("button", { name: "Go to Questions", exact: true }).click();
+    const wa = (await page.getByRole("link", { name: /Open in WhatsApp/ }).getAttribute("href"))!;
+    expect(wa.startsWith("https://wa.me/919876543210?text=")).toBe(true);
+    const asks = page.locator("textarea[id^=q-]");
+    const n = await asks.count();
+    const texts = await asks.evaluateAll((els) => els.map((e) => (e as HTMLTextAreaElement).value));
+    expect(texts.join(" ")).not.toMatch(/98765/);
+    const k = texts.findIndex((t) => /budget/i.test(t));
+    expect(k).toBeGreaterThanOrEqual(0);
+    await page.getByRole("button", { name: `Remove question ${k + 1}` }).click();
+    await expect(asks).toHaveCount(n - 1);
+    await page.getByRole("status").getByRole("button", { name: "Undo" }).click();
+    await expect(asks).toHaveCount(n);
+    await expect(asks.nth(k)).toHaveValue(texts[k]);
+    await page.getByRole("button", { name: `Remove question ${k + 1}` }).click();
+    await expect(asks).toHaveCount(n - 1);
+
+    await page.getByRole("button", { name: "Go to Plan", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Waiting on the client" })).toBeVisible();
+    await expect(waiting.getByRole("button", { name: /^Budget/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Go to Brief", exact: true })).toHaveAttribute("data-done", "true");
+  });
 });

@@ -24,6 +24,46 @@ function silentWav(seconds: number): Buffer {
   return b;
 }
 
+/** 16-bit mono 16 kHz WAV from samples in -1..1. */
+function wav(samples: Float32Array, rate = 16000): Buffer {
+  const b = Buffer.alloc(44 + samples.length * 2);
+  b.write("RIFF", 0);
+  b.writeUInt32LE(36 + samples.length * 2, 4);
+  b.write("WAVEfmt ", 8);
+  b.writeUInt32LE(16, 16);
+  b.writeUInt16LE(1, 20);
+  b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(rate, 24);
+  b.writeUInt32LE(rate * 2, 28);
+  b.writeUInt16LE(2, 32);
+  b.writeUInt16LE(16, 34);
+  b.write("data", 36);
+  b.writeUInt32LE(samples.length * 2, 40);
+  samples.forEach((v, i) => b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, v)) * 32767), 44 + i * 2));
+  return b;
+}
+
+/** Sound shaped like speech: ~4 syllables a second, voiced vowels with a moving pitch, breathy consonants between. */
+function speechWav(seconds: number): Buffer {
+  const rate = 16000;
+  let seed = 7;
+  const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
+  const out = new Float32Array(rate * seconds);
+  let phase = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / rate;
+    const syl = (t * 4.2) % 1;
+    phase += (2 * Math.PI * (120 + 60 * Math.sin(t * 2.3) + 25 * Math.sin(t * 7.1))) / rate;
+    const vowel = syl < 0.6 ? Math.sin((Math.PI * syl) / 0.6) : 0;
+    const voiced = (Math.sin(phase) + 0.5 * Math.sin(2 * phase) + 0.3 * Math.sin(3 * phase + 1)) * 0.25 * vowel * (0.6 + 0.4 * Math.sin(t * 1.7));
+    out[i] = voiced + (syl > 0.7 && syl < 0.85 ? rand() * 0.12 : 0) + rand() * 0.002;
+  }
+  return wav(out, rate);
+}
+
+/** Three seconds of beeps: a sound, but no words. */
+const beepWav = () => wav(new Float32Array(48000).map((_, i) => ((i / 16000) % 0.5 < 0.2 ? 0.4 * Math.sin((2 * Math.PI * 880 * i) / 16000) : 0)));
+
 test.describe("file uploads are read in the browser", () => {
   test.skip(({ isMobile }) => isMobile, "covered on desktop");
 
@@ -66,7 +106,7 @@ test.describe("voice notes", () => {
     await page.route("**/api/analyze", (route) => route.fulfill({ status: 503, json: { error: "no_ai", message: "Read by rules only." } }));
     await page.goto("/");
     await page.getByLabel("Language of voice notes").selectOption("hi");
-    await page.locator('input[type="file"]').setInputFiles({ name: "PTT-20261207-WA0003.wav", mimeType: "audio/wav", buffer: silentWav(8) });
+    await page.locator('input[type="file"]').setInputFiles({ name: "PTT-20261207-WA0003.wav", mimeType: "audio/wav", buffer: speechWav(8) });
     await expect(page.getByText("transcribed")).toBeVisible({ timeout: 15_000 });
     await page.getByRole("button", { name: "Review request" }).click();
     await expect(page.getByRole("heading", { name: "Check the text we read" })).toBeVisible();
@@ -88,6 +128,25 @@ test.describe("voice notes", () => {
     await expect(page.getByText(/^0:0[3-6] \/ 0:08$/)).toBeVisible();
     await page.getByRole("button", { name: "Pause voice note" }).click();
     await expect(page.getByRole("button", { name: "Play voice note" })).toBeVisible();
+  });
+
+  test("a recording of beeps or silence is refused: nothing is written down", async ({ page }) => {
+    let asked = 0;
+    // If the recording ever reached the speech service, it would "hear" the prompt hint.
+    await page.route("**/api/transcribe", (route) => {
+      asked++;
+      return route.fulfill({ json: { text: "BUDGET 15000", duration: 3, language: "en", segments: [], words: [], provider: "mock" } });
+    });
+    await page.goto("/");
+    await page.locator('input[type="file"]').setInputFiles({ name: "beep.wav", mimeType: "audio/wav", buffer: beepWav() });
+    await expect(page.getByText(/has a tone or noise but no speech, so nothing was written down/)).toBeVisible({ timeout: 15_000 });
+    await page.locator('input[type="file"]').setInputFiles({ name: "quiet.wav", mimeType: "audio/wav", buffer: silentWav(3) });
+    await expect(page.getByText(/No speech was found in this recording/)).toBeVisible({ timeout: 15_000 });
+    expect(asked).toBe(0);
+    await expect(page.getByText("BUDGET 15000")).toHaveCount(0);
+    // Failed files don't take a place: the count stays at 0 of 5.
+    await expect(page.getByText("0/5")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Review request" })).toBeDisabled();
   });
 
   test("when the speech service is down, the screen says to type instead", async ({ page }) => {

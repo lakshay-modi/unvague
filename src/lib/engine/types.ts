@@ -57,6 +57,8 @@ export interface Item {
   question?: string;
   receipt?: Receipt;
   origin: Origin;
+  /** Rules only: which kind of vague word this is ("Timeline", "Look and feel"…). */
+  term?: string;
 }
 
 export interface Tension {
@@ -69,6 +71,9 @@ export interface Tension {
 
 export type Priority = "blocker" | "important" | "nice";
 
+/** How a question is built: a vague word, a clash, two values, an AI-written point, or a missing decision. */
+export type AskKind = "vague" | "tension" | "conflict" | "ai" | "missing";
+
 export interface Question {
   id: string;
   text: string;
@@ -77,6 +82,11 @@ export interface Question {
   decisionKey: DecisionKey;
   /** The point this question settles (see points.ts); older drafts may not have it. */
   point?: string;
+  /** The text as first written, to tell whether the user has edited it. */
+  original?: string;
+  kind?: AskKind;
+  term?: string;
+  quotes?: string[];
 }
 
 export interface Analysis {
@@ -88,4 +98,12 @@ export interface Analysis {
   usedAI: boolean;
   aiNote?: string;
   droppedQuotes: number;
+  /** Phone numbers, emails and UPI IDs in the request: contact details, never a project decision. */
+  contacts?: Contact[];
+}
+
+export interface Contact {
+  kind: "phone" | "email" | "upi";
+  value: string;
+  receipt: Receipt;
 }

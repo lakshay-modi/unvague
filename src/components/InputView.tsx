@@ -39,6 +39,8 @@ export interface FileEntry {
   status: "reading" | "ready" | "error";
   message?: string;
   source?: SourceDoc;
+  /** Name, size and date, to spot the same file picked twice. */
+  sig?: string;
 }
 
 export const MAX_TEXT = 6000;
@@ -78,7 +80,8 @@ export function InputView(props: {
   onOpenDraft: (d: Draft) => void;
   onDeleteDraft: (id: string) => void;
   onLoadSamples: () => Promise<void>;
-  error?: string;
+  /** A message about what was typed; it shows only while that text is unchanged. */
+  error?: { message: string; text: string };
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const cardRef = useRef<HTMLElement>(null);
@@ -88,7 +91,24 @@ export function InputView(props: {
     target: string;
   } | null>(null);
   const [drag, setDrag] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
+  const [note, setNoteState] = useState<{ text: string; mic?: boolean } | null>(null);
+  const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const setNote = (text: string | null, mic = false) => {
+    if (noteTimer.current) clearTimeout(noteTimer.current);
+    setNoteState(text ? { text, mic } : null);
+    // A blocked microphone is told once, then gets out of the way.
+    if (text && mic) noteTimer.current = setTimeout(() => setNoteState(null), 8000);
+  };
+  useEffect(() => () => {
+    if (noteTimer.current) clearTimeout(noteTimer.current);
+  }, []);
+  // Failed files are shown so the user knows, but don't count toward the limit.
+  const counted = props.files.filter((f) => f.status !== "error").length;
+  const shownError = props.error && props.error.text === props.text ? props.error.message : undefined;
+  const addFiles = (fs: File[]) => {
+    setNote(null);
+    props.onAddFiles(fs);
+  };
   const [picked, setPicked] = useState<number | null>(() => {
     const i = SAMPLES.findIndex((s) => s.text === props.text);
     return i >= 0 ? i : null;
@@ -107,6 +127,7 @@ export function InputView(props: {
 
   const pick = (i: number) => {
     stopTyping();
+    setNote(null);
     setPicked(i);
     const target = SAMPLES[i].text;
     cardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -125,6 +146,7 @@ export function InputView(props: {
   };
 
   const submit = () => {
+    setNote(null);
     if (typing.current) {
       const t = typing.current.target;
       stopTyping();
@@ -169,7 +191,7 @@ export function InputView(props: {
           onDrop={(e) => {
             e.preventDefault();
             setDrag(false);
-            props.onAddFiles(Array.from(e.dataTransfer.files));
+            addFiles(Array.from(e.dataTransfer.files));
           }}
         >
           <div className="flex flex-col gap-3 border-b border-line-2 px-4 pb-4 pt-4 sm:px-6">
@@ -241,6 +263,10 @@ export function InputView(props: {
                 ref={areaRef}
                 value={props.text}
                 maxLength={MAX_TEXT}
+                // Moving on to type clears a note about the microphone.
+                onFocus={() => {
+                  if (note?.mic) setNote(null);
+                }}
                 onChange={(e) => {
                   stopTyping();
                   setNote(null);
@@ -261,7 +287,7 @@ export function InputView(props: {
                     if (next.length <= MAX_TEXT) {
                       props.setText(next);
                       setPicked(null);
-                    } else if (props.files.length < MAX_FILES) {
+                    } else if (counted < MAX_FILES) {
                       props.onAddFiles([new File([pasted], "WhatsApp chat.txt", { type: "text/plain" })]);
                     }
                     setNote(`WhatsApp chat cleaned: kept ${chat.messages} messages, removed timestamps, names and system lines.`);
@@ -272,7 +298,7 @@ export function InputView(props: {
                     props.text.length -
                     (el.selectionEnd - el.selectionStart) +
                     pasted.length;
-                  if (after <= MAX_TEXT || props.files.length >= MAX_FILES)
+                  if (after <= MAX_TEXT || counted >= MAX_FILES)
                     return;
                   e.preventDefault();
                   stopTyping();
@@ -305,7 +331,7 @@ export function InputView(props: {
                   role="status"
                   className="mx-5 mb-4 rounded-xl bg-warn-bg px-3 py-2 text-sm text-warn"
                 >
-                  {note ??
+                  {note?.text ??
                     `The box holds ${MAX_TEXT.toLocaleString("en-IN")} characters. For longer chats, save them as a .txt file and attach it.`}
                 </p>
               )}
@@ -363,7 +389,10 @@ export function InputView(props: {
                       )}
                     </span>
                     <button
-                      onClick={() => props.onRemoveFile(f.id)}
+                      onClick={() => {
+                        setNote(null);
+                        props.onRemoveFile(f.id);
+                      }}
                       aria-label={`Remove ${f.name}`}
                       className="relative rounded-full p-1 hover:bg-line"
                     >
@@ -384,27 +413,27 @@ export function InputView(props: {
                 accept={ACCEPT}
                 className="hidden"
                 onChange={(e) => {
-                  props.onAddFiles(Array.from(e.target.files ?? []));
+                  addFiles(Array.from(e.target.files ?? []));
                   e.target.value = "";
                 }}
               />
               <button
                 onClick={() => inputRef.current?.click()}
-                disabled={props.files.length >= MAX_FILES}
+                disabled={counted >= MAX_FILES}
                 className="flex min-h-11 items-center gap-2 rounded-2xl border border-line bg-white px-4 text-sm font-medium transition-colors hover:border-ink disabled:opacity-50"
               >
                 <PaperclipIcon className="h-4 w-4" />
                 Attach files
               </button>
               <Recorder
-                onAudio={(f) => props.onAddFiles([f])}
-                onError={setNote}
-                disabled={props.files.length >= MAX_FILES}
+                onAudio={(f) => addFiles([f])}
+                onError={(m) => setNote(m, true)}
+                disabled={counted >= MAX_FILES}
               />
               <SpokenLanguagePicker />
               <span className="text-xs text-ink-3">
                 Screenshots, PDF, Word, .txt, voice notes ·{" "}
-                {props.files.length}/{MAX_FILES}
+                {counted}/{MAX_FILES}
               </span>
             </div>
             <motion.button
@@ -426,15 +455,15 @@ export function InputView(props: {
         </div>
 
         <AnimatePresence>
-          {props.error && (
+          {shownError && (
             <motion.p
               role="alert"
               initial={{ y: -6 }}
               animate={{ y: 0 }}
-              exit={{ opacity: 0 }}
+              exit={{ opacity: 0, transition: { duration: 0.12 } }}
               className="w-full rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200"
             >
-              {props.error}
+              {shownError}
             </motion.p>
           )}
         </AnimatePresence>

@@ -59,6 +59,15 @@ export function ReviewView({
   const onGoStep = (k: number) =>
     setTab((["review", "brief", "questions", "plan"] as const)[k]);
 
+  // A step gets its tick only once it has been opened: jumping from Review to Plan doesn't
+  // tick Brief and Questions.
+  useEffect(() => {
+    if (!(draft.seen ?? []).includes(tab)) onChange({ ...draft, seen: [...(draft.seen ?? []), tab] });
+  }, [tab, draft, onChange]);
+  const seen = (["review", "brief", "questions", "plan"] as const)
+    .map((t, k) => (t === tab || (draft.seen ?? []).includes(t) ? k : -1))
+    .filter((k) => k >= 0);
+
   /** Switch to the Review tab, highlight a point and scroll to it. */
   const jumpTo = (targetId: string, itemId?: string) => {
     setTab("review");
@@ -218,6 +227,7 @@ export function ReviewView({
               onAnalysis={setAnalysis}
               onNext={() => setTab("brief")}
               onGoStep={onGoStep}
+              seen={seen}
             />
           </div>
         )}
@@ -226,6 +236,7 @@ export function ReviewView({
             <BriefTab
               onNext={() => setTab("questions")}
               onGoStep={onGoStep}
+              seen={seen}
               openCount={questions.length}
               brief={brief}
               sources={sources}
@@ -257,6 +268,7 @@ export function ReviewView({
                 />
               )}
               <NextStep
+                seen={seen}
                 onGo={onGoStep}
                 step={2}
                 {...(FEATURES.plan
@@ -293,12 +305,22 @@ export function ReviewView({
             />
             <div className="mx-auto w-full max-w-4xl">
               <NextStep
+                seen={seen}
                 onGo={onGoStep}
                 step={3}
-                title="Brief, questions and plan: done"
-                body="Everything is saved on this device; open it any time from the home page. When the client replies, start a new request with their answers."
-                action="Back to the brief"
-                onAction={() => setTab("brief")}
+                {...(seen.includes(1) && seen.includes(2)
+                  ? {
+                      title: "Brief, questions and plan: done",
+                      body: "Everything is saved on this device; open it any time from the home page. When the client replies, start a new request with their answers.",
+                      action: "Back to the brief",
+                      onAction: () => setTab("brief"),
+                    }
+                  : {
+                      title: `Plan ready. You skipped the ${[!seen.includes(1) && "brief", !seen.includes(2) && "questions"].filter(Boolean).join(" and ")}`,
+                      body: "Check them before you send anything to the client: the questions settle what the plan is still waiting on.",
+                      action: !seen.includes(1) ? "Go to the brief" : "Go to the questions",
+                      onAction: () => setTab(!seen.includes(1) ? "brief" : "questions"),
+                    })}
                 secondary={
                   onNew
                     ? { label: "Start a new request", onClick: onNew }
@@ -436,6 +458,7 @@ function ReviewTab({
   onAnalysis,
   onNext,
   onGoStep,
+  seen,
 }: {
   analysis: Analysis;
   points: Point[];
@@ -446,6 +469,7 @@ function ReviewTab({
   onAnalysis: (a: Analysis) => void;
   onNext: () => void;
   onGoStep: (k: number) => void;
+  seen: number[];
 }) {
   // Grouped by point, so the headers match the chips and the score: "simple" and "premium"
   // are two quotes about one decision (look and feel), shown together and counted once.
@@ -563,6 +587,7 @@ function ReviewTab({
           </ol>
         </Group>
         <NextStep
+          seen={seen}
           onGo={onGoStep}
           step={0}
           title={
@@ -591,8 +616,11 @@ function NextStep({
   onAction,
   secondary,
   onGo,
+  seen,
 }: {
   onGo: (step: number) => void;
+  /** Steps opened so far (0 = review … 3 = plan). */
+  seen: number[];
   step: number;
   title: string;
   body: string;
@@ -608,7 +636,10 @@ function NextStep({
         className={`grid ${STEPS.length === 3 ? "grid-cols-3" : "grid-cols-2"} gap-2 text-[13px] font-semibold sm:flex sm:items-center`}
         aria-label="Progress"
       >
-        {STEPS.map((label, k) => (
+        {STEPS.map((label, k) => {
+          // Ticked: opened and left. The last step, when you're on it, is ticked once every step was opened.
+          const done = k === step ? step === STEPS.length - 1 && STEPS.every((_, j) => seen.includes(j)) : seen.includes(k);
+          return (
           <li key={label} className="flex min-w-0 items-center gap-2">
             <button
               type="button"
@@ -618,27 +649,25 @@ function NextStep({
               }}
               aria-current={k === step ? "step" : undefined}
               aria-label={`Go to ${label}`}
+              data-done={done || undefined}
               className={`flex min-h-9 w-full items-center justify-center gap-1.5 rounded-full px-2.5 py-1 transition-colors sm:w-auto sm:px-3 ${
-                k <= step
+                done || k === step
                   ? "bg-ink text-white hover:bg-ink/85"
                   : "bg-paper text-ink-2 hover:bg-line"
               } ${k === step ? "ring-2 ring-lime ring-offset-2" : ""}`}
             >
-              <span className={k <= step ? "text-lime" : ""}>
-                {k < step || (k === step && step === STEPS.length - 1)
-                  ? "✓"
-                  : k + 1}
-              </span>
+              <span className={done || k === step ? "text-lime" : ""}>{done ? "✓" : k + 1}</span>
               {label}
             </button>
             {k < STEPS.length - 1 && (
               <span
                 aria-hidden
-                className={`hidden h-px w-8 sm:block ${k < step ? "bg-ink" : "bg-line"}`}
+                className={`hidden h-px w-8 sm:block ${done && seen.includes(k + 1) ? "bg-ink" : "bg-line"}`}
               />
             )}
           </li>
-        ))}
+          );
+        })}
       </ol>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
@@ -738,6 +767,7 @@ function pointNote(point: Point): string {
   const quotes = new Set(point.items.map((i) => i.receipt?.quote).filter(Boolean));
   const n = point.items.length;
   const count = `${n} ${n === 1 ? "quote" : "quotes"}`;
+  if (point.conflict?.length) return `${point.conflict.length} different ${point.decisionKey === "budget" ? "budgets" : "deadlines"} in the message`;
   if (point.tensions.length === 0) return count;
   if (n > 1) return `${count}, pulling in different directions`;
   const other = point.tensions
@@ -1065,7 +1095,18 @@ function SourceCard({
                     : "mark-unclear bg-warn-mark"
               } ${s.sel ? "ring-2 ring-ink" : ""}`}
             >
-              {s.text}
+              {s.status === "confirmed"
+                ? s.text
+                : // Joining words inside a flagged phrase ("clean and fresh") are not flagged themselves.
+                  s.text.split(/(\s+(?:and|or|but|aur|ya|lekin|&)\s+|,\s*)/i).map((part, j) =>
+                    j % 2 ? (
+                      <span key={j} className="no-squiggle">
+                        {part}
+                      </span>
+                    ) : (
+                      part
+                    ),
+                  )}
             </span>
           ) : (
             <span key={k}>{s.text}</span>
@@ -1140,6 +1181,7 @@ function editField(f: BriefField, text: string, kept: number[]): BriefField {
 function BriefTab({
   onNext,
   onGoStep,
+  seen,
   openCount,
   brief,
   sources,
@@ -1150,6 +1192,7 @@ function BriefTab({
 }: {
   onNext: () => void;
   onGoStep: (k: number) => void;
+  seen: number[];
   openCount: number;
   brief: Brief;
   sources: SourceDoc[];
@@ -1276,6 +1319,11 @@ function BriefTab({
                     })
                   }
                 />
+                {f.status === "tbc" && !f.value.trim() && f.conflict && f.conflict.length > 1 && (
+                  <p className="rounded-lg bg-warn-bg px-2.5 py-1.5 text-[13px] font-medium leading-snug text-warn">
+                    The message gives {f.conflict.length} different {f.key === "budget" ? "budgets" : "deadlines"}: {f.conflict.join(" and ")}. Neither is used until the client says which.
+                  </p>
+                )}
                 {f.status === "tbc" && asks[f.key] && (
                   <p className="no-print text-[13px] leading-snug text-ink-3">
                     Ask: {asks[f.key]}
@@ -1284,6 +1332,23 @@ function BriefTab({
               </motion.div>
             ))}
         </section>
+
+        {(brief.contacts?.length ?? 0) > 0 && (
+          <section aria-labelledby="contacts-title" className="flex flex-col gap-2 rounded-2xl border border-line bg-white p-4">
+            <h3 id="contacts-title" className="text-xs font-semibold uppercase tracking-[0.05em] text-ink-3">
+              Contact details
+            </h3>
+            <ul className="flex flex-wrap gap-2">
+              {brief.contacts!.map((c) => (
+                <li key={`${c.kind}-${c.value}`} className="rounded-xl bg-paper px-3 py-1.5 text-[15px]">
+                  <span className="text-ink-3">{c.kind === "phone" ? "Phone" : c.kind === "email" ? "Email" : "UPI"}:</span>{" "}
+                  <span className="font-mono">{c.value}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="text-[13px] text-ink-3">From the request. Kept out of the brief and the questions; the reply uses them to address the message.</p>
+          </section>
+        )}
 
         <p className="border-t border-line-2 pt-4 text-[13px] text-ink-3">
           Nothing here was added by guessing. Fields marked To be confirmed stay
@@ -1315,6 +1380,7 @@ function BriefTab({
         </div>
       </article>
       <NextStep
+        seen={seen}
         onGo={onGoStep}
         step={1}
         title={
@@ -1349,6 +1415,25 @@ function QuestionsTab({
   questions: Question[];
   onQuestions: (q: Question[]) => void;
 }) {
+  // The last question removed, and where it was, so one tap puts it back.
+  const [removed, setRemoved] = useState<{ q: Question; at: number } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+  const remove = (q: Question, at: number) => {
+    onQuestions(questions.filter((x) => x.id !== q.id));
+    setRemoved({ q, at });
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setRemoved(null), 8000);
+  };
+  const undo = () => {
+    if (!removed) return;
+    const next = [...questions];
+    next.splice(Math.min(removed.at, next.length), 0, removed.q);
+    onQuestions(next);
+    setRemoved(null);
+  };
   return (
     <section className="panel flex flex-col gap-4 rounded-[28px] bg-ink p-6 text-white sm:p-8">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -1407,9 +1492,7 @@ function QuestionsTab({
                 </span>
               </div>
               <button
-                onClick={() =>
-                  onQuestions(questions.filter((x) => x.id !== q.id))
-                }
+                onClick={() => remove(q, i)}
                 aria-label={`Remove question ${i + 1}`}
                 className="flex h-10 w-10 items-center justify-center self-start rounded-lg text-[#b8bbc2] hover:bg-[#2a2b2f] hover:text-white"
               >
@@ -1419,6 +1502,24 @@ function QuestionsTab({
           ))}
         </AnimatePresence>
       </ol>
+      <AnimatePresence>
+        {removed && (
+          <motion.div
+            role="status"
+            initial={{ y: 8 }}
+            animate={{ y: 0 }}
+            exit={{ opacity: 0, transition: { duration: 0.15 } }}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#2a2b2f] py-2 pl-4 pr-2 text-sm text-[#d4d6db]"
+          >
+            <span>
+              Question removed. It won’t be sent, and the plan stops waiting on {removed.q.from === "Not mentioned" ? "that topic" : "it"}.
+            </span>
+            <button onClick={undo} className="min-h-9 rounded-full bg-lime px-4 font-semibold text-ink">
+              Undo
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
 }

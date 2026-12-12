@@ -1,5 +1,6 @@
 import { decisionsFor } from "./checklists";
-import type { Analysis, DecisionKey, Item, Priority, Question, Status, Tension } from "./types";
+import type { Analysis, AskKind, DecisionKey, Item, Priority, Question, Status, Tension } from "./types";
+import { distinctValues } from "./values";
 
 /**
  * The one source of truth for every count on screen. A "point" is one decision the work
@@ -26,6 +27,14 @@ export interface Point {
   ask: string;
   /** What the question is about: the client's words, or "Not mentioned". */
   from: string;
+  /** How the question is built, so a reply can say it in the client's language. */
+  kind?: AskKind;
+  /** For a vague word: which kind of vague word ("Timeline", "Look and feel"…). */
+  term?: string;
+  /** The client's words the question is about. */
+  quotes?: string[];
+  /** Two different budgets or deadlines in one request: each value, as the brief would show it. */
+  conflict?: string[];
 }
 
 export interface Counts {
@@ -61,7 +70,9 @@ function overlaps(a?: { sourceId: string; start: number; end: number }, b?: { so
 const quoted = (items: Item[]) =>
   [...new Set(items.map((i) => i.receipt?.quote).filter(Boolean))].map((q) => `“${q}”`).join(" · ");
 
-export function pointsOf(analysis: Pick<Analysis, "projectType" | "items" | "tensions">): Point[] {
+const CONFLICT_NAME: Partial<Record<DecisionKey, string>> = { budget: "budgets", deadline: "deadlines" };
+
+export function pointsOf(analysis: Pick<Analysis, "projectType" | "items" | "tensions">, ref: Date = new Date()): Point[] {
   const decisions = decisionsFor(analysis.projectType);
   const known = new Set<string>(decisions.map((d) => d.key));
   const points: (Omit<Point, "status" | "ask" | "from"> & { question?: string })[] = decisions.map((d) => ({
@@ -109,22 +120,55 @@ export function pointsOf(analysis: Pick<Analysis, "projectType" | "items" | "ten
   return points.map((p) => {
     const real = p.items.filter((i) => i.status !== "missing");
     const unclear = real.filter((i) => i.status === "unclear");
-    const status: Status = p.tensions.length || unclear.length ? "unclear" : real.some((i) => i.status === "confirmed") ? "confirmed" : "missing";
+    // Two different budgets or deadlines: neither is settled until the client says which.
+    const named = CONFLICT_NAME[p.decisionKey];
+    const values = named ? distinctValues(p.decisionKey, real.filter((i) => i.status === "confirmed").map((i) => ({ quote: i.receipt?.quote, title: i.title })), ref) : [];
+    const conflict = values.length > 1 ? values : null;
+    const status: Status = p.tensions.length || unclear.length || conflict ? "unclear" : real.some((i) => i.status === "confirmed") ? "confirmed" : "missing";
     const items = status === "missing" ? p.items : real;
     let ask = "";
     let from = "";
-    if (p.tensions.length) {
+    let kind: AskKind | undefined;
+    let term: string | undefined;
+    let quotes: string[] | undefined;
+    if (conflict) {
+      const list = conflict.map((v) => v.value.replace(/^By /, ""));
+      ask = `Your message gives ${list.length} different ${named}: ${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}. Which one is right for this project?`;
+      from = conflict.map((v) => `“${v.quote}”`).join(" vs ");
+      kind = "conflict";
+      quotes = conflict.map((v) => v.quote);
+    } else if (p.tensions.length) {
       ask = p.tensions[0].question;
       from = `“${p.tensions[0].a.quote}” vs “${p.tensions[0].b.quote}”`;
+      kind = "tension";
+      quotes = [p.tensions[0].a.quote, p.tensions[0].b.quote];
     } else if (status === "unclear") {
       const first = unclear[0];
       ask = first.question || (first.receipt ? `What exactly do you mean by “${first.receipt.quote}”?` : `Can you confirm the ${first.title.toLowerCase()}?`);
       from = quoted(unclear);
+      kind = first.term ? "vague" : "ai";
+      term = first.term;
+      quotes = first.receipt ? [first.receipt.quote] : [];
     } else if (status === "missing") {
       ask = p.items.find((i) => i.question)?.question ?? p.question ?? `Can you confirm the ${p.label.toLowerCase()}?`;
       from = "Not mentioned";
+      kind = "missing";
     }
-    return { key: p.key, decisionKey: p.decisionKey, label: p.label, priority: p.priority, status, items, tensions: p.tensions, ask, from };
+    return {
+      key: p.key,
+      decisionKey: p.decisionKey,
+      label: p.label,
+      priority: p.priority,
+      status,
+      items,
+      tensions: p.tensions,
+      ask,
+      from,
+      ...(kind ? { kind } : {}),
+      ...(term ? { term } : {}),
+      ...(quotes ? { quotes } : {}),
+      ...(conflict ? { conflict: conflict.map((v) => v.value) } : {}),
+    };
   });
 }
 
@@ -154,5 +198,16 @@ export function openInOrder(points: Point[]): Point[] {
 
 /** One question per open point, in openInOrder's order. */
 export function questionsOf(points: Point[], newId: (p: string) => string): Question[] {
-  return openInOrder(points).map((p) => ({ id: newId("q"), text: p.ask, priority: p.priority, from: p.from, decisionKey: p.decisionKey, point: p.key }));
+  return openInOrder(points).map((p) => ({
+    id: newId("q"),
+    text: p.ask,
+    original: p.ask,
+    priority: p.priority,
+    from: p.from,
+    decisionKey: p.decisionKey,
+    point: p.key,
+    ...(p.kind ? { kind: p.kind } : {}),
+    ...(p.term ? { term: p.term } : {}),
+    ...(p.quotes ? { quotes: p.quotes } : {}),
+  }));
 }

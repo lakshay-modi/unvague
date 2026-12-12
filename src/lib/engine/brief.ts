@@ -1,6 +1,7 @@
 import { decisionsFor, PROJECT_TYPE_LABEL } from "./checklists";
-import type { Item, Analysis, Question, Receipt, SourceDoc } from "./types";
-import { formatBudget, resolveDeadline, toISODate } from "./values";
+import type { Item, Analysis, Contact, Question, Receipt, SourceDoc } from "./types";
+import { distinctValues, formatBudget, resolveDeadline, toISODate } from "./values";
+import { isHinglish } from "../phrasing";
 
 export interface BriefField {
   key: string;
@@ -13,6 +14,10 @@ export interface BriefField {
   sourceReceipts: Receipt[];
   /** Deadline only: the real date the words resolve to (yyyy-mm-dd), for the plan. */
   date?: string;
+  /** The request gives two or more different values: each one, to be settled with the client. */
+  conflict?: string[];
+  /** Deadlines in conflict, as yyyy-mm-dd, so the plan can check against the earliest. */
+  conflictDates?: string[];
 }
 
 export interface BriefDeliverable {
@@ -20,6 +25,8 @@ export interface BriefDeliverable {
   /** Which decision this line comes from ("deliverable" or "features"). */
   key?: string;
   text: string;
+  /** The same thing in plain English, for a reply ("Online ordering" for "Online order wala feature"). */
+  summary?: string;
   receipt?: Receipt;
   done: boolean;
 }
@@ -28,9 +35,21 @@ export interface Brief {
   title: string;
   fields: BriefField[];
   deliverables: BriefDeliverable[];
+  /** Phone numbers and emails from the request: who to send the reply to, never a decision. */
+  contacts?: Contact[];
 }
 
 const stripPrefix = (t: string) => t.replace(/^(Deliverable|Feature|Size|Budget|Content|Reference|Platform|Date mentioned|Deadline|Time given):\s*/i, "");
+
+/**
+ * For a reply in English, a line in plain English: when the client wrote it in Hinglish
+ * ("Online order wala feature"), the AI's English summary of it ("Online ordering feature").
+ */
+function summaryOf(i: Item): string | undefined {
+  if (i.origin !== "ai" || !i.receipt || !isHinglish(i.receipt.quote)) return undefined;
+  const t = stripPrefix(i.title).replace(/^(?:deliverable|the deliverable|feature|project)\s+(?:is|are)\s+(?:an?\s+)?/i, "").trim();
+  return t && !isHinglish(t) ? t : undefined;
+}
 
 /** The brief is filled ONLY from Confirmed points; everything else reads "To be confirmed". */
 /**
@@ -74,6 +93,24 @@ export function buildBrief(analysis: Analysis, ref: Date = new Date()): Brief {
     if (hits.length === 0 || unclear) {
       return { key: d.key, label: d.label, value: "", receipts: [], status: "tbc", original: "", sourceReceipts: [] };
     }
+    // Two budgets or two deadlines: show both, keep neither until the client says which.
+    if (d.key === "budget" || d.key === "deadline") {
+      const values = distinctValues(d.key, hits.map((h) => ({ quote: h.receipt?.quote, title: h.title })), ref);
+      if (values.length > 1) {
+        const receipts = hits.map((h) => h.receipt!).filter(Boolean);
+        return {
+          key: d.key,
+          label: d.label,
+          value: "",
+          receipts,
+          status: "tbc",
+          original: "",
+          sourceReceipts: receipts,
+          conflict: values.map((v) => v.value),
+          ...(d.key === "deadline" ? { conflictDates: values.map((v) => v.date!).filter(Boolean) } : {}),
+        };
+      }
+    }
     const words = hits.flatMap((h) => [h.receipt?.quote ?? "", stripPrefix(h.title)]).filter(Boolean);
     const real = resolvedValue(d.key, words, ref);
     const value = real?.value ?? distinct(hits.map(pointText)).join("; ");
@@ -85,9 +122,12 @@ export function buildBrief(analysis: Analysis, ref: Date = new Date()): Brief {
   const keep = distinct(lineItems.map(pointText));
   const deliverables: BriefDeliverable[] = lineItems
     .filter((i, k, arr) => keep.includes(pointText(i)) && arr.findIndex((j) => pointText(j) === pointText(i)) === k)
-    .map((i) => ({ id: i.id, key: i.decisionKey, text: pointText(i), receipt: i.receipt, done: false }));
+    .map((i) => {
+      const summary = summaryOf(i);
+      return { id: i.id, key: i.decisionKey, text: pointText(i), ...(summary ? { summary } : {}), receipt: i.receipt, done: false };
+    });
 
-  return { title: `${PROJECT_TYPE_LABEL[analysis.projectType]} brief`, fields, deliverables };
+  return { title: `${PROJECT_TYPE_LABEL[analysis.projectType]} brief`, fields, deliverables, contacts: analysis.contacts ?? [] };
 }
 
 /** Confirmed fields already shown as checklist lines, so the brief doesn't say them twice. */
@@ -124,8 +164,13 @@ export function briefToText(brief: Brief, sources: SourceDoc[], withReceipts = t
       withReceipts && f.receipts.length
         ? `  (client: ${f.receipts.map((r) => `“${r.quote}”${many ? ` – ${sourceLabel(sources, r)}` : ""}`).join("; ")})`
         : "";
-    lines.push(`${f.label}: ${value}${f.status === "user" ? " (set by you)" : ""}${proof}`);
+    const two = !f.value.trim() && f.conflict?.length ? `To be confirmed (the message gives ${f.conflict.join(" and ")})` : value;
+    lines.push(`${f.label}: ${two}${f.status === "user" ? " (set by you)" : ""}${proof}`);
     if (!f.value.trim() && asks[f.key]) lines.push(`   Ask: ${asks[f.key]}`);
+  }
+  if (brief.contacts?.length) {
+    lines.push("", "Contact details:");
+    for (const c of brief.contacts) lines.push(`- ${c.kind === "phone" ? "Phone" : c.kind === "email" ? "Email" : "UPI"}: ${c.value}`);
   }
   return lines.join("\n");
 }

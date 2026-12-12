@@ -20,6 +20,8 @@ export interface Draft {
   plan?: PlanSettings;
   /** Ready-to-send reply: the client's name and the last draft per style. */
   reply?: ReplyState;
+  /** Steps the user has opened (review, brief, questions, plan): only these get a tick. */
+  seen?: string[];
 }
 
 export interface ReplyState {

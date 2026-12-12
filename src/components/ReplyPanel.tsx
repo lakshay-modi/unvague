@@ -19,6 +19,7 @@ import {
   type ReplyLang,
   type ReplyStyle,
 } from "@/lib/reply";
+import { askIn } from "@/lib/phrasing";
 import { ChatIcon, CheckIcon, CopyIcon, MailIcon } from "./icons";
 
 const PROFILE_KEY = "unvague:profile";
@@ -54,11 +55,16 @@ export function ReplyPanel({
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
+  // Each question said in the reply's language; an email is always English.
+  const replyLang: ReplyLang = style === "email" ? "english" : lang;
+  const contacts = draft.brief.contacts ?? draft.analysis.contacts ?? [];
+  const phone = contacts.find((c) => c.kind === "phone")?.value;
+  const email = contacts.find((c) => c.kind === "email")?.value;
   const input: ReplyInput = {
     style,
     lang,
     confirmed: confirmedLines(draft.brief),
-    questions: draft.questions.map((q) => q.text.trim()).filter(Boolean),
+    questions: draft.questions.map((q) => askIn(q, replyLang, draft.analysis.projectType)).filter(Boolean),
     clientName: state.clientName,
     userName: profile.name,
     business: profile.business,
@@ -294,7 +300,7 @@ export function ReplyPanel({
           {copied === copyLabel ? "Copied" : style === "whatsapp" ? "Copy message" : "Copy email"}
         </button>
         <a
-          href={style === "whatsapp" ? whatsappLink(reply.text) : mailtoLink(reply)}
+          href={style === "whatsapp" ? whatsappLink(reply.text, phone) : mailtoLink(reply, email)}
           target={style === "whatsapp" ? "_blank" : undefined}
           rel="noopener noreferrer"
           // The link opens the app; copying too means nothing is lost if no app is set up for it.
@@ -304,10 +310,12 @@ export function ReplyPanel({
           {style === "whatsapp" ? (
             <>
               <ChatIcon className="h-4 w-4" /> Open in WhatsApp
+              {phone && <span className="font-mono text-xs text-ink-3">to {phone}</span>}
             </>
           ) : (
             <>
               <MailIcon className="h-4 w-4" /> Open in mail app
+              {email && <span className="font-mono text-xs text-ink-3">to {email}</span>}
             </>
           )}
         </a>

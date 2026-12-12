@@ -8,6 +8,10 @@ export interface Segment {
   start: number;
   end: number;
   text: string;
+  /** Whisper's own doubts, when it reports them: chance there was no speech, average log-probability, repetitiveness. */
+  noSpeech?: number;
+  logprob?: number;
+  compression?: number;
 }
 
 /** WhatsApp sends .opus/.ogg; phones record .m4a/.aac; browsers record .webm or .mp4. */
@@ -60,7 +64,7 @@ export function formatTime(seconds: number): string {
 }
 
 type RawWord = { word?: unknown; start?: unknown };
-type RawSegment = { start?: unknown; end?: unknown; text?: unknown; words?: unknown };
+type RawSegment = { start?: unknown; end?: unknown; text?: unknown; words?: unknown; no_speech_prob?: unknown; avg_logprob?: unknown; compression_ratio?: unknown };
 
 /** Letters, Hindi vowel signs (\p{M}) and digits only, lowercased: "15,000" → "15000", "चाहिए।" → "चाहिए". */
 const norm = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, "");
@@ -88,7 +92,7 @@ function splitSentences(seg: Segment, words: { word: string; start: number }[]):
       if (j >= 0) p = j + 1;
     }
   };
-  const out: Segment[] = [{ start: seg.start, end: seg.end, text: parts[0] }];
+  const out: Segment[] = [{ ...seg, text: parts[0] }];
   consume(parts[0]);
   for (const part of parts.slice(1)) {
     const prev = out[out.length - 1];
@@ -98,7 +102,7 @@ function splitSentences(seg: Segment, words: { word: string; start: number }[]):
       prev.text = `${prev.text} ${part}`;
     } else {
       prev.end = inSeg[j].start;
-      out.push({ start: inSeg[j].start, end: seg.end, text: part });
+      out.push({ ...seg, start: inSeg[j].start, text: part });
     }
     consume(part);
   }
@@ -146,11 +150,16 @@ export function readSegments(raw: unknown): Transcript {
     .map((w) => ({ word: typeof w.word === "string" ? w.word : "", start: Number(w.start) }))
     .filter((w) => w.word.trim() && Number.isFinite(w.start));
   const segments: Segment[] = rawSegs
-    .map((x) => ({
-      start: Number(x.start) || 0,
-      end: Number(x.end) || 0,
-      text: typeof x.text === "string" ? x.text.replace(/\s+/g, " ").trim() : "",
-    }))
+    .map((x) => {
+      const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+      const q = { noSpeech: num(x.no_speech_prob), logprob: num(x.avg_logprob), compression: num(x.compression_ratio) };
+      return {
+        start: Number(x.start) || 0,
+        end: Number(x.end) || 0,
+        text: typeof x.text === "string" ? x.text.replace(/\s+/g, " ").trim() : "",
+        ...Object.fromEntries(Object.entries(q).filter(([, v]) => v !== undefined)),
+      } as Segment;
+    })
     .filter((x) => x.text)
     .flatMap((x) => splitSentences(x, words));
   const whole = typeof r.text === "string" ? r.text.trim() : "";
@@ -200,4 +209,43 @@ export function momentAt(source: { text: string; segments?: Segment[]; words?: W
     if (hit && hit.from - index <= 3) return hit.start;
   }
   return timeAt(source.text, source.segments, index);
+}
+
+/* ---------------- Never write down words nobody said ---------------- */
+
+/**
+ * What Whisper writes for silence, music or a beep. It was trained on subtitles, so it fills
+ * gaps with their stock lines; and it can repeat the hint it was given ("Budget 15000…").
+ */
+const STOCK_LINES = [
+  "thank you", "thanks", "thank you for watching", "thanks for watching", "please subscribe", "subscribe",
+  "like and subscribe", "bye", "bye bye", "you", "okay", "ok", "hmm", "music", "applause", "silence", "beep",
+  "subtitles by the amaraorg community", "subtitles by", "transcribed by", "धन्यवाद", "शुक्रिया", "उपशीर्षक", "सब्सक्राइब",
+].map((t) => norm(t));
+
+/** A stretch Whisper itself doubts: probably no speech, or a repeating loop. */
+function doubtful(s: Segment): boolean {
+  const ns = s.noSpeech ?? 0;
+  if (ns > 0.85) return true;
+  if (ns > 0.5 && (s.logprob ?? 0) < -0.5) return true;
+  if ((s.compression ?? 0) > 2.4) return true;
+  return false;
+}
+
+/**
+ * Keeps only what was really heard. Drops stretches Whisper doubts, and returns null when
+ * nothing real is left: the whole text is a stock subtitle line, or only repeats the hint.
+ * Better to ask the user to type than to fill a brief with invented words.
+ */
+export function keepHeard(t: Transcript, hint: string): Transcript | null {
+  const segments = t.segments.filter((s) => !doubtful(s));
+  if (t.segments.length && segments.length === 0) return null;
+  const text = t.segments.length ? segmentsToText(segments) : t.text.trim();
+  const flat = norm(text);
+  if (!flat) return null;
+  if (STOCK_LINES.includes(flat)) return null;
+  // Every word is from the hint, in its order: an echo of the prompt, not the client.
+  if (norm(hint).includes(flat)) return null;
+  const keptWords = segments.length === t.segments.length ? t.words : t.words.filter((w) => segments.some((s) => w.start >= s.start - 0.05 && w.start <= s.end + 0.05));
+  return { ...t, text, segments, words: keptWords };
 }

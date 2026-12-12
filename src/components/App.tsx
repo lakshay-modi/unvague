@@ -2,6 +2,7 @@
 
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { notARequest } from "@/lib/engine/intent";
+import type { RequestPart } from "@/lib/engine/requests";
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { AiResult } from "@/lib/engine/analyze";
@@ -27,11 +28,17 @@ const loadEngine = () =>
     import("@/lib/engine/analyze"),
     import("@/lib/engine/brief"),
     import("@/lib/engine/mask"),
+    import("@/lib/engine/requests"),
   ]);
 const ReviewView = dynamic(() => loadReview().then((m) => m.ReviewView));
 const ConfirmView = dynamic(() => loadConfirm().then((m) => m.ConfirmView));
+const RequestChooser = dynamic(() => import("./RequestChooser").then((m) => m.RequestChooser));
 
-type View = "input" | "confirm" | "analyzing" | "review";
+type View = "input" | "confirm" | "choose" | "analyzing" | "review";
+
+/** Same file picked twice: same name, size and date. */
+const sigOf = (f: File) => `${f.name}|${f.size}|${f.lastModified}`;
+const flat = (t: string) => t.toLowerCase().replace(/\s+/g, " ").trim();
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -51,7 +58,18 @@ export default function App() {
   const [pending, setPending] = useState<SourceDoc[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [drafts, setDrafts] = useState<Draft[]>([]);
-  const [error, setError] = useState<string | undefined>();
+  // An error about what was typed; it hides itself as soon as the text changes.
+  const [error, setErrorState] = useState<{ message: string; text: string } | undefined>();
+  const setError = (message?: string, forText: string = text) => setErrorState(message ? { message, text: forText } : undefined);
+  const [confirmError, setConfirmError] = useState<string | undefined>();
+  const [choices, setChoices] = useState<RequestPart[] | null>(null);
+  const hasChoices = useRef(false);
+  useEffect(() => {
+    hasChoices.current = !!choices;
+  }, [choices]);
+  const [chooseFrom, setChooseFrom] = useState<SourceDoc[]>([]);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const unsaved = useRef<Draft | null>(null);
   const [analyzingText, setAnalyzingText] = useState("");
   const [deleted, setDeleted] = useState<Draft | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -71,6 +89,11 @@ export default function App() {
     if (w.requestIdleCallback) w.requestIdleCallback(warm);
     else setTimeout(warm, 1500);
   }, []);
+
+  // Which screen is up, for CSS: the background holds still on the working screens.
+  useEffect(() => {
+    document.documentElement.dataset.view = view;
+  }, [view]);
 
   // Keep the browser's back and forward buttons inside the app.
   useEffect(() => {
@@ -97,8 +120,9 @@ export default function App() {
           return;
         }
       }
-      if (st?.view === "confirm") {
-        setView("confirm");
+      // The chooser lives in memory: after a reload there is nothing to choose from, so go home.
+      if (st?.view === "confirm" || (st?.view === "choose" && hasChoices.current)) {
+        setView(st.view);
         return;
       }
       setView("input");
@@ -121,10 +145,24 @@ export default function App() {
   const addFiles = useCallback(
     (incoming: File[]) => {
       setError(undefined);
-      const room = MAX_FILES - files.length;
-      if (incoming.length > room)
-        setError(`You can attach up to ${MAX_FILES} files per request.`);
-      for (const file of incoming.slice(0, Math.max(0, room))) {
+      // The same file twice adds nothing: skip it and say so.
+      const have = new Set(files.filter((f) => f.status !== "error").map((f) => f.sig));
+      const fresh: File[] = [];
+      const twice: string[] = [];
+      for (const f of incoming) {
+        if (have.has(sigOf(f))) twice.push(f.name);
+        else {
+          have.add(sigOf(f));
+          fresh.push(f);
+        }
+      }
+      // Files that failed to read don't take up a place.
+      const room = MAX_FILES - files.filter((f) => f.status !== "error").length;
+      const notes: string[] = [];
+      if (twice.length) notes.push(`${twice.map((n) => `“${n}”`).join(", ")} ${twice.length === 1 ? "is" : "are"} already attached, so ${twice.length === 1 ? "it was" : "they were"} skipped.`);
+      if (fresh.length > room) notes.push(`You can attach up to ${MAX_FILES} files per request.`);
+      if (notes.length) setError(notes.join(" "));
+      for (const file of fresh.slice(0, Math.max(0, room))) {
         const id = uid();
         setFiles((fs) => [
           ...fs,
@@ -134,6 +172,7 @@ export default function App() {
             kind: kindOf(file),
             status: "reading",
             message: "Reading…",
+            sig: sigOf(file),
           },
         ]);
         extractFile(
@@ -146,13 +185,17 @@ export default function App() {
           readSpoken(),
         )
           .then((source) =>
-            setFiles((fs) =>
-              fs.map((f) =>
-                f.id === id
-                  ? { ...f, status: "ready", source, message: undefined }
-                  : f,
-              ),
-            ),
+            setFiles((fs) => {
+              // Two files with the same text (a PDF and its screenshot): keep one, say why.
+              const same = fs.find((f) => f.id !== id && f.status === "ready" && f.source && flat(f.source.text) === flat(source.text) && flat(source.text));
+              return fs.map((f) =>
+                f.id !== id
+                  ? f
+                  : same
+                    ? { ...f, status: "error", message: `Same text as “${same.name}”, so it was left out.` }
+                    : { ...f, status: "ready", source, message: undefined },
+              );
+            }),
           )
           .catch((e: unknown) =>
             setFiles((fs) =>
@@ -172,7 +215,27 @@ export default function App() {
           );
       }
     },
-    [files.length],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- setError only reads the current text
+    [files, text],
+  );
+
+  /** Before reading: one request, or several? Several are offered one at a time. */
+  const startReview = useCallback(
+    async (sources: SourceDoc[]) => {
+      const [, , , { splitRequests }] = await loadEngine();
+      const parts = splitRequests(sources);
+      if (parts.length > 1) {
+        setChooseFrom(sources);
+        setChoices(parts);
+        setView("choose");
+        if (history.state?.view === "confirm") history.replaceState({ view: "choose" }, "", "#choose");
+        else history.pushState({ view: "choose" }, "", "#choose");
+        window.scrollTo({ top: 0 });
+        return false;
+      }
+      return true;
+    },
+    [],
   );
 
   const analyze = useCallback(
@@ -187,8 +250,7 @@ export default function App() {
       window.scrollTo({ top: 0 });
       const started = Date.now();
       const myRun = ++run.current;
-      const [{ buildAnalysis }, { buildBrief }, { maskText }] =
-        await loadEngine();
+      const [{ buildAnalysis }, { buildBrief }, { maskText }] = await loadEngine();
       let maskMap: Record<string, string> = {};
       const masked = sources.map((s) => {
         const m = maskText(s.text, maskMap);
@@ -245,7 +307,7 @@ export default function App() {
     [showReview],
   );
 
-  const submit = (textOverride?: string) => {
+  const submit = async (textOverride?: string) => {
     setError(undefined);
     const typed = (textOverride ?? text).trim();
     const sources: SourceDoc[] = [];
@@ -261,24 +323,58 @@ export default function App() {
       .map((f) => f.source!);
     sources.push(...fileSources);
     if (sources.length === 0) return;
-    // "hi" is small talk, not a project: ask for the request instead of reading it.
+    // "hi" or keyboard mashing is not a project: ask for the request instead of reading it.
     const thin = fileSources.length === 0 ? notARequest(typed) : null;
     if (thin) {
-      setError(thin);
+      setError(thin, textOverride ?? text);
       return;
     }
     if (fileSources.length > 0) {
+      setConfirmError(undefined);
       setPending(sources);
       setView("confirm");
       history.pushState({ view: "confirm" }, "", "#check");
       window.scrollTo({ top: 0 });
-    } else {
+    } else if (await startReview(sources)) {
       analyze(sources);
     }
   };
 
+  /** From the check screen: the files' text must read as a request too. */
+  const continueFromConfirm = async () => {
+    const ready = pending.filter((p) => p.text.trim());
+    const thin = notARequest(ready.map((p) => p.text).join("\n"));
+    if (thin) {
+      setConfirmError(thin.replace(/^“[^”]*” is a greeting/, "This is a greeting"));
+      return;
+    }
+    setConfirmError(undefined);
+    if (await startReview(ready)) analyze(ready);
+  };
+
+  /** Saving is held back while typing, so a keystroke never waits on storage. */
+  const flushSave = useCallback(async () => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    const d = unsaved.current;
+    unsaved.current = null;
+    if (d) await saveDraft(d);
+  }, []);
+  useEffect(() => {
+    const away = () => {
+      if (document.visibilityState === "hidden") flushSave();
+    };
+    window.addEventListener("pagehide", flushSave);
+    document.addEventListener("visibilitychange", away);
+    return () => {
+      window.removeEventListener("pagehide", flushSave);
+      document.removeEventListener("visibilitychange", away);
+    };
+  }, [flushSave]);
+
   const goHome = () => {
     run.current++;
+    flushSave().then(() => listDrafts().then(setDrafts));
     if (view !== "input")
       history.pushState({ view: "input" }, "", location.pathname);
     setView("input");
@@ -295,7 +391,9 @@ export default function App() {
 
   const updateDraft = (d: Draft) => {
     setDraft(d);
-    saveDraft(d).then(() => listDrafts().then(setDrafts));
+    unsaved.current = d;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(flushSave, 400);
   };
 
   return (
@@ -308,10 +406,7 @@ export default function App() {
         {view === "input" && (
           <InputView
             text={text}
-            setText={(t) => {
-              setText(t);
-              if (error) setError(undefined);
-            }}
+            setText={setText}
             files={files}
             onAddFiles={addFiles}
             onRemoveFile={(id) =>
@@ -386,8 +481,19 @@ export default function App() {
               )
             }
             onBack={() => history.back()}
-            onContinue={() => analyze(pending.filter((p) => p.text.trim()))}
+            onContinue={continueFromConfirm}
+            error={confirmError}
           />
+          </div>
+        )}
+        {view === "choose" && choices && (
+          <div className="step-in">
+            <RequestChooser
+              parts={choices}
+              onPick={(part) => analyze(part.sources)}
+              onAll={() => analyze(chooseFrom)}
+              onBack={() => history.back()}
+            />
           </div>
         )}
         <AnimatePresence>

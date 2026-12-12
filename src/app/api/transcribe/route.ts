@@ -1,5 +1,5 @@
 import { clientIp, cloudflareOn, groqKey, rateLimited } from "@/lib/server/ratelimit";
-import { ARABIC_SCRIPT, isAudio, MAX_AUDIO_BYTES, readSegments, type Transcript } from "@/lib/transcript";
+import { ARABIC_SCRIPT, isAudio, keepHeard, MAX_AUDIO_BYTES, readSegments, type Transcript } from "@/lib/transcript";
 
 export const maxDuration = 60;
 
@@ -112,8 +112,14 @@ export async function POST(req: Request) {
       if (lang === "auto" && (result.language === "ur" || ARABIC_SCRIPT.test(result.text))) {
         result = await a.run(file, "hi");
       }
-      if (!result.text.trim()) return fail(422, "no_speech", "No speech was found in this recording.");
-      return Response.json({ ...result, provider: a.name });
+      // Never pass on words nobody said: Whisper fills silence and beeps with invented lines.
+      const heard = keepHeard(result, HINTS[result.language === "hi" ? "hi" : lang]);
+      if (!heard) {
+        return fail(422, "no_speech", "No clear speech was found in this recording, so nothing was written down. Record again closer to the microphone, or type the message.");
+      }
+      const { segments, ...rest } = heard;
+      // Whisper's confidence numbers stay on the server.
+      return Response.json({ ...rest, segments: segments.map(({ start, end, text }) => ({ start, end, text })), provider: a.name });
     } catch (e) {
       console.error("Transcription attempt failed", a.name, (e instanceof Error ? e.message : String(e)).slice(0, 200));
     }

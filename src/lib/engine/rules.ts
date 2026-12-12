@@ -1,5 +1,5 @@
 import * as chrono from "chrono-node";
-import { resolveDeadline } from "./values";
+import { formatBudget, resolveDeadline, toISODate } from "./values";
 import {
   BUDGET_PATTERN,
   CONTENT_OWNER_PATTERN,
@@ -70,6 +70,37 @@ function item(status: Item["status"], decisionKey: DecisionKey, title: string, r
   return { id: newId("r"), status, decisionKey, title, receipt, origin: "rules", ...extra };
 }
 
+/** What may sit between two vague words that are one wish: "clean and fresh", "modern, clean". */
+const JOIN_GAP = /^[\s,/&+-]*(?:(?:and|or|but|yet|aur|ya|lekin|par|plus|also|as well as|n)[\s,]*)?$/i;
+
+/**
+ * "clean and fresh" is one wish, not three points (and never "and" on its own): vague words of
+ * the same kind joined only by "and", "or" or a comma become one point quoting the whole phrase.
+ */
+export function mergeJoined(items: Item[], sources: SourceDoc[], type: ProjectType): void {
+  const unclear = items
+    .filter((i) => i.status === "unclear" && i.receipt)
+    .sort((a, b) => (a.receipt!.sourceId === b.receipt!.sourceId ? a.receipt!.start - b.receipt!.start : a.receipt!.sourceId < b.receipt!.sourceId ? -1 : 1));
+  for (let k = 0; k < unclear.length - 1; k++) {
+    const a = unclear[k];
+    const b = unclear[k + 1];
+    const ra = a.receipt!;
+    const rb = b.receipt!;
+    if (a.decisionKey !== b.decisionKey || ra.sourceId !== rb.sourceId || rb.start < ra.end) continue;
+    const doc = sources.find((d) => d.id === ra.sourceId);
+    if (!doc || !JOIN_GAP.test(doc.text.slice(ra.end, rb.start))) continue;
+    const quote = doc.text.slice(ra.start, rb.end);
+    a.receipt = { ...ra, end: rb.end, quote };
+    const v = VAGUE_TERMS.find((t) => t.title === (a.term ?? (a.decisionKey === "style" ? "Look and feel" : undefined)));
+    if (v) a.question = v.question(quote, type);
+    else if (a.question?.includes(`“${ra.quote}”`)) a.question = a.question.split(`“${ra.quote}”`).join(`“${quote}”`);
+    else a.question = `What exactly do you mean by “${quote}”?`;
+    items.splice(items.indexOf(b), 1);
+    unclear.splice(k + 1, 1);
+    k--;
+  }
+}
+
 /** Rule-based reading of the request. Runs in the browser with no AI, and also backs up the AI. */
 export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate = new Date()): { items: Item[]; tensions: Tension[] } {
   const items: Item[] = [];
@@ -93,10 +124,18 @@ export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate =
   const pages = firstMatch(sources, PAGES_PATTERN);
   if (pages) items.push(item("confirmed", "scope", `Size: ${pages.quote}`, pages));
 
-  const budget = firstMatch(sources, BUDGET_PATTERN);
-  // "budget 15000 hai" reads "Budget: 15000", not "Budget: budget 15000"; the receipt keeps the client's words.
-  const amount = budget?.quote.replace(/^(?:budget|बजट)(?:\s*(?:is|hai|of|around|का|है|लगभग|:))?\s*/i, "").trim();
-  if (budget) items.push(item("confirmed", "budget", `Budget: ${amount || budget.quote}`, budget));
+  // Every budget the request gives: two different amounts must be asked about, not one picked.
+  const seenBudgets = new Set<string>();
+  for (const budget of allMatches(sources, BUDGET_PATTERN)) {
+    const quote = budget.quote.trim().replace(/[.,;:!?]+$/, "");
+    const r = { ...budget, quote, end: budget.start + quote.length };
+    // "budget 15000 hai" reads "Budget: 15000", not "Budget: budget 15000"; the receipt keeps the client's words.
+    const amount = quote.replace(/^(?:budget|बजट)(?:\s*(?:is|hai|of|around|का|है|लगभग|:))?\s*/i, "").trim();
+    const key = formatBudget(quote) ?? amount;
+    if (seenBudgets.has(key)) continue;
+    seenBudgets.add(key);
+    items.push(item("confirmed", "budget", `Budget: ${amount || quote}`, r));
+  }
 
   const content = firstMatch(sources, CONTENT_OWNER_PATTERN);
   if (content) items.push(item("confirmed", "content", `Content: ${content.quote}`, content));
@@ -118,13 +157,21 @@ export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate =
     items.push(item("confirmed", "deadline", real ? `Deadline: ${real.label.charAt(0).toLowerCase()}${real.label.slice(1)}` : `Time given: ${hinglishDeadline.quote}`, hinglishDeadline));
   }
 
+  // The first date, and any other date given as a deadline ("due", "by", "before"…): two
+  // different deadlines must be asked about, not one picked.
+  const seenDates = new Set<string>();
   for (const doc of sources) {
     if (hinglishDeadline || (festival && fd)) break;
     const dates = chrono.parse(doc.text, refDate, { forwardDate: true });
-    const d = dates.find((x) => x.start.isCertain("day") || x.start.isCertain("month") || x.start.isCertain("weekday") || x.text.match(/\b(week|month|days?)\b/i));
-    if (d) {
+    for (const d of dates) {
+      if (!(d.start.isCertain("day") || d.start.isCertain("month") || d.start.isCertain("weekday") || d.text.match(/\b(week|month|days?)\b/i))) continue;
+      const lead = doc.text.slice(Math.max(0, d.index - 24), d.index);
+      if (seenDates.size > 0 && !/\b(?:by|due|before|deadline|till|until|within|in|latest|live|ready|deliver\w*|launch\w*|tak)\b[^.!?\n]*$/i.test(lead)) continue;
+      const day = toISODate(d.start.date());
+      if (seenDates.has(day)) continue;
+      seenDates.add(day);
       items.push(item("confirmed", "deadline", `Date mentioned: ${d.text}`, receiptAt(doc, d.index, d.index + d.text.length)));
-      break;
+      if (seenDates.size >= 3) break;
     }
   }
 
@@ -136,9 +183,10 @@ export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate =
       // A concrete reference ("like Swiggy", a link) settles the look, so taste words beside it aren't flagged.
       if (v.decisionKey === "style" && styleRef) continue;
       seenVague.add(key);
-      items.push(item("unclear", v.decisionKey, v.title, r, { why: v.why, question: v.question(r.quote) }));
+      items.push(item("unclear", v.decisionKey, v.title, r, { why: v.why, question: v.question(r.quote, type), term: v.title }));
     }
   }
+  mergeJoined(items, sources, type);
 
   const tensions: Tension[] = [];
   for (const t of TENSIONS) {

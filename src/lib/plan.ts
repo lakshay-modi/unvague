@@ -30,6 +30,8 @@ export interface PlanResult {
   totalHours: number;
   end: Date;
   deadline: Date | null;
+  /** The request gives several deadlines: all of them. The plan checks against the earliest until the client says which. */
+  deadlines?: Date[];
   fit: { ok: boolean; days: number; neededHoursPerWeek: number } | null;
   /** Rows that finish after the deadline: the overrun, phase by phase. */
   late: string[];
@@ -94,30 +96,40 @@ export function buildPlan(brief: Brief, questions: Question[], type: ProjectType
   // The confirmed deadline as a real date: from the brief ("10 din me" → 22 Dec), or from the
   // words the user typed into the brief themselves.
   const dl = brief.fields.find((f) => f.key === "deadline");
+  // Two deadlines in one request ("15 Jan" for one job, "20 Dec" for another): never report a fit
+  // against the later one. Check against the earliest until the client says which applies.
+  const several = (dl?.conflictDates ?? []).map(fromISO).filter((d): d is Date => !!d).sort((a, b) => +a - +b);
   const deadline =
-    !dl || dl.status === "tbc" || !dl.value.trim()
-      ? null
-      : (dl.status === "confirmed" && dl.date ? fromISO(dl.date) : null) ?? resolveDeadline(dl.value, refDate)?.date ?? null;
+    several.length > 1
+      ? several[0]
+      : !dl || dl.status === "tbc" || !dl.value.trim()
+        ? null
+        : (dl.status === "confirmed" && dl.date ? fromISO(dl.date) : null) ?? resolveDeadline(dl.value, refDate)?.date ?? null;
 
   let fit: PlanResult["fit"] = null;
   if (deadline) {
     const available = workingDaysBetween(start, deadline);
     const ok = end <= deadline;
-    const days = ok ? workingDaysBetween(end, deadline) - 1 : workingDaysBetween(deadline, end) - 1;
-    fit = { ok, days: Math.max(0, days), neededHoursPerWeek: available > 0 ? Math.ceil((cum / available) * 5) : Infinity };
+    // Working days strictly after one date, up to and including the other: due Sun 20 Dec,
+    // done Tue 22 Dec is late by Mon and Tue, 2 working days.
+    const days = ok ? workingDaysAfter(end, deadline) : workingDaysAfter(deadline, end);
+    fit = { ok, days, neededHoursPerWeek: available > 0 ? Math.ceil((cum / available) * 5) : Infinity };
   }
 
   const late = deadline ? rows.filter((r) => r.end > deadline).map((r) => r.id) : [];
 
+  // Waiting on the client: open topics that still have a question to send. A question the user
+  // removed means they chose not to ask, so its topic isn't waited on either.
   const blocked = brief.fields
     .filter((f) => f.status === "tbc" && f.key !== "deadline")
     .map((f) => {
-      const i = questions.findIndex((q) => q.decisionKey === f.key);
+      const i = questions.findIndex((q) => (q.point ?? q.decisionKey) === f.key || q.decisionKey === f.key);
       return { label: f.label, question: i >= 0 ? i + 1 : null, ask: i >= 0 ? questions[i].text : "" };
     })
+    .filter((b) => b.question !== null)
     .sort((a, b) => (a.question ?? 99) - (b.question ?? 99));
 
-  return { rows, totalHours: cum, end, deadline, fit, late, blocked };
+  return { rows, totalHours: cum, end, deadline, ...(several.length > 1 ? { deadlines: several } : {}), fit, late, blocked };
 }
 
 /* ---------------- Exports ---------------- */
@@ -174,6 +186,19 @@ function addWorkingDays(start: Date, n: number): Date {
     if (!isWeekend(d)) left--;
   }
   return d;
+}
+
+/** Working days after a, up to and including b (0 when b is not after a). */
+export function workingDaysAfter(a: Date, b: Date): number {
+  const d = new Date(a.getFullYear(), a.getMonth(), a.getDate());
+  const end = new Date(b.getFullYear(), b.getMonth(), b.getDate());
+  let n = 0;
+  d.setDate(d.getDate() + 1);
+  while (d <= end) {
+    if (!isWeekend(d)) n++;
+    d.setDate(d.getDate() + 1);
+  }
+  return n;
 }
 
 /** Working days from a to b, counting both ends. */

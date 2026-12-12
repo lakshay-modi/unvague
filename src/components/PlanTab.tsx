@@ -207,12 +207,19 @@ export function PlanTab({
             finishes, at {settings.hoursPerWeek} h a week
           </div>
         </div>
-        <div role="status" className="min-w-[240px] flex-1">
+        <div role="status" className="flex min-w-[240px] flex-1 flex-col gap-2">
+          {plan.deadlines && (
+            <p className="rounded-2xl bg-[#3a2c10] px-4 py-3 text-[15px] text-[#ffe2a8]">
+              <strong className="font-semibold text-white">Two deadlines in the request:</strong>{" "}
+              {plan.deadlines.map((d) => fmtFar(d, first)).join(" and ")}. Checked against the earlier one until the client says which applies
+              {deadlineQ >= 0 ? ` (question ${deadlineQ + 1})` : ""}.
+            </p>
+          )}
           {plan.fit && plan.deadline ? (
             plan.fit.ok ? (
               <p className="flex items-start gap-2 rounded-2xl bg-[#133722] px-4 py-3 text-[15px] text-[#bff0d0]">
                 <CheckIcon className="mt-1 h-4 w-4 shrink-0" />
-                Fits the client’s deadline ({fmtFar(plan.deadline, first)}) with{" "}
+                Fits {plan.deadlines ? "the earlier" : "the client’s"} deadline ({fmtFar(plan.deadline, first)}) with{" "}
                 {plan.fit.days} working day{plan.fit.days === 1 ? "" : "s"} to
                 spare.
               </p>
@@ -221,7 +228,7 @@ export function PlanTab({
                 <p className="flex items-start gap-2">
                   <AlertIcon className="mt-1 h-4 w-4 shrink-0" />
                   <span>
-                    <strong className="font-semibold text-white">Overrun:</strong> misses the client’s deadline (
+                    <strong className="font-semibold text-white">Overrun:</strong> misses {plan.deadlines ? "the earlier" : "the client’s"} deadline (
                     {fmtFar(plan.deadline, first)}) by {plan.fit.days || "less than 1"} working day
                     {plan.fit.days === 1 ? "" : "s"}
                     {late.size > 0 && `; ${late.size} ${late.size === 1 ? "phase runs" : "phases run"} past it`}.

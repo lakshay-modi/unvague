@@ -11,12 +11,15 @@ export function ConfirmView({
   onBack,
   onContinue,
   totalLimit,
+  error,
 }: {
   sources: SourceDoc[];
   onChange: (id: string, text: string) => void;
   onBack: () => void;
   onContinue: () => void;
   totalLimit: number;
+  /** The text doesn't read as a request (a greeting, filler or keyboard mashing). */
+  error?: string;
 }) {
   const total = sources.reduce((n, s) => n + s.text.length, 0);
   const over = total > totalLimit;
@@ -78,6 +81,11 @@ export function ConfirmView({
           Together these sources have {total.toLocaleString()} characters. The
           limit is {totalLimit.toLocaleString()} so the free AI can read them.
           Shorten or remove some text.
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200">
+          {error}
         </p>
       )}
       <div className="flex flex-wrap justify-between gap-3">

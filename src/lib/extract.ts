@@ -3,6 +3,7 @@ import { cleanWhatsApp } from "./whatsapp";
 
 import type { SourceDoc, SourceKind, SourcePage } from "./engine/types";
 import { AUDIO_ACCEPT, isAudio, MAX_AUDIO_BYTES, readSegments } from "./transcript";
+import { checkSpeech, SPEECH_MESSAGES, type SpeechCheck } from "./vad";
 
 export const MAX_FILES = 5;
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
@@ -99,23 +100,67 @@ async function transcribe(file: File, language: SpokenLanguage, onProgress?: Pro
   return { text, segments, words, duration, language: heard };
 }
 
+/** Recordings past this size are long enough to be real speech; decoding them all would cost a lot of memory. */
+const CHECK_UP_TO_BYTES = 1.5 * 1024 * 1024;
+
+/**
+ * Listens for speech before anything is sent: a silent clip, a beep or a hum is stopped here,
+ * because the speech service can invent words for it. Null when the browser can't decode the
+ * file; the server then makes its own checks.
+ */
+export async function speechIn(file: Blob): Promise<SpeechCheck | null> {
+  if (file.size > CHECK_UP_TO_BYTES) return null;
+  try {
+    const w = window as Window & { webkitOfflineAudioContext?: typeof OfflineAudioContext };
+    const Ctx = window.OfflineAudioContext ?? w.webkitOfflineAudioContext;
+    if (!Ctx) return null;
+    // Decoding into a 16 kHz context resamples the note: plenty for speech, light on memory.
+    const audio = await new Ctx(1, 1, 16000).decodeAudioData(await file.arrayBuffer());
+    const mono = new Float32Array(audio.length);
+    for (let c = 0; c < audio.numberOfChannels; c++) {
+      const ch = audio.getChannelData(c);
+      for (let i = 0; i < ch.length; i++) mono[i] += ch[i] / audio.numberOfChannels;
+    }
+    return checkSpeech(mono, audio.sampleRate);
+  } catch {
+    return null;
+  }
+}
+
 export async function extractFile(file: File, id: string, onProgress?: Progress, language: SpokenLanguage = "auto"): Promise<SourceDoc> {
   const kind = kindOf(file);
   if (!kind) throw new Error("This file type is not supported. Use PDF, image, Word (.docx), text or audio files.");
   if (kind === "audio") {
     if (file.size > MAX_AUDIO_BYTES) throw new Error("Voice notes can be up to 4 MB.");
+    onProgress?.("Listening for speech");
+    const heard = await speechIn(file);
+    if (heard && heard.verdict !== "speech") throw new Error(SPEECH_MESSAGES[heard.verdict]);
     return { id, name: file.name, kind, audio: file, ...(await transcribe(file, language, onProgress)) };
   }
   if (file.size > MAX_FILE_BYTES) throw new Error("This file is larger than 10 MB.");
-  if (kind === "pdf") {
-    const { text, pages } = await extractPdf(file, onProgress);
-    return { id, name: file.name, kind, text, pages };
+  // A library's own error ("Invalid PDF structure.") means nothing to the user: say what to do instead.
+  try {
+    if (kind === "pdf") {
+      const { text, pages } = await extractPdf(file, onProgress);
+      return { id, name: file.name, kind, text, pages };
+    }
+    if (kind === "image") {
+      onProgress?.("Reading text from the image");
+      return { id, name: file.name, kind, text: await ocrImage(file, onProgress) };
+    }
+    if (kind === "docx") return { id, name: file.name, kind, text: await extractDocx(file) };
+  } catch (e) {
+    const locked = e instanceof Error && /password/i.test(e.message);
+    throw new Error(
+      kind === "pdf"
+        ? locked
+          ? "This PDF is password-protected. Save a copy without the password, or paste its text."
+          : "Couldn’t open this PDF. It may be damaged. Export it again, or paste its text."
+        : kind === "docx"
+          ? "Couldn’t open this Word file. Save it again as .docx, or paste its text."
+          : "Couldn’t read text from this image. Try a clearer screenshot, or paste the text.",
+    );
   }
-  if (kind === "image") {
-    onProgress?.("Reading text from the image");
-    return { id, name: file.name, kind, text: await ocrImage(file, onProgress) };
-  }
-  if (kind === "docx") return { id, name: file.name, kind, text: await extractDocx(file) };
   const raw = (await file.text()).trim();
   // Exported WhatsApp chats (.txt): keep the messages, drop timestamps, names and system lines.
   return { id, name: file.name, kind, text: cleanWhatsApp(raw)?.text ?? raw };

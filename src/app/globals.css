@@ -57,6 +57,8 @@ body { background: transparent; }
   text-decoration-thickness: 2px;
   text-underline-offset: 6px;
 }
+/* "and", "or" and commas inside a flagged phrase: part of the highlight, not underlined. */
+.mark-unclear .no-squiggle { display: inline-block; white-space: pre; text-decoration: none; }
 
 @media print {
   .no-print { display: none !important; }
@@ -259,35 +261,21 @@ html.dark .band-glow::before {
 .ghost-num { -webkit-text-stroke: 1.5px rgba(18, 18, 18, .10); color: transparent; }
 html.dark .ghost-num { -webkit-text-stroke: 1.5px rgba(255, 255, 255, .08); }
 
-/* ================= Hero fog: vague words clear under the light ================= */
-@property --fx { syntax: "<length-percentage>"; inherits: true; initial-value: 8%; }
-@property --fy { syntax: "<length-percentage>"; inherits: true; initial-value: 22%; }
-.vfog {
-  --fog-r: 190px;
-  animation: vfog-wander 30s ease-in-out infinite;
-  transition: --fx 0.35s ease-out, --fy 0.35s ease-out;
-}
-.vfog.vfog-pointer { animation: none; }
-@keyframes vfog-wander {
-  0%, 100% { --fx: 6%; --fy: 16%; }
-  22% { --fx: 94%; --fy: 26%; }
-  48% { --fx: 7%; --fy: 58%; }
-  74% { --fx: 93%; --fy: 74%; }
-}
-.vfog-vague {
-  -webkit-mask-image: radial-gradient(circle var(--fog-r) at var(--fx) var(--fy), transparent 0%, transparent 62%, #000 82%);
-  mask-image: radial-gradient(circle var(--fog-r) at var(--fx) var(--fy), transparent 0%, transparent 62%, #000 82%);
-}
-.vfog-clear {
-  -webkit-mask-image: radial-gradient(circle var(--fog-r) at var(--fx) var(--fy), #000 0%, #000 52%, transparent 72%);
-  mask-image: radial-gradient(circle var(--fog-r) at var(--fx) var(--fy), #000 0%, #000 52%, transparent 72%);
-}
-.vfog-word { animation: vfog-drift 16s ease-in-out infinite; will-change: transform; }
+/* ================= Hero fog: vague words clear one by one ================= */
+.vfog-word { animation: vfog-drift 16s ease-in-out infinite; }
 @keyframes vfog-drift {
   0%, 100% { transform: translate3d(0, 0, 0); }
   33% { transform: translate3d(12px, -16px, 0); }
   66% { transform: translate3d(-8px, -6px, 0); }
 }
+.vfog-pair { display: inline-grid; }
+.vfog-pair > * { grid-area: 1 / 1; justify-self: start; align-self: center; }
+.vfog-pair .vfog-vague-word { animation: vfog-vague 22s var(--c, 0s) ease-in-out infinite; }
+.vfog-pair .vfog-clear-word { opacity: 0; animation: vfog-clear 22s var(--c, 0s) ease-in-out infinite; }
+@keyframes vfog-vague { 0%, 80%, 100% { opacity: 0.55; } 84%, 95% { opacity: 0; } }
+@keyframes vfog-clear { 0%, 80%, 100% { opacity: 0; transform: translate3d(0, 4px, 0); } 84%, 95% { opacity: 1; transform: none; } }
+.vfog-word.is-near .vfog-vague-word { animation: none; opacity: 0; transition: opacity 0.25s ease; }
+.vfog-word.is-near .vfog-clear-word { animation: none; opacity: 1; transform: none; transition: opacity 0.25s ease; }
 .vfog-vague-word {
   display: inline-block;
   font-family: var(--font-display, inherit);
@@ -295,7 +283,6 @@ html.dark .ghost-num { -webkit-text-stroke: 1.5px rgba(255, 255, 255, .08); }
   font-weight: 600;
   color: var(--color-ink-3);
   opacity: 0.55;
-  filter: blur(0.9px);
   text-decoration: underline wavy rgba(194, 122, 0, 0.55);
   text-underline-offset: 5px;
 }
@@ -313,7 +300,7 @@ html.dark .ghost-num { -webkit-text-stroke: 1.5px rgba(255, 255, 255, .08); }
 }
 .vfog-tick { font-size: 11px; }
 @media (prefers-reduced-motion: reduce) {
-  .vfog, .vfog-word { animation: none; }
+  .vfog-word, .vfog-pair .vfog-vague-word, .vfog-pair .vfog-clear-word { animation: none; }
 }
 
 /* Section numbers: an outlined numeral that draws in beside the heading. */
@@ -325,18 +312,31 @@ html.dark .ghost-num { -webkit-text-stroke: 1.5px rgba(255, 255, 255, .08); }
    repaint), there is no blur filter (the gradients are soft already), and nothing here holds
    text, so contrast is set by the cards and the page colour, in light and dark. */
 .ambient { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-.ambient-orb { position: absolute; border-radius: 50%; will-change: transform; }
-.ambient-a { width: 70vmax; height: 70vmax; left: -22vmax; top: -34vmax; background: radial-gradient(closest-side, rgba(215, 247, 91, 0.62), rgba(215, 247, 91, 0.18) 55%, transparent); animation: amb-a 24s ease-in-out infinite alternate; }
-.ambient-b { width: 62vmax; height: 62vmax; right: -26vmax; top: -18vmax; background: radial-gradient(closest-side, rgba(124, 110, 255, 0.34), rgba(124, 110, 255, 0.1) 55%, transparent); animation: amb-b 30s ease-in-out infinite alternate; }
-.ambient-c { width: 56vmax; height: 56vmax; left: 18vw; bottom: -40vmax; background: radial-gradient(closest-side, rgba(255, 154, 107, 0.26), transparent); animation: amb-c 36s ease-in-out infinite alternate; }
-.ambient-d { width: 40vmax; height: 40vmax; right: 4vw; bottom: -24vmax; background: radial-gradient(closest-side, rgba(56, 214, 180, 0.16), transparent); animation: amb-a 42s ease-in-out infinite alternate-reverse; }
-html.dark .ambient-a { background: radial-gradient(closest-side, rgba(215, 247, 91, 0.2), rgba(215, 247, 91, 0.05) 55%, transparent); }
-html.dark .ambient-b { background: radial-gradient(closest-side, rgba(124, 110, 255, 0.32), rgba(124, 110, 255, 0.08) 55%, transparent); }
-html.dark .ambient-c { background: radial-gradient(closest-side, rgba(255, 130, 90, 0.12), transparent); }
-html.dark .ambient-d { background: radial-gradient(closest-side, rgba(56, 214, 180, 0.12), transparent); }
-@keyframes amb-a { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(8vw, 6vh, 0) scale(1.12); } }
-@keyframes amb-b { from { transform: translate3d(0, 0, 0) scale(1.05); } to { transform: translate3d(-9vw, 10vh, 0) scale(0.95); } }
-@keyframes amb-c { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-12vw, -8vh, 0) scale(1.1); } }
+/* All four colour fields are painted once on one layer, and that one layer drifts. Four
+   separately animated full-screen layers cost the GPU a lot on every frame, which made typing
+   and scrolling lag on everyday laptops. */
+.ambient-field {
+  position: absolute; left: -20vw; top: -20vh; width: 140vw; height: 140vh; will-change: transform;
+  background:
+    radial-gradient(42vmax 42vmax at 16% 10%, rgba(215, 247, 91, 0.5), rgba(215, 247, 91, 0.14) 55%, transparent 72%),
+    radial-gradient(36vmax 36vmax at 92% 22%, rgba(124, 110, 255, 0.3), rgba(124, 110, 255, 0.08) 55%, transparent 72%),
+    radial-gradient(32vmax 32vmax at 48% 100%, rgba(255, 154, 107, 0.22), transparent 70%),
+    radial-gradient(24vmax 24vmax at 88% 92%, rgba(56, 214, 180, 0.14), transparent 70%);
+  animation: amb-drift 40s ease-in-out infinite alternate;
+}
+html.dark .ambient-field {
+  background:
+    radial-gradient(42vmax 42vmax at 16% 10%, rgba(215, 247, 91, 0.18), rgba(215, 247, 91, 0.05) 55%, transparent 72%),
+    radial-gradient(36vmax 36vmax at 92% 22%, rgba(124, 110, 255, 0.3), rgba(124, 110, 255, 0.08) 55%, transparent 72%),
+    radial-gradient(32vmax 32vmax at 48% 100%, rgba(255, 130, 90, 0.11), transparent 70%),
+    radial-gradient(24vmax 24vmax at 88% 92%, rgba(56, 214, 180, 0.11), transparent 70%);
+}
+@keyframes amb-drift { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(6vw, 5vh, 0); } }
+/* The drift is for first impressions. On the working screens (review, brief, questions, plan)
+   and whenever someone types, it holds still: a moving full-screen layer makes every keystroke
+   wait for a redraw. */
+html[data-view]:not([data-view="input"]) .ambient-field,
+html:has(textarea:focus, input:focus, [contenteditable]:focus) .ambient-field { animation-play-state: paused; }
 /* A faint dot grid and grain give the colour some texture without competing with text. */
 .ambient-grid { position: absolute; inset: 0; background-image: radial-gradient(rgba(18, 18, 18, 0.05) 1px, transparent 1.2px); background-size: 26px 26px; mask-image: radial-gradient(ellipse 90% 70% at 50% 0%, #000 30%, transparent 85%); }
 html.dark .ambient-grid { background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1.2px); }
@@ -346,6 +346,7 @@ html.dark .ambient-grid { background-image: radial-gradient(rgba(255, 255, 255, 
 .glow-ring > .glow-spin { position: absolute; z-index: -1; left: 50%; top: 50%; width: 160%; aspect-ratio: 1; translate: -50% -50%; background: conic-gradient(from 0deg, #d7f75b, #7c6eff, #ff9a6b, #38d6b4, #d7f75b); animation: ring-spin 9s linear infinite; will-change: transform; }
 html.dark .glow-ring { box-shadow: 0 30px 80px -40px rgba(124, 110, 255, 0.6), 0 20px 60px -30px rgba(215, 247, 91, 0.35); }
 @keyframes ring-spin { to { transform: rotate(360deg); } }
+.glow-ring:focus-within > .glow-spin { animation-play-state: paused; }
 
 /* ================= Motion that never hides content =================
    Content only moves; it is never faded, so text is at full contrast in every frame (and for
@@ -362,20 +363,20 @@ html.dark .glow-ring { box-shadow: 0 30px 80px -40px rgba(124, 110, 255, 0.6), 0
   .reveal { animation: reveal cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-timeline: view(); animation-range: entry 0% entry 35%; }
 }
 
-/* Vague-words strip: two rows that drift opposite ways as you scroll; each word appears once. */
-.vague-strip { overflow-x: clip; }
-@supports (animation-timeline: view()) {
-  @media (min-width: 768px) {
-    .vague-row { flex-wrap: nowrap; justify-content: flex-start; width: max-content; animation: vague-a linear both; animation-timeline: view(); animation-range: cover 0% cover 100%; }
-    .vague-row-b { animation-name: vague-b; }
-  }
-}
-@keyframes vague-a { from { transform: translateX(4vw); } to { transform: translateX(calc(96vw - 100%)); } }
-@keyframes vague-b { from { transform: translateX(calc(96vw - 100%)); } to { transform: translateX(4vw); } }
+/* Vague-words strip: two rows that glide continuously, opposite ways (transform only, on the
+   GPU). Each row is a list plus a hidden copy for a seamless loop; one copy is wider than the
+   screen, so a word is never on screen twice. Pauses under the pointer. */
+.vague-strip { overflow: hidden; }
+.vague-track { display: flex; width: max-content; animation: vague-marquee 70s linear infinite; }
+.vague-row-b .vague-track { animation-duration: 80s; animation-direction: reverse; }
+.vague-strip:hover .vague-track, .vague-strip:focus-within .vague-track { animation-play-state: paused; }
+@keyframes vague-marquee { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-50%, 0, 0); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .ambient-orb, .glow-ring > .glow-spin, .rise, .step-in, .reveal { animation: none !important; }
-  .vague-row { animation: none !important; flex-wrap: wrap !important; justify-content: center !important; width: auto !important; }
+  .ambient-field, .glow-ring > .glow-spin, .rise, .step-in, .reveal { animation: none !important; }
+  .vague-track { animation: none !important; width: auto; }
+  .vague-track > ul { flex-wrap: wrap; justify-content: center; width: 100%; }
+  .vague-copy { display: none !important; }
 }
 
 /* ================= Hero scene (CSS, so it plays from first paint) ================= */

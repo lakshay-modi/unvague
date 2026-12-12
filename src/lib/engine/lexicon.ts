@@ -5,8 +5,18 @@ export interface VagueTerm {
   decisionKey: DecisionKey;
   title: string;
   why: string;
-  question: (q: string) => string;
+  question: (q: string, type?: ProjectType) => string;
 }
+
+/** What to ask for examples of: a logo client is asked for logos, not websites. */
+export const EXAMPLES_OF: Record<ProjectType, string> = {
+  website: "websites",
+  mobile_app: "apps",
+  branding: "logos or brands",
+  content: "pieces of writing",
+  other: "examples",
+};
+const EASY_THING: Record<ProjectType, string> = { website: "website", mobile_app: "app", branding: "brand", content: "piece of writing", other: "app or site" };
 
 // Unicode-aware word boundaries, so words like "café" and Hindi words with vowel signs (\p{M}) are matched whole.
 const w = (s: string) => new RegExp(`(?<![\\p{L}\\p{M}\\p{N}_])(${s})(?![\\p{L}\\p{M}\\p{N}_])`, "iu");
@@ -30,9 +40,9 @@ const HI = {
 /** Vague terms that sound like requirements but settle nothing (QuARS-style weak words). */
 export const VAGUE_TERMS: VagueTerm[] = [
   { pattern: w(`asap|as soon as possible|quickly|quick|urgent(?:ly)?|soon|right away|immediately|at the earliest|jaldi(?: se)?|turant|jitna jaldi ho sake|${HI.soon}`), decisionKey: "deadline", title: "Timeline", why: "No date is given, so each side can picture a different deadline.", question: (q) => `You said “${q}”. By what exact date do you need it?` },
-  { pattern: w(`modern|clean|sleek|stylish|attractive|beautiful|nice[- ]looking|look nice|premium|professional(?:[- ]looking)?|elegant|catchy|fun|calm|trustworthy|fresh|trendy|cool|eye[- ]catching|aesthetic|accha sa|achha sa|sundar|${HI.style}`), decisionKey: "style", title: "Look and feel", why: "Taste words mean different things to different people.", question: (q) => `You said “${q}”. Can you share 2–3 examples that match what you mean?` },
+  { pattern: w(`modern|clean|sleek|stylish|attractive|beautiful|nice[- ]looking|look nice|premium|professional(?:[- ]looking)?|elegant|catchy|fun|calm|trustworthy|fresh|trendy|cool|eye[- ]catching|aesthetic|nice(?![- ]to[- ]have)|accha sa|achha sa|sundar|${HI.style}`), decisionKey: "style", title: "Look and feel", why: "Taste words mean different things to different people.", question: (q, t = "other") => `You said “${q}”. Can you share 2–3 ${EXAMPLES_OF[t]} that show what you mean?` },
   { pattern: w(`simple|basic|minimal|small|easy|lightweight|straightforward|${HI.simple}`), decisionKey: "scope", title: "Size of the project", why: "Could mean a simple design, few pages, or a small budget.", question: (q) => `When you say “${q}”, do you mean the design, the number of pages, or the budget?` },
-  { pattern: w("user[- ]friendly|intuitive|easy to use|seamless|smooth|fast"), decisionKey: "done", title: "Ease of use", why: "No measure of what counts as easy enough.", question: (q) => `What would make it feel “${q}” to you? Any app or site you find easy to use?` },
+  { pattern: w("user[- ]friendly|intuitive|easy to use|seamless|smooth|fast"), decisionKey: "done", title: "Ease of use", why: "No measure of what counts as easy enough.", question: (q, t = "other") => `What would make it feel “${q}” to you? Is there a ${EASY_THING[t]} you find easy to use?` },
   { pattern: w(`affordable|cheap|low[- ]cost|budget[- ]friendly|reasonable|not too expensive|budget (?:is )?flexible|flexible budget|budget not decided|paise zyada nahi(?: hain| hai)?|kam budget|budget kam|${HI.cheap}`), decisionKey: "budget", title: "Budget", why: "No amount is given.", question: () => "What budget range are you working with?" },
   { pattern: w("some pages|few pages|a few pages|couple of pages|some features|etc|and so on|and more|stuff like that|things like that|वगैरह|वग़ैरह"), decisionKey: "scope", title: "Open-ended list", why: "The list is left open, so the full scope is unknown.", question: (q) => `You wrote “${q}”. What is the complete list?` },
   { pattern: w("responsive|mobile[- ]friendly"), decisionKey: "platform", title: "Devices", why: "Which devices and screen sizes must be tested is not stated.", question: () => "Which devices must it work well on: phones, tablets, desktops?" },
