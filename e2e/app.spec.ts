@@ -14,7 +14,9 @@ async function expectNoSeriousA11yIssues(page: Page) {
           .every(
             (a) =>
               a.playState !== "running" ||
-              a.effect?.getTiming().iterations === Infinity,
+              a.effect?.getTiming().iterations === Infinity ||
+              // Scroll-linked reveals never "finish": they follow the scroll position.
+              a.timeline !== document.timeline,
           ),
       undefined,
       { timeout: 6000 },

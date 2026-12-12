@@ -187,6 +187,10 @@ describe("vague words", () => {
       ["unclear", "clean and fresh"],
       ["unclear", "nice and modern"],
     ]);
+    // The AI quoting one word of the phrase doesn't drop the other.
+    const one = buildAnalysis([doc("s", "Need a website for my salon, clean and fresh look, nice and modern. Budget 20000 by 10 Jan.")], { projectType: "website", tensions: [], items: [{ status: "unclear", decisionKey: "style", title: "Desired look", quote: "clean", why: "", question: "What does clean mean?" }] }, {}, undefined, ref);
+    expect(one.items.filter((i) => i.decisionKey === "style").map((i) => i.receipt!.quote)).toEqual(["clean and fresh", "nice and modern"]);
+    expect(one.questions.find((q) => q.decisionKey === "style")!.text).toMatch(/clean and fresh/);
     // A confirmed phrase that says more than the vague words is kept (and marked unclear).
     const c = buildAnalysis([doc("s", "A logo for my salon, black and gold, premium.")], { projectType: "branding", tensions: [], items: [{ status: "confirmed", decisionKey: "style", title: "Colours", quote: "black and gold, premium", why: "", question: "" }] }, {}, undefined, ref);
     expect(c.items.filter((i) => i.decisionKey === "style").map((i) => i.receipt!.quote)).toContain("black and gold, premium");

@@ -171,6 +171,14 @@ export function buildAnalysis(
         wide.receipt = r.receipt;
         continue;
       }
+      // And the rule's joined vague phrase ("clean and fresh") over an AI quote of one word of it ("clean").
+      const part = items.find((i) => i.status === "unclear" && i.decisionKey === r.decisionKey && contains(r.receipt, i.receipt));
+      if (part && r.receipt) {
+        part.receipt = r.receipt;
+        part.term = r.term ?? part.term;
+        part.question = r.question;
+        continue;
+      }
       if (items.some((i) => i.status === "unclear" && overlaps(i.receipt, r.receipt))) continue;
       items.push(r);
     } else {
@@ -183,6 +191,19 @@ export function buildAnalysis(
 
   // "clean" and "fresh" from the AI, or one from each side, become one point: "clean and fresh".
   mergeJoined(items, sources, projectType);
+
+  // An unclear quote inside another on the same decision ("fresh" inside "clean and fresh") is the same point.
+  for (const u of items.filter((i) => i.status === "unclear")) {
+    const inside = items.some(
+      (o) =>
+        o !== u &&
+        o.status === "unclear" &&
+        o.decisionKey === u.decisionKey &&
+        (contains(o.receipt, u.receipt) ||
+          (!!o.receipt && !!u.receipt && o.receipt.sourceId === u.receipt.sourceId && o.receipt.start === u.receipt.start && o.receipt.end === u.receipt.end && items.indexOf(o) < items.indexOf(u))),
+    );
+    if (inside) items.splice(items.indexOf(u), 1);
+  }
 
   // A vague word inside a confirmed phrase makes that decision unclear, not confirmed. When the
   // phrase adds nothing but filler ("clean and fresh look" around "clean and fresh"), it is the
