@@ -176,6 +176,22 @@ describe("vague words", () => {
     const b = buildAnalysis([doc("s", "A logo for my bakery. Something clean and fresh.")], ai, {}, undefined, ref);
     expect(b.items.filter((i) => i.decisionKey === "style" && i.status === "unclear").map((i) => i.receipt!.quote)).toEqual(["clean and fresh"]);
   });
+  it("one card when the AI calls a vague phrase confirmed: “clean and fresh look” around “clean and fresh”", () => {
+    const ai: AiResult = {
+      projectType: "website",
+      tensions: [],
+      items: [{ status: "confirmed", decisionKey: "style", title: "Clean and fresh look", quote: "clean and fresh look", why: "", question: "" }],
+    };
+    const b = buildAnalysis([doc("s", "Need a website for my salon, clean and fresh look, nice and modern. Budget 20000 by 10 Jan.")], ai, {}, undefined, ref);
+    expect(b.items.filter((i) => i.decisionKey === "style").map((i) => [i.status, i.receipt!.quote])).toEqual([
+      ["unclear", "clean and fresh"],
+      ["unclear", "nice and modern"],
+    ]);
+    // A confirmed phrase that says more than the vague words is kept (and marked unclear).
+    const c = buildAnalysis([doc("s", "A logo for my salon, black and gold, premium.")], { projectType: "branding", tensions: [], items: [{ status: "confirmed", decisionKey: "style", title: "Colours", quote: "black and gold, premium", why: "", question: "" }] }, {}, undefined, ref);
+    expect(c.items.filter((i) => i.decisionKey === "style").map((i) => i.receipt!.quote)).toContain("black and gold, premium");
+  });
+
   it("asks a logo client for logos, not websites", () => {
     expect(a.questions.find((q) => q.decisionKey === "style")!.text).toMatch(/logos or brands/);
     expect(a.questions.map((q) => q.text).join(" ")).not.toMatch(/websites/i);

@@ -41,6 +41,9 @@ function overlaps(a?: Receipt, b?: Receipt): boolean {
   return a.start < b.end && b.start < a.end;
 }
 
+/** Words that only name the topic around a vague word: "clean look", "premium feel", "modern design". */
+const LOOK_FILLER = /^(?:look|looks|feel|feeling|style|styling|design|vibe|vibes|theme|aesthetic|type|kind|one|something|lagna|lage|dikhe|chahiye|hona|ho)$/i;
+
 /** Words that only join others. A quote never starts or ends on one, and is never only one. */
 const JOINERS = /^(?:and|or|but|yet|so|also|the|a|an|to|of|with|aur|ya|lekin|par|sa|si|se|wala|wali|wale|hai|hain|bhi|ki|ka|ke|&|\+|,|-)$/i;
 
@@ -181,10 +184,15 @@ export function buildAnalysis(
   // "clean" and "fresh" from the AI, or one from each side, become one point: "clean and fresh".
   mergeJoined(items, sources, projectType);
 
-  // A vague word inside a confirmed phrase makes that decision unclear, not confirmed.
+  // A vague word inside a confirmed phrase makes that decision unclear, not confirmed. When the
+  // phrase adds nothing but filler ("clean and fresh look" around "clean and fresh"), it is the
+  // same point: keep the one card, not two for the same words.
   for (const c of items.filter((i) => i.status === "confirmed")) {
     const vague = items.find((u) => u.status === "unclear" && u.decisionKey === c.decisionKey && overlaps(u.receipt, c.receipt));
-    if (vague) c.status = "unclear";
+    if (!vague) continue;
+    const rest = c.receipt && vague.receipt ? (c.receipt.quote.slice(0, Math.max(0, vague.receipt.start - c.receipt.start)) + " " + c.receipt.quote.slice(Math.max(0, vague.receipt.end - c.receipt.start))).split(/[\s,.!?;:]+/).filter((w) => w && !JOINERS.test(w) && !LOOK_FILLER.test(w)) : ["?"];
+    if (rest.length === 0) items.splice(items.indexOf(c), 1);
+    else c.status = "unclear";
   }
 
   const tensions: Tension[] = [...rules.tensions];
