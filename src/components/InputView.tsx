@@ -16,6 +16,7 @@ import type { Draft } from "@/lib/drafts";
 import { ACCEPT, MAX_FILES } from "@/lib/extract";
 import { cleanWhatsApp } from "@/lib/whatsapp";
 import { Hero, HeroBackdrop } from "./Hero";
+import { Intro } from "./Intro";
 import { Recorder, SpokenLanguagePicker } from "./Recorder";
 import type { SourceDoc, SourceKind } from "@/lib/engine/types";
 import {
@@ -163,6 +164,7 @@ export function InputView(props: {
       >
         Skip to the request box
       </a>
+      <Intro />
       <HeroBackdrop />
       <Hero
         onTry={() => {

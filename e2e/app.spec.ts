@@ -775,3 +775,51 @@ test.describe("fixes from the live review", () => {
     await expect(page.getByRole("button", { name: "Go to Brief", exact: true })).toHaveAttribute("data-done", "true");
   });
 });
+
+test("the opening screen plays once per tab, lets clicks through, and is skipped with reduced motion", async ({ page, browser }) => {
+  // Note, at first paint, whether the opening screen is set to play (no timing race with its 1.5 s).
+  const watch = () => {
+    const w = window as unknown as { introAtStart?: boolean };
+    const obs = new MutationObserver(() => {
+      if (!document.body) return;
+      w.introAtStart = !document.documentElement.classList.contains("no-intro");
+      obs.disconnect();
+    });
+    obs.observe(document, { childList: true, subtree: true });
+  };
+  const playedAtStart = (p: Page) => p.evaluate(() => (window as unknown as { introAtStart?: boolean }).introAtStart);
+  await page.addInitScript(watch);
+  await page.goto("/");
+  expect(await playedAtStart(page)).toBe(true);
+  // The logo, the name and the loading bar on a dark screen; shown whenever it isn't switched off.
+  const intro = page.locator(".intro");
+  await expect(intro.locator(".intro-logo")).toBeAttached();
+  await expect(intro.locator(".intro-bar")).toBeAttached();
+  expect(
+    await intro.evaluate((e) => {
+      const h = document.documentElement;
+      const had = h.classList.contains("no-intro");
+      h.classList.remove("no-intro");
+      const shown = getComputedStyle(e).display;
+      if (had) h.classList.add("no-intro");
+      return shown;
+    }),
+  ).toBe("flex");
+  // The page underneath works straight away.
+  await page.getByRole("button", { name: "Try a Hinglish example" }).click();
+  await expect(page.getByLabel("Client request")).toHaveValue(/10 din me chahiye/, { timeout: 10_000 });
+  // Then it is gone, and a reload in the same tab doesn't replay it.
+  await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains("no-intro")), { timeout: 5_000 }).toBe(true);
+  expect(await intro.evaluate((e) => getComputedStyle(e).display)).toBe("none");
+  await page.reload();
+  expect(await playedAtStart(page)).toBe(false);
+  expect(await intro.evaluate((e) => getComputedStyle(e).display)).toBe("none");
+
+  const calm = await browser.newContext({ reducedMotion: "reduce" });
+  const still = await calm.newPage();
+  await still.addInitScript(watch);
+  await still.goto("/");
+  expect(await playedAtStart(still)).toBe(false);
+  expect(await still.locator(".intro").evaluate((e) => getComputedStyle(e).display)).toBe("none");
+  await calm.close();
+});

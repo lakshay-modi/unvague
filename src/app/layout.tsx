@@ -3,6 +3,7 @@ import "./globals.css";
 import { Ambient } from "@/components/Ambient";
 import { Spotlight } from "@/components/Spotlight";
 import { THEME_SCRIPT } from "@/components/ThemeToggle";
+import { INTRO_SCRIPT } from "@/components/Intro";
 
 const SITE_URL = "https://unvague.vercel.app";
 const DESCRIPTION =
@@ -36,6 +37,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         {/* Applies the saved theme before first paint, so the page never flashes the wrong colours. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        {/* Decides before first paint whether the opening screen plays (once per tab, home only). */}
+        <script dangerouslySetInnerHTML={{ __html: INTRO_SCRIPT }} />
       </head>
       <body className="min-h-full">
         <Ambient />
