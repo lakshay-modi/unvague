@@ -27,7 +27,10 @@ export interface Draft {
 export interface ReplyState {
   clientName?: string;
   style?: ReplyStyle;
+  /** WhatsApp's language (defaults to the client's). */
   lang?: ReplyLang;
+  /** The email's language: English unless the user picks Hinglish. */
+  emailLang?: ReplyLang;
   /** Per style: the AI's checked parts (names are added live), or the text as the user edited it. */
   drafts?: Partial<Record<ReplyStyle, { by: "ai" | "edited"; parts?: AiReply; text?: string; subject?: string; basis: string }>>;
 }
@@ -80,6 +83,20 @@ export async function loadDraft(id: string): Promise<Draft | undefined> {
   } catch {
     return undefined;
   }
+}
+
+/** What a request says, ignoring spacing: the same words read twice are the same request. */
+export function requestKey(sources: { text: string }[]): string {
+  return sources.map((s) => s.text.replace(/\s+/g, " ").trim().toLowerCase()).filter(Boolean).join("\n");
+}
+
+/**
+ * The newest saved draft of the same request, if any. Reading a request again updates that
+ * draft instead of piling up copies with different scores.
+ */
+export function sameRequest(drafts: Draft[], sources: { text: string }[]): Draft | undefined {
+  const key = requestKey(sources);
+  return key ? drafts.find((d) => requestKey(d.sources) === key) : undefined;
 }
 
 export async function listDrafts(): Promise<Draft[]> {

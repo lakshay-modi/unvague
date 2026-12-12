@@ -176,14 +176,19 @@ describe("ready-to-send reply", () => {
     expect(wa.text).toMatch(/Asha\nAsha Designs$/);
     expect(wa.subject).toBeUndefined();
 
-    const mail = templateReply({ ...input, style: "email", lang: "hinglish" });
+    // The email is formal English by default (its own language setting), whatever the WhatsApp uses.
+    const mail = templateReply({ ...input, style: "email", lang: "english" });
     expect(mail.subject).toBeTruthy();
     expect(mail.text).toMatch(/^Dear Priya,/);
     expect(mail.text).toContain("- Budget: ₹8,000");
     expect(mail.text).toMatch(/Best regards,\nAsha\nAsha Designs$/);
-    // Email stays formal English even for a Hinglish client.
-    expect(mail.text).not.toMatch(/chahiye|sawaal/);
+    expect(mail.text).not.toMatch(/chahiye|sawaal|dhanyavaad/i);
     expect(mailtoLink(mail)).toMatch(/^mailto:\?subject=.+&body=Dear%20Priya/);
+    // Picked Hinglish for the email: all of it is Hinglish, greeting to sign-off.
+    const hiMail = templateReply({ ...input, style: "email", lang: "hinglish" });
+    expect(hiMail.text).toMatch(/^Namaste Priya,/);
+    expect(hiMail.text).toMatch(/Dhanyavaad,\nAsha\nAsha Designs$/);
+    expect(hiMail.text).not.toMatch(/Dear|Best regards|Could you help/);
 
     const hi = templateReply({ ...input, lang: "hinglish", clientName: "" });
     expect(hi.text).toMatch(/^Hi!/);

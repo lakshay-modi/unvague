@@ -107,6 +107,8 @@ const MISSING_HI: Record<ProjectType, Partial<Record<DecisionKey, string>>> = {
 
 function hinglishAsk(q: Question, type: ProjectType): string {
   const [a, b] = q.quotes ?? [];
+  // Every word the client used for this point: “nice” aur “clean and fresh”.
+  const said = (q.quotes ?? []).map((x) => `“${x}”`).join(" aur ");
   switch (q.kind) {
     case "missing":
       return MISSING_HI[type]?.[q.decisionKey] ?? MISSING_HI.other[q.decisionKey] ?? "Is baare mein thoda detail mein bata sakte hain?";
@@ -117,9 +119,9 @@ function hinglishAsk(q: Question, type: ProjectType): string {
     case "vague":
       switch (q.term) {
         case "Timeline":
-          return `Aapne “${a}” kaha. Exact kis date tak chahiye?`;
+          return `Aapne ${said} kaha. Exact kis date tak chahiye?`;
         case "Look and feel":
-          return `Aapne “${a}” kaha. Aisi 2–3 ${EXAMPLES_HI[type]} share kar sakte hain jo aapko pasand hain?`;
+          return `Aapne ${said} kaha. Aisi 2–3 ${EXAMPLES_HI[type]} share kar sakte hain jo aapko pasand hain?`;
         case "Size of the project":
           return `“${a}” se aapka matlab kya hai: simple design, kam pages, ya kam budget?`;
         case "Ease of use":
@@ -137,12 +139,17 @@ function hinglishAsk(q: Question, type: ProjectType): string {
       }
       return `“${a}” se aapka exact matlab kya hai?`;
     case "ai":
-      return a ? `Aapne “${a}” kaha. Iska exact matlab kya hai? Thoda detail mein bata dijiye.` : "Is baare mein thoda detail mein bata sakte hain?";
+      return a ? `Aapne ${said} kaha. Iska exact matlab kya hai? Thoda detail mein bata dijiye.` : "Is baare mein thoda detail mein bata sakte hain?";
   }
   return q.text.trim();
 }
 
 const EASY_EN: Record<ProjectType, string> = { website: "website", mobile_app: "app", branding: "brand", content: "piece of writing", other: "app or site" };
+
+const andQuotes = (xs: string[]) => {
+  const q = xs.filter(Boolean).map((x) => `“${x}”`);
+  return q.length < 2 ? q.join("") : `${q.slice(0, -1).join(", ")} and ${q[q.length - 1]}`;
+};
 
 function englishAsk(q: Question, type: ProjectType): string {
   const text = q.text.trim();
@@ -160,7 +167,7 @@ function englishAsk(q: Question, type: ProjectType): string {
       case "Timeline":
         return "By what exact date do you need it?";
       case "Look and feel":
-        return `${a ? `You said “${a}”. ` : ""}Can you share 2–3 ${EXAMPLES_OF[type]} that show the look you want?`;
+        return `${a ? `You said ${andQuotes((q.quotes ?? []).map(englishCore))}. ` : ""}Can you share 2–3 ${EXAMPLES_OF[type]} that show the look you want?`;
       case "Size of the project":
         return `${a ? `When you say “${a}”, do` : "Do"} you mean a simple design, a small number of pages, or a small budget?`;
       case "Ease of use":

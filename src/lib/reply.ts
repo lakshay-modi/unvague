@@ -46,8 +46,10 @@ export interface Reply {
  * client's own words returned to them ("Website for my gym" → "Website for your gym"), and no
  * half-Hinglish phrases ("Online order wala feature" → "Online ordering feature").
  */
-export function confirmedLines(brief: Brief): string[] {
+export function confirmedLines(brief: Brief, lang: ReplyLang = "english"): string[] {
   const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  // "Feature: Online order feature" says the word twice: the label already says what it is.
+  const unlabel = (v: string, word: string) => v.replace(new RegExp(`^${word}s?\\s*:?\\s+|\\s+${word}s?$`, "gi"), "").trim() || v;
   const plain = (t: string) => {
     const v = youify(t.trim());
     return isHinglish(v) ? englishCore(v) : v;
@@ -55,7 +57,8 @@ export function confirmedLines(brief: Brief): string[] {
   const lines: string[] = [];
   for (const d of brief.deliverables) {
     const v = plain(d.summary ?? d.text);
-    if (v) lines.push(`${d.key === "features" ? "Feature" : "Deliverable"}: ${cap(v)}`);
+    const label = d.key === "features" ? "Feature" : "Deliverable";
+    if (v) lines.push(`${lang === "hinglish" && label === "Deliverable" ? "Kaam" : label}: ${cap(unlabel(v, label))}`);
   }
   for (const f of brief.fields) {
     if (f.status === "tbc" || !f.value.trim() || isInChecklist(brief, f)) continue;
@@ -109,27 +112,52 @@ export function assemble(input: ReplyInput, parts: AiReply): Reply {
       .join("\n\n");
     return { text };
   }
-  // Email is always formal English, whatever language the client wrote in.
-  const recap = input.confirmed.length ? `From your message, I have noted:\n${input.confirmed.map((c) => `- ${c}`).join("\n")}` : "";
+  // Email: formal, in one language (English unless the user picks Hinglish).
+  const e = EMAIL[input.lang];
+  const recap = input.confirmed.length ? `${e.noted}\n${input.confirmed.map((c) => `- ${c}`).join("\n")}` : "";
   const text = [
-    name ? `Dear ${name},` : "Hello,",
+    e.greet(name),
     parts.opening.trim(),
     recap,
-    `Could you help me with the following?\n\n${numbered(parts.questions)}`,
+    `${e.ask}\n\n${numbered(parts.questions)}`,
     parts.nextStep.trim(),
-    `Best regards,${sign ? `\n${sign}` : ""}`,
+    `${e.close}${sign ? `\n${sign}` : ""}`,
   ]
     .filter(Boolean)
     .join("\n\n");
-  return { subject: parts.subject.trim() || TEMPLATE.english.subject, text };
+  return { subject: parts.subject.trim() || e.subject, text };
 }
+
+/** The fixed parts of an email, per language. */
+const EMAIL: Record<ReplyLang, { greet: (name?: string) => string; opening: string; noted: string; ask: string; nextStep: string; close: string; subject: string }> = {
+  english: {
+    greet: (n) => (n ? `Dear ${n},` : "Hello,"),
+    opening: "Thank you for sharing the project details. Before I begin, I would like to confirm a few points so the work matches what you have in mind.",
+    noted: "From your message, I have noted:",
+    ask: "Could you help me with the following?",
+    nextStep: "Once I have these, I’ll send you a final brief to approve.",
+    close: "Best regards,",
+    subject: "A few questions before I start",
+  },
+  hinglish: {
+    greet: (n) => (n ? `Namaste ${n},` : "Namaste,"),
+    opening: "Project details share karne ke liye dhanyavaad. Kaam shuru karne se pehle main kuch points confirm karna chahta hoon, taaki kaam bilkul aapki soch ke hisaab se ho.",
+    noted: "Aapke message se maine yeh note kiya hai:",
+    ask: "Kya aap in sawaalon mein madad kar sakte hain?",
+    nextStep: "Inke jawab milte hi main final brief approval ke liye bhej dunga.",
+    close: "Dhanyavaad,",
+    subject: "Kaam shuru karne se pehle kuch sawaal",
+  },
+};
 
 /** The clean version used when the AI is off, busy, or its draft fails the check. */
 export function templateReply(input: ReplyInput): Reply {
-  const lang = input.style === "email" ? "english" : input.lang;
-  const t = TEMPLATE[lang];
-  const opening = input.style === "email" ? "Thank you for sharing the project details. Before I begin, I would like to confirm a few points so the work matches what you have in mind." : t.opening;
-  return assemble(input, { ...t, opening, questions: input.questions });
+  const t = TEMPLATE[input.lang];
+  if (input.style === "email") {
+    const e = EMAIL[input.lang];
+    return assemble(input, { subject: e.subject, opening: e.opening, nextStep: e.nextStep, questions: input.questions });
+  }
+  return assemble(input, { ...t, questions: input.questions });
 }
 
 /* ---------------- The check ---------------- */
@@ -211,7 +239,7 @@ export function checkAiReply(input: ReplyInput, ai: AiReply): string[] {
   if (invented.length) problems.push(`invented: ${invented.join(", ")}`);
   // One language per reply: an email or English WhatsApp has no Hinglish the brief didn't have;
   // a Hinglish WhatsApp asks every question in Hinglish.
-  const lang = input.style === "email" ? "english" : input.lang;
+  const lang = input.lang;
   if (lang === "english" && [ai.opening, ai.nextStep, ai.subject].some(isHinglish)) problems.push("Hinglish in an English reply");
   if (lang === "hinglish" && ai.questions.some((q) => !isHinglish(q))) problems.push("English question in a Hinglish reply");
   return problems;

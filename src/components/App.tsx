@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { MotionConfig, motion } from "motion/react";
 import { notARequest } from "@/lib/engine/intent";
 import type { RequestPart } from "@/lib/engine/requests";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -12,6 +12,7 @@ import {
   deleteDraft,
   listDrafts,
   loadDraft,
+  sameRequest,
   saveDraft,
   type Draft,
 } from "@/lib/drafts";
@@ -238,6 +239,54 @@ export default function App() {
     [],
   );
 
+  /**
+   * Reads a request (the AI when it can, the rules always) and saves it. Reading the same
+   * request again updates its draft instead of adding another copy with a different score;
+   * the plan settings and the client's name are kept.
+   */
+  const readAndSave = useCallback(async (sources: SourceDoc[]): Promise<Draft> => {
+    const [{ buildAnalysis }, { buildBrief }, { maskText }] = await loadEngine();
+    let maskMap: Record<string, string> = {};
+    const masked = sources.map((s) => {
+      const m = maskText(s.text, maskMap);
+      maskMap = m.map;
+      return { id: s.id, name: s.name, text: m.text };
+    });
+
+    let ai: AiResult | null = null;
+    let note: string | undefined;
+    // A slow or hung AI must not keep people waiting: after 25 s, use the rules alone.
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), AI_TIMEOUT_MS);
+    try {
+      const res = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sources: masked }),
+        signal: ctrl.signal,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.result) ai = data.result as AiResult;
+      else note = data.message || "AI unavailable. Read by rules only.";
+    } catch {
+      note = ctrl.signal.aborted
+        ? "The AI took too long, so this was read by rules only."
+        : navigator.onLine === false
+          ? "You seem to be offline. Read by rules only."
+          : "Couldn’t reach the AI. Read by rules only.";
+    } finally {
+      clearTimeout(timer);
+    }
+
+    const analysis = buildAnalysis(sources, ai, maskMap, note);
+    const now = Date.now();
+    const fresh = { title: titleFor(sources), createdAt: now, updatedAt: now, sources, analysis, brief: buildBrief(analysis), questions: analysis.questions };
+    const before = sameRequest(await listDrafts(), sources);
+    const d: Draft = before ? { ...before, ...fresh, seen: undefined } : { id: uid(), ...fresh };
+    await saveDraft(d);
+    return d;
+  }, []);
+
   const analyze = useCallback(
     async (sources: SourceDoc[]) => {
       setAnalyzingText(
@@ -250,61 +299,28 @@ export default function App() {
       window.scrollTo({ top: 0 });
       const started = Date.now();
       const myRun = ++run.current;
-      const [{ buildAnalysis }, { buildBrief }, { maskText }] = await loadEngine();
-      let maskMap: Record<string, string> = {};
-      const masked = sources.map((s) => {
-        const m = maskText(s.text, maskMap);
-        maskMap = m.map;
-        return { id: s.id, name: s.name, text: m.text };
-      });
-
-      let ai: AiResult | null = null;
-      let note: string | undefined;
-      // A slow or hung AI must not keep people waiting: after 25 s, use the rules alone.
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), AI_TIMEOUT_MS);
-      try {
-        const res = await fetch("/api/analyze", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sources: masked }),
-          signal: ctrl.signal,
-        });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok && data.result) ai = data.result as AiResult;
-        else note = data.message || "AI unavailable. Read by rules only.";
-      } catch {
-        note = ctrl.signal.aborted
-          ? "The AI took too long, so this was read by rules only."
-          : navigator.onLine === false
-            ? "You seem to be offline. Read by rules only."
-            : "Couldn’t reach the AI. Read by rules only.";
-      } finally {
-        clearTimeout(timer);
-      }
-
-      const analysis = buildAnalysis(sources, ai, maskMap, note);
+      const d = await readAndSave(sources);
       // Keep the reading screen up long enough to be read, not flash past.
       const wait = 1400 - (Date.now() - started);
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-      const now = Date.now();
-      const d: Draft = {
-        id: uid(),
-        title: titleFor(sources),
-        createdAt: now,
-        updatedAt: now,
-        sources,
-        analysis,
-        brief: buildBrief(analysis),
-        questions: analysis.questions,
-      };
-      await saveDraft(d);
       setDrafts(await listDrafts());
       // The user went elsewhere while we were reading: keep the draft, don't jump.
       if (myRun !== run.current) return;
       showReview(d);
     },
-    [showReview],
+    [showReview, readAndSave],
+  );
+
+  /** One of several requests picked: review it now, and save the others as drafts for later. */
+  const pickRequest = useCallback(
+    (part: RequestPart, all: RequestPart[]) => {
+      analyze(part.sources);
+      void (async () => {
+        for (const other of all.filter((p) => p !== part)) await readAndSave(other.sources);
+        setDrafts(await listDrafts());
+      })();
+    },
+    [analyze, readAndSave],
   );
 
   const submit = async (textOverride?: string) => {
@@ -406,7 +422,11 @@ export default function App() {
         {view === "input" && (
           <InputView
             text={text}
-            setText={setText}
+            // The first change to the request clears an alert about it.
+            setText={(t) => {
+              setText(t);
+              setErrorState(undefined);
+            }}
             files={files}
             onAddFiles={addFiles}
             onRemoveFile={(id) =>
@@ -490,35 +510,31 @@ export default function App() {
           <div className="step-in">
             <RequestChooser
               parts={choices}
-              onPick={(part) => analyze(part.sources)}
+              onPick={(part) => pickRequest(part, choices)}
               onAll={() => analyze(chooseFrom)}
               onBack={() => history.back()}
             />
           </div>
         )}
-        <AnimatePresence>
-          {deleted && view === "input" && (
-            <motion.div
-              role="status"
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 16 }}
-              className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 rounded-full bg-ink py-2 pl-5 pr-2 text-sm font-medium text-white shadow-lg"
+        {/* Gone the moment it's done or you move on: no exit animation to linger. */}
+        {deleted && view === "input" && (
+          <div
+            role="status"
+            className="toast-in fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-4 rounded-full bg-ink py-2 pl-5 pr-2 text-sm font-medium text-white shadow-lg"
+          >
+            Draft deleted
+            <button
+              onClick={async () => {
+                await saveDraft(deleted);
+                setDrafts(await listDrafts());
+                setDeleted(null);
+              }}
+              className="min-h-9 rounded-full bg-lime px-4 font-semibold text-ink"
             >
-              Draft deleted
-              <button
-                onClick={async () => {
-                  await saveDraft(deleted);
-                  setDrafts(await listDrafts());
-                  setDeleted(null);
-                }}
-                className="min-h-9 rounded-full bg-lime px-4 font-semibold text-ink"
-              >
-                Undo
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
+              Undo
+            </button>
+          </div>
+        )}
         {view === "analyzing" && (
           <div className="step-in">
             <Analyzing text={analyzingText} onCancel={goHome} />

@@ -266,7 +266,8 @@ describe("one language per reply", () => {
   it("an English email recaps in plain English: no “wala”, no client words said back as theirs", () => {
     const lines = confirmedLines(brief);
     expect(lines.join("\n")).not.toMatch(/wala|chahiye|\bmy\b/i);
-    expect(lines).toContain("Feature: Online ordering feature");
+    // The label already says it is a feature: the word isn't repeated.
+    expect(lines).toContain("Feature: Online ordering");
     const qs = a.questions.map((q) => askIn(q, "english", a.projectType));
     for (const q of qs) expect([q, isHinglish(q)]).toEqual([q, false]);
     const mail = templateReply({ style: "email", lang: "english", confirmed: lines, questions: qs });

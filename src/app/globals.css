@@ -316,36 +316,46 @@ html.dark .ghost-num { -webkit-text-stroke: 1.5px rgba(255, 255, 255, .08); }
    separately animated full-screen layers cost the GPU a lot on every frame, which made typing
    and scrolling lag on everyday laptops. */
 .ambient-field {
-  position: absolute; left: -20vw; top: -20vh; width: 140vw; height: 140vh; will-change: transform;
+  /* Only as much bigger than the screen as the drift needs (6vw, 5vh), not 1.4x each way: a
+     layer twice the screen's area strained GPU memory on long screens, where the bottom of the
+     page could be left unpainted. */
+  position: absolute; left: -6vw; top: -5vh; width: 106vw; height: 105vh;
   background:
-    radial-gradient(42vmax 42vmax at 16% 10%, rgba(215, 247, 91, 0.5), rgba(215, 247, 91, 0.14) 55%, transparent 72%),
-    radial-gradient(36vmax 36vmax at 92% 22%, rgba(124, 110, 255, 0.3), rgba(124, 110, 255, 0.08) 55%, transparent 72%),
-    radial-gradient(32vmax 32vmax at 48% 100%, rgba(255, 154, 107, 0.22), transparent 70%),
-    radial-gradient(24vmax 24vmax at 88% 92%, rgba(56, 214, 180, 0.14), transparent 70%);
+    radial-gradient(42vmax 42vmax at 8% -1%, rgba(215, 247, 91, 0.5), rgba(215, 247, 91, 0.14) 55%, transparent 72%),
+    radial-gradient(36vmax 36vmax at 108% 15%, rgba(124, 110, 255, 0.3), rgba(124, 110, 255, 0.08) 55%, transparent 72%),
+    radial-gradient(32vmax 32vmax at 50% 119%, rgba(255, 154, 107, 0.22), transparent 70%),
+    radial-gradient(24vmax 24vmax at 103% 108%, rgba(56, 214, 180, 0.14), transparent 70%);
   animation: amb-drift 40s ease-in-out infinite alternate;
 }
 html.dark .ambient-field {
   background:
-    radial-gradient(42vmax 42vmax at 16% 10%, rgba(215, 247, 91, 0.18), rgba(215, 247, 91, 0.05) 55%, transparent 72%),
-    radial-gradient(36vmax 36vmax at 92% 22%, rgba(124, 110, 255, 0.3), rgba(124, 110, 255, 0.08) 55%, transparent 72%),
-    radial-gradient(32vmax 32vmax at 48% 100%, rgba(255, 130, 90, 0.11), transparent 70%),
-    radial-gradient(24vmax 24vmax at 88% 92%, rgba(56, 214, 180, 0.11), transparent 70%);
+    radial-gradient(42vmax 42vmax at 8% -1%, rgba(215, 247, 91, 0.18), rgba(215, 247, 91, 0.05) 55%, transparent 72%),
+    radial-gradient(36vmax 36vmax at 108% 15%, rgba(124, 110, 255, 0.3), rgba(124, 110, 255, 0.08) 55%, transparent 72%),
+    radial-gradient(32vmax 32vmax at 50% 119%, rgba(255, 130, 90, 0.11), transparent 70%),
+    radial-gradient(24vmax 24vmax at 103% 108%, rgba(56, 214, 180, 0.11), transparent 70%);
 }
 @keyframes amb-drift { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(6vw, 5vh, 0); } }
 /* The drift is for first impressions. On the working screens (review, brief, questions, plan)
-   and whenever someone types, it holds still: a moving full-screen layer makes every keystroke
-   wait for a redraw. */
-html[data-view]:not([data-view="input"]) .ambient-field,
+   the background is painted once and left alone: no animation, so no extra GPU layer, and
+   nothing redrawn while people read, type or scroll. While typing on the home page it pauses. */
+html[data-view]:not([data-view="input"]) .ambient-field { animation: none; }
 html:has(textarea:focus, input:focus, [contenteditable]:focus) .ambient-field { animation-play-state: paused; }
 /* A faint dot grid and grain give the colour some texture without competing with text. */
 .ambient-grid { position: absolute; inset: 0; background-image: radial-gradient(rgba(18, 18, 18, 0.05) 1px, transparent 1.2px); background-size: 26px 26px; mask-image: radial-gradient(ellipse 90% 70% at 50% 0%, #000 30%, transparent 85%); }
 html.dark .ambient-grid { background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1.2px); }
 
 /* ================= The request box: a slowly turning gradient ring ================= */
-.glow-ring { position: relative; isolation: isolate; border-radius: 32px; padding: 2px; overflow: hidden; box-shadow: 0 30px 80px -40px rgba(124, 110, 255, 0.55), 0 20px 60px -30px rgba(160, 200, 0, 0.55); }
+/* overflow: clip, not hidden: a hidden box can still be scrolled by a link to #req, which slid the
+   spinning gradient into view as a block under the card. A clipped box can't be scrolled. */
+.glow-ring { position: relative; isolation: isolate; border-radius: 32px; padding: 2px; overflow: hidden; overflow: clip; box-shadow: 0 30px 80px -40px rgba(124, 110, 255, 0.55), 0 20px 60px -30px rgba(160, 200, 0, 0.55); }
 .glow-ring > .glow-spin { position: absolute; z-index: -1; left: 50%; top: 50%; width: 160%; aspect-ratio: 1; translate: -50% -50%; background: conic-gradient(from 0deg, #d7f75b, #7c6eff, #ff9a6b, #38d6b4, #d7f75b); animation: ring-spin 9s linear infinite; will-change: transform; }
 html.dark .glow-ring { box-shadow: 0 30px 80px -40px rgba(124, 110, 255, 0.6), 0 20px 60px -30px rgba(215, 247, 91, 0.35); }
 @keyframes ring-spin { to { transform: rotate(360deg); } }
+#req { scroll-margin-top: 150px; }
+/* Toasts slide up a little; they are readable in every frame, so nothing waits on the animation. */
+.toast-in { animation: toast-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* transform, not translate: Tailwind's -translate-x-1/2 centring uses translate and must stay put. */
+@keyframes toast-in { from { transform: translateY(12px); } }
 .glow-ring:focus-within > .glow-spin { animation-play-state: paused; }
 
 /* ================= Motion that never hides content =================

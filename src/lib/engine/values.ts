@@ -82,7 +82,8 @@ const SCALE: { re: RegExp; x: number }[] = [
   { re: /^(?:l|lakh|lakhs|lac|lacs|लाख)$/iu, x: 100_000 },
   { re: /^(?:cr|crore|crores|करोड़|करोड)$/iu, x: 10_000_000 },
 ];
-const AMOUNT = /(?<![\d.,])(\d[\d,]*(?:\.\d+)?)(?![\d,])\s*(?:(k|thousand|hazaar|hazar|hajar|हज़ार|हजार|lakhs?|lacs?|l|लाख|crores?|cr|करोड़|करोड)(?![\p{L}\p{M}]))?/giu;
+// Not inside another number ("1,25,000", "2.5"), but "Rs.25,000" is fine: a dot after letters isn't a decimal point.
+const AMOUNT = /(?<![\d,])(?<!\d\.)(\d[\d,]*(?:\.\d+)?)(?![\d,])\s*(?:(k|thousand|hazaar|hazar|hajar|हज़ार|हजार|lakhs?|lacs?|l|लाख|crores?|cr|करोड़|करोड)(?![\p{L}\p{M}]))?/giu;
 
 function currencyOf(text: string): { sym: string; locale: string } {
   if (/\$|\busd\b|dollars?/i.test(text)) return { sym: "$", locale: "en-US" };

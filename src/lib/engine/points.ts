@@ -67,6 +67,8 @@ function overlaps(a?: { sourceId: string; start: number; end: number }, b?: { so
   return !!a && !!b && a.sourceId === b.sourceId && a.start < b.end && b.start < a.end;
 }
 
+const andList = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
 const quoted = (items: Item[]) =>
   [...new Set(items.map((i) => i.receipt?.quote).filter(Boolean))].map((q) => `“${q}”`).join(" · ");
 
@@ -112,8 +114,19 @@ export function pointsOf(analysis: Pick<Analysis, "projectType" | "items" | "ten
       hit.find((p) => p.decisionKey === "style") ??
       hit.find((p) => p.items.some((i) => i.status === "unclear")) ??
       hit[0];
-    if (target) target.tensions.push(t);
-    else
+    if (target) {
+      target.tensions.push(t);
+      // A word that is part of this clash is asked about once, in the clash's question: another
+      // point that only holds that word ("simple" under scope) folds into this one.
+      for (const p of hit) {
+        if (p === target || p.tensions.length) continue;
+        const inClash = p.items.filter((i) => i.status === "unclear" && (overlaps(i.receipt, t.a) || overlaps(i.receipt, t.b)));
+        if (inClash.length && inClash.length === p.items.filter((i) => i.status === "unclear").length && !p.items.some((i) => i.status === "confirmed")) {
+          p.items = p.items.filter((i) => !inClash.includes(i));
+          target.items.push(...inClash);
+        }
+      }
+    } else
       points.push({ key: `tension:${t.id}`, decisionKey: "scope", label: "Conflicting wishes", priority: "important", items: [], tensions: [t] });
   }
 
@@ -143,12 +156,17 @@ export function pointsOf(analysis: Pick<Analysis, "projectType" | "items" | "ten
       kind = "tension";
       quotes = [p.tensions[0].a.quote, p.tensions[0].b.quote];
     } else if (status === "unclear") {
-      const first = unclear[0];
+      // In the order the client wrote them, so the question cites every word that feeds it.
+      const inOrder = [...unclear].sort((a, b) => (a.receipt?.start ?? 0) - (b.receipt?.start ?? 0));
+      const first = inOrder[0];
       ask = first.question || (first.receipt ? `What exactly do you mean by “${first.receipt.quote}”?` : `Can you confirm the ${first.title.toLowerCase()}?`);
+      const said = [...new Set(inOrder.map((i) => i.receipt?.quote).filter((q): q is string => !!q))];
+      // "You said “nice”." → "You said “nice” and “clean and fresh”." when both feed this point.
+      if (said.length > 1 && first.receipt && ask.includes(`“${first.receipt.quote}”`)) ask = ask.replace(`“${first.receipt.quote}”`, andList(said.map((q) => `“${q}”`)));
       from = quoted(unclear);
       kind = first.term ? "vague" : "ai";
       term = first.term;
-      quotes = first.receipt ? [first.receipt.quote] : [];
+      quotes = said.length > 1 ? said : first.receipt ? [first.receipt.quote] : [];
     } else if (status === "missing") {
       ask = p.items.find((i) => i.question)?.question ?? p.question ?? `Can you confirm the ${p.label.toLowerCase()}?`;
       from = "Not mentioned";

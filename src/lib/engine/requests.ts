@@ -38,25 +38,48 @@ interface Group {
   pieces: Piece[];
 }
 
-/** Sentences with their place in the source; "Rs. 25,000" and "No. 5" don't end a sentence. */
+/**
+ * Sentences with their place in the source. A sentence ends at . ! ? or । only when a space,
+ * a line break or the end follows, so "ravi@gymfit.in", "Rs.25,000" and "2.5 lakh" stay whole;
+ * "Rs. 25,000" and "No. 5" don't end a sentence either.
+ */
 function sentences(doc: SourceDoc): Piece[] {
   const out: Piece[] = [];
-  const re = /[^.!?।\n]+(?:[.!?।]+|\n+|$)/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(doc.text))) {
-    if (!m[0]) {
-      re.lastIndex++;
-      continue;
-    }
+  const t = doc.text;
+  const push = (start: number, end: number) => {
+    const text = t.slice(start, end);
+    if (!text.trim()) return;
     const prev = out[out.length - 1];
-    if (prev && /\b(?:rs|no|approx|etc|mr|mrs|dr|st|e\.g|i\.e)\.$/i.test(prev.text.trim()) && m.index === prev.end) {
-      prev.end = m.index + m[0].length;
-      prev.text = doc.text.slice(prev.start, prev.end);
-      continue;
+    if (prev && prev.end === start && /\b(?:rs|no|approx|etc|mr|mrs|dr|st|e\.g|i\.e)\.$/i.test(prev.text.trim())) {
+      prev.end = end;
+      prev.text = t.slice(prev.start, end);
+      return;
     }
-    if (m[0].trim()) out.push({ sourceId: doc.id, start: m.index, end: m.index + m[0].length, text: m[0] });
+    out.push({ sourceId: doc.id, start, end, text });
+  };
+  const stop = /[.!?।]+(?=\s|$)|\n+/g;
+  let from = 0;
+  let m: RegExpExecArray | null;
+  while ((m = stop.exec(t))) {
+    const end = m.index + m[0].length;
+    push(from, end);
+    from = end;
   }
+  if (from < t.length) push(from, t.length);
   return out;
+}
+
+/** The pieces' own characters from the source: neighbours are kept exactly as written, gaps become a space. */
+function joinPieces(pieces: Piece[], sources: SourceDoc[]): string {
+  let out = "";
+  let last: Piece | null = null;
+  for (const p of pieces) {
+    const text = sources.find((d) => d.id === p.sourceId)?.text ?? p.text;
+    if (last && last.sourceId === p.sourceId && last.end === p.start) out += text.slice(p.start, p.end);
+    else out += (out ? " " : "") + text.slice(p.start, p.end).replace(/^\s+/, "");
+    last = p;
+  }
+  return out.trim();
 }
 
 const TYPE_ORDER = TYPE_TERMS.map((t) => t.type);
@@ -163,7 +186,7 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
         if (!mine.length) return null;
         const all = sentences(doc);
         if (real.length === 1 || mine.length === all.length) return doc;
-        const text = mine.map((p) => p.text.trim()).join(" ");
+        const text = joinPieces(mine, [doc]);
         // A cut-down copy: page numbers and timings no longer line up, so they are dropped.
         return { ...doc, id: `${doc.id}~${k + 1}`, name: doc.name, text, pages: undefined } as SourceDoc;
       })
@@ -171,7 +194,7 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
     const kind = g.type ? PROJECT_TYPE_LABEL[g.type] : "Request";
     const noun = g.deliverable && g.type !== "content" ? g.deliverable.charAt(0).toUpperCase() + g.deliverable.slice(1) : kind;
     const label = g.business ? `${noun} for the ${g.business}` : noun;
-    const excerpt = g.pieces.map((p) => p.text.trim()).join(" ");
+    const excerpt = joinPieces(g.pieces, sources);
     return {
       id: `r${k + 1}`,
       label,

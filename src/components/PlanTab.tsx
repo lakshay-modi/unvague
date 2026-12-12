@@ -108,10 +108,7 @@ export function PlanTab({
         {(fedBy.length > 0 || draft.brief.deliverables.length > 0) && (
           <ul aria-label="Confirmed points this plan uses" className="mt-4 flex flex-wrap gap-2 text-[13px]">
             {draft.brief.deliverables.length > 0 && (
-              <li className="rounded-full bg-ok-bg px-3 py-1 font-medium text-ok">
-                {draft.brief.deliverables.length} confirmed{" "}
-                {draft.brief.deliverables.length === 1 ? "deliverable" : "deliverables"} scheduled
-              </li>
+              <li className="rounded-full bg-ok-bg px-3 py-1 font-medium text-ok">{scheduledLabel(draft.brief.deliverables)}</li>
             )}
             {fedBy.map((f) => (
               <li key={f.key} className="rounded-full bg-ok-bg px-3 py-1 text-ok">
@@ -267,7 +264,7 @@ export function PlanTab({
           <span>{fmt(last)}</span>
         </div>
         <ol className="flex flex-col gap-2">
-          {plan.rows.map((r, i) => {
+          {plan.rows.map((r) => {
             const left =
               ((r.start.getTime() - first.getTime()) / DAY / span) * 100;
             const width = Math.max(
@@ -329,9 +326,6 @@ export function PlanTab({
                     return (
                       <>
                         <motion.div
-                          initial={{ scaleX: 0 }}
-                          animate={{ scaleX: 1 }}
-                          transition={{ delay: i * 0.04 }}
                           style={{
                             left: `${left}%`,
                             width: `${w}%`,
@@ -363,7 +357,7 @@ export function PlanTab({
           })}
         </ol>
         <p className="mt-3 px-1 text-[13px] text-ink-3">
-          Monday to Friday. Lime bars are the deliverables the client confirmed
+          Monday to Friday. Lime bars are what the client confirmed (deliverables and features)
           {plan.deadline ? "; the dashed line is their deadline" : ""}
           {late.size > 0 ? "; red bars finish after it." : "."}
         </p>
@@ -417,4 +411,16 @@ export function PlanTab({
       </div>
     </section>
   );
+}
+
+/**
+ * What the plan schedules, named for what it is: a feature (membership booking) is not a
+ * deliverable. "1 confirmed deliverable and 1 feature scheduled".
+ */
+export function scheduledLabel(lines: { key?: string }[]): string {
+  const features = lines.filter((d) => d.key === "features").length;
+  const deliverables = lines.length - features;
+  const part = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const named = [deliverables && part(deliverables, "deliverable"), features && part(features, "feature")].filter(Boolean).join(" and ");
+  return `${named.replace(/^(\d+)/, "$1 confirmed")} scheduled`;
 }

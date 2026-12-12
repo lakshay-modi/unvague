@@ -106,6 +106,10 @@ export function InputView(props: {
   // Failed files are shown so the user knows, but don't count toward the limit.
   const counted = props.files.filter((f) => f.status !== "error").length;
   const shownError = props.error && props.error.text === props.text ? props.error.message : undefined;
+  // An alert about the request puts the cursor in the request box, so typing goes straight there.
+  useEffect(() => {
+    if (props.error) areaRef.current?.focus({ preventScroll: true });
+  }, [props.error]);
   const addFiles = (fs: File[]) => {
     setNote(null);
     props.onAddFiles(fs);
@@ -225,18 +229,7 @@ export function InputView(props: {
                         : "border-line bg-white text-ink hover:border-ink hover:bg-ink hover:text-white"
                     }`}
                   >
-                    <AnimatePresence initial={false}>
-                      {on && (
-                        <motion.span
-                          initial={{ width: 0, opacity: 0 }}
-                          animate={{ width: "auto", opacity: 1 }}
-                          exit={{ width: 0, opacity: 0 }}
-                          className="overflow-hidden"
-                        >
-                          <CheckIcon className="h-3.5 w-3.5 text-lime" />
-                        </motion.span>
-                      )}
-                    </AnimatePresence>
+                    {on && <CheckIcon className="h-3.5 w-3.5 shrink-0 text-lime" />}
                     {s.label}
                   </motion.button>
                 );
@@ -340,20 +333,11 @@ export function InputView(props: {
             </div>
           </div>
 
-          <AnimatePresence initial={false}>
-            {props.files.length > 0 && (
-              <motion.ul
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: "auto", opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                className="flex flex-wrap gap-2 px-5 pt-3"
-              >
+          {props.files.length > 0 && (
+              <ul className="flex flex-wrap gap-2 px-5 pt-3">
                 {props.files.map((f) => (
-                  <motion.li
-                    layout
+                  <li
                     key={f.id}
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    animate={{ opacity: 1, scale: 1 }}
                     className={`relative flex max-w-full items-center gap-2 overflow-hidden rounded-2xl border px-3 py-2 text-sm ${
                       f.status === "error"
                         ? "border-red-300 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200"
@@ -400,11 +384,10 @@ export function InputView(props: {
                     >
                       <XIcon className="h-3.5 w-3.5" />
                     </button>
-                  </motion.li>
+                  </li>
                 ))}
-              </motion.ul>
+              </ul>
             )}
-          </AnimatePresence>
 
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -456,19 +439,15 @@ export function InputView(props: {
         </section>
         </div>
 
-        <AnimatePresence>
-          {shownError && (
-            <motion.p
-              role="alert"
-              initial={{ y: -6 }}
-              animate={{ y: 0 }}
-              exit={{ opacity: 0, transition: { duration: 0.12 } }}
-              className="w-full rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200"
-            >
-              {shownError}
-            </motion.p>
-          )}
-        </AnimatePresence>
+        {/* No exit animation: the alert is gone on the first change to the request, not after a fade. */}
+        {shownError && (
+          <p
+            role="alert"
+            className="toast-in w-full rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200"
+          >
+            {shownError}
+          </p>
+        )}
 
         <div className="rise w-full [--d:260ms]">
           <details className="group w-full text-sm text-ink-2">
@@ -587,7 +566,9 @@ function Drafts({
                   className="flex min-w-0 flex-1 items-center gap-3 text-left"
                 >
                   <span
-                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl font-display text-sm font-bold ${pct >= 80 ? "bg-ok-bg text-ok" : pct >= 50 ? "bg-warn-bg text-warn" : "bg-ink text-lime"}`}
+                    // One badge style for every draft: green once mostly clear, amber until then (a dark badge
+                    // for low scores made the newest draft look highlighted).
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl font-display text-sm font-bold ${pct >= 80 ? "bg-ok-bg text-ok" : "bg-warn-bg text-warn"}`}
                   >
                     {pct}%
                   </span>

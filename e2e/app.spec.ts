@@ -823,3 +823,144 @@ test("the opening screen plays once per tab, lets clicks through, and is skipped
   expect(await still.locator(".intro").evaluate((e) => getComputedStyle(e).display)).toBe("none");
   await calm.close();
 });
+
+test.describe("round 4 fixes", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route("**/api/analyze", (route) => route.fulfill({ status: 503, json: { error: "no_ai", message: "Read by rules only." } }));
+  });
+
+  const review = async (page: Page, text: string) => {
+    await page.goto("/");
+    await page.getByLabel("Client request").fill(text);
+    await page.getByRole("button", { name: "Review request" }).click();
+    await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+  };
+
+  test("the greeting alert goes on the first keystroke, typed straight into the box", async ({ page }) => {
+    await page.goto("/");
+    await page.getByLabel("Client request").fill("hi");
+    await page.getByRole("button", { name: "Review request" }).click();
+    const alert = page.getByRole("alert").filter({ hasText: "is a greeting" });
+    await expect(alert).toBeVisible();
+    // Focus moved to the box: no click needed before typing.
+    await expect(page.getByLabel("Client request")).toBeFocused();
+    await page.keyboard.press("Backspace");
+    await expect(alert).toHaveCount(0);
+    await page.keyboard.type("i");
+    await expect(alert).toHaveCount(0);
+  });
+
+  test("score, segments and plan bars are drawn complete at once; undo restores a question fully", async ({ page }) => {
+    await page.goto("/");
+    await page.evaluate(() => {
+      const w = window as unknown as { scores: string[] };
+      w.scores = [];
+      new MutationObserver(() => {
+        for (const el of document.querySelectorAll("span.tabular-nums")) if (/%$/.test(el.textContent ?? "")) w.scores.push(el.textContent!);
+      }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+    await page.getByLabel("Client request").fill("Need a website for my gym with membership booking, clean and modern, budget 25000 by 15 Jan.");
+    await page.getByRole("button", { name: "Review request" }).click();
+    await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+    const scores = await page.evaluate(() => (window as unknown as { scores: string[] }).scores);
+    expect(new Set(scores).size).toBe(1);
+    expect(await page.locator('[aria-label="Key decisions"] button').evaluateAll((els) => els.map((e) => getComputedStyle(e).transform))).toEqual(
+      expect.arrayContaining(["none"]),
+    );
+    expect(await page.locator('[aria-label="Key decisions"] button').evaluateAll((els) => els.every((e) => /^(none|matrix\(1, 0, 0, 1, 0, 0\))$/.test(getComputedStyle(e).transform)))).toBe(true);
+
+    await page.getByRole("button", { name: "Go to Questions", exact: true }).click();
+    const items = page.locator("ol > li");
+    const n = await items.count();
+    await page.getByRole("button", { name: "Remove question 1" }).click();
+    await page.getByRole("status").getByRole("button", { name: "Undo" }).click();
+    // The bar goes at once, and the question is back in full: visible, full height, in place.
+    await expect(page.getByRole("status").filter({ hasText: "Question removed" })).toHaveCount(0);
+    await expect(items).toHaveCount(n);
+    await expect.poll(() => items.first().evaluate((e) => [getComputedStyle(e).opacity, e.getBoundingClientRect().height > 40].join())).toBe("1,true");
+
+    await page.getByRole("button", { name: "Go to Plan", exact: true }).click();
+    // Deliverables and features are counted apart (the AI reads "membership booking" as a feature; the rules may not).
+    await expect(page.getByText(/^1 confirmed deliverable(?: and \d+ features?)? scheduled$/)).toBeVisible();
+    const bars = page.locator("[title*='Dec'], [title*='Jan']").filter({ has: page.locator("xpath=self::div") });
+    expect(await bars.evaluateAll((els) => els.every((e) => getComputedStyle(e).transform === "none"))).toBe(true);
+  });
+
+  test("a toast belongs to its step; step banners say what was skipped or already done", async ({ page }) => {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await review(page, "Need a logo for my bakery by 20 December.");
+    await page.getByRole("button", { name: "Go to Questions", exact: true }).click();
+    await page.getByRole("button", { name: "Copy message" }).click();
+    await expect(page.getByRole("status").filter({ hasText: /copied|clipboard/i })).toBeVisible();
+    await page.getByRole("button", { name: "Go to Plan", exact: true }).click();
+    await expect(page.getByRole("status").filter({ hasText: /copied|clipboard/i })).toHaveCount(0);
+    // Questions seen, brief not: the banner is about the brief only.
+    await expect(page.getByText("Plan ready. You skipped the brief", { exact: true })).toBeVisible();
+    await expect(page.getByText(/it lists what they confirmed, and the plan is built from it/)).toBeVisible();
+    // Back on Questions, the plan exists: "View plan", not "Now plan the work".
+    await page.getByRole("button", { name: "Go to Questions", exact: true }).click();
+    await expect(page.getByText("Questions ready. Now plan the work")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "View plan" })).toBeVisible();
+  });
+
+  test("the reply: an honest header, and a language choice for the email too", async ({ page }) => {
+    await review(page, "Bhai mujhe apni dukaan ke liye ek website chahiye, simple sa but premium lagna chahiye. Online order wala feature bhi ho. Budget 15000 hai aur 10 din me chahiye.");
+    await page.getByRole("button", { name: "Go to Questions", exact: true }).click();
+    await expect(page.getByText(/only the questions above; the email also lists what’s confirmed/)).toBeVisible();
+    // "simple" is asked about once, inside the simple-vs-premium question.
+    const asks = await page.locator("textarea[id^=q-]").evaluateAll((els) => els.map((e) => (e as HTMLTextAreaElement).value));
+    expect(asks.filter((q) => /simple/i.test(q))).toHaveLength(1);
+    await page.getByRole("radio", { name: "Email" }).click();
+    await expect(page.getByText("only confirmed points and the questions above")).toBeVisible();
+    const lang = page.getByLabel("Language");
+    await expect(lang).toHaveValue("english");
+    await expect(page.locator("#reply-text")).toHaveValue(/^Hello,/);
+    await lang.selectOption("hinglish");
+    await expect(page.locator("#reply-text")).toHaveValue(/^Namaste,[\s\S]*Dhanyavaad,/);
+    // WhatsApp keeps its own language.
+    await page.getByRole("radio", { name: "WhatsApp" }).click();
+    await expect(page.getByLabel("Language")).toHaveValue("hinglish");
+  });
+
+  test("split requests: exact quotes, the other one saved as a draft; one draft per request", async ({ page }) => {
+    await page.goto("/");
+    const text = "Need a website for my gym, budget Rs25,000, due 15 Jan. Mail ravi@gymfit.in for photos. Also a logo for my bakery, budget 8000, by 20 Dec.";
+    await page.getByLabel("Client request").fill(text);
+    await page.getByRole("button", { name: "Review request" }).click();
+    await expect(page.getByRole("heading", { name: "This looks like 2 separate requests" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/ravi@gymfit\.in/)).toBeVisible();
+    await expect(page.getByText(/gymfit\. in/)).toHaveCount(0);
+    await expect(page.getByText(/saved to your drafts on the home page/)).toBeVisible();
+    await page.getByRole("listitem").filter({ hasText: "Website for the gym" }).getByRole("button", { name: "Review this one" }).click();
+    await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: /New request/ }).first().click();
+    const drafts = page.locator("section", { has: page.getByRole("heading", { name: "Pick up where you left off" }) });
+    await expect(drafts.getByText(/logo for my bakery/i)).toBeVisible({ timeout: 15_000 });
+    await expect(drafts.getByText(/website for my gym/i)).toBeVisible();
+
+    // Reading the same request again updates its draft instead of adding a copy.
+    const before = await drafts.getByText(/logo for my bakery/i).count();
+    await page.getByLabel("Client request").fill("Also a logo for my bakery, budget 8000, by 20 Dec.");
+    await page.getByRole("button", { name: "Review request" }).click();
+    await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: /New request/ }).first().click();
+    await expect(drafts.getByText(/logo for my bakery/i)).toHaveCount(before);
+  });
+
+  test("a link to #req lands on the whole request card; chips and upload errors behave", async ({ page, isMobile }) => {
+    await page.goto("/#req");
+    await page.waitForTimeout(500);
+    // The glowing border can't be scrolled by the link (that showed its gradient as a block).
+    expect(await page.locator(".glow-ring").evaluate((e) => e.scrollTop)).toBe(0);
+    test.skip(isMobile, "chips and uploads are covered on desktop");
+    await page.getByRole("button", { name: /Logo for a bakery/ }).click();
+    const tick = page.getByRole("button", { name: /Logo for a bakery/ }).locator("svg");
+    await expect(tick).toBeVisible();
+    expect(await tick.evaluate((e) => e.getBoundingClientRect().width)).toBeGreaterThan(8);
+    await page.locator('input[type="file"]').setInputFiles({ name: "broken.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 broken") });
+    await expect(page.getByText(/Couldn’t open this PDF/)).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: /Remove broken\.pdf/ }).click();
+    // Gone at once: nothing left to slide over the Attach / Record row.
+    await expect(page.getByText("broken.pdf")).toHaveCount(0);
+  });
+});

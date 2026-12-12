@@ -49,21 +49,22 @@ export function ReplyPanel({
   const state = draft.reply ?? {};
   const style: ReplyStyle = state.style ?? "whatsapp";
   const detected = useMemo(() => detectLang(draft.sources), [draft.sources]);
-  const lang: ReplyLang = state.lang ?? detected;
+  // Each style has its own language: WhatsApp follows the client, an email is English unless changed.
+  const lang: ReplyLang = style === "email" ? (state.emailLang ?? "english") : (state.lang ?? detected);
   const [profile, setProfile] = useState<Profile>(readProfile);
   const [namesOpen, setNamesOpen] = useState(() => Boolean(state.clientName || profile.name || profile.business));
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
-  // Each question said in the reply's language; an email is always English.
-  const replyLang: ReplyLang = style === "email" ? "english" : lang;
+  // Each question said in the reply's language.
+  const replyLang: ReplyLang = lang;
   const contacts = draft.brief.contacts ?? draft.analysis.contacts ?? [];
   const phone = contacts.find((c) => c.kind === "phone")?.value;
   const email = contacts.find((c) => c.kind === "email")?.value;
   const input: ReplyInput = {
     style,
     lang,
-    confirmed: confirmedLines(draft.brief),
+    confirmed: confirmedLines(draft.brief, lang),
     questions: draft.questions.map((q) => askIn(q, replyLang, draft.analysis.projectType)).filter(Boolean),
     clientName: state.clientName,
     userName: profile.name,
@@ -159,7 +160,9 @@ export function ReplyPanel({
         <h2 id="reply-title" className="font-display text-3xl font-bold tracking-tight">
           Ready-to-send reply
         </h2>
-        <span className="text-sm text-ink-3">only confirmed points and the questions above</span>
+        <span className="text-sm text-ink-3">
+          {style === "email" ? "only confirmed points and the questions above" : "only the questions above; the email also lists what’s confirmed"}
+        </span>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -184,20 +187,18 @@ export function ReplyPanel({
             </button>
           ))}
         </div>
-        {style === "whatsapp" && (
-          <label className="flex items-center gap-2 text-sm text-ink-2">
-            Language
-            <select
-              value={lang}
-              onChange={(e) => set({ lang: e.target.value as ReplyLang })}
-              className="min-h-10 rounded-xl border border-line bg-paper px-2 text-ink"
-            >
-              <option value="english">English</option>
-              <option value="hinglish">Hinglish</option>
-            </select>
-            {lang === detected && <span className="text-xs text-ink-3">(as the client wrote)</span>}
-          </label>
-        )}
+        <label className="flex items-center gap-2 text-sm text-ink-2">
+          Language
+          <select
+            value={lang}
+            onChange={(e) => set(style === "email" ? { emailLang: e.target.value as ReplyLang } : { lang: e.target.value as ReplyLang })}
+            className="min-h-10 rounded-xl border border-line bg-paper px-2 text-ink"
+          >
+            <option value="english">English</option>
+            <option value="hinglish">Hinglish</option>
+          </select>
+          {lang === detected && <span className="text-xs text-ink-3">(as the client wrote)</span>}
+        </label>
       </div>
 
       <button

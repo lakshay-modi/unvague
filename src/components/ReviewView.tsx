@@ -86,14 +86,22 @@ export function ReviewView({
   const pct = counts.pct;
   const open = counts.open;
 
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const copy = async (text: string, label: string) => {
     setToast(
       (await copyText(text))
         ? label
         : "Couldn’t reach the clipboard. Select the text and press Ctrl+C.",
     );
-    setTimeout(() => setToast(null), 2200);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 2200);
   };
+  // A toast belongs to the step it came from: moving to another step clears it.
+  const [toastTab, setToastTab] = useState(tab);
+  if (toastTab !== tab) {
+    setToastTab(tab);
+    if (toast) setToast(null);
+  }
 
   const setAnalysis = (a: Analysis) => {
     const fresh = refreshAnalysis(a);
@@ -272,12 +280,19 @@ export function ReviewView({
                 onGo={onGoStep}
                 step={2}
                 {...(FEATURES.plan
-                  ? {
-                      title: "Questions ready. Now plan the work",
-                      body: "Turn the confirmed brief into a dated plan: phases, your hours, and whether it fits the client’s deadline.",
-                      action: "Make a work plan",
-                      onAction: () => setTab("plan"),
-                    }
+                  ? seen.includes(3) || draft.plan
+                    ? {
+                        title: "Questions ready. Your plan is made",
+                        body: "The plan is saved with this request. Open it to check the dates and what it’s still waiting on.",
+                        action: "View plan",
+                        onAction: () => setTab("plan"),
+                      }
+                    : {
+                        title: "Questions ready. Now plan the work",
+                        body: "Turn the confirmed brief into a dated plan: phases, your hours, and whether it fits the client’s deadline.",
+                        action: "Make a work plan",
+                        onAction: () => setTab("plan"),
+                      }
                   : {
                       title: "Sent them? You’re done here",
                       body: "This review is saved on this device; open it any time from the home page. When the client replies, start a new request with their answers.",
@@ -315,12 +330,26 @@ export function ReviewView({
                       action: "Back to the brief",
                       onAction: () => setTab("brief"),
                     }
-                  : {
-                      title: `Plan ready. You skipped the ${[!seen.includes(1) && "brief", !seen.includes(2) && "questions"].filter(Boolean).join(" and ")}`,
-                      body: "Check them before you send anything to the client: the questions settle what the plan is still waiting on.",
-                      action: !seen.includes(1) ? "Go to the brief" : "Go to the questions",
-                      onAction: () => setTab(!seen.includes(1) ? "brief" : "questions"),
-                    })}
+                  : !seen.includes(1) && !seen.includes(2)
+                    ? {
+                        title: "Plan ready. You skipped the brief and questions",
+                        body: "Check both before you send anything to the client: the brief lists what they confirmed, and the questions settle what the plan is still waiting on.",
+                        action: "Go to the brief",
+                        onAction: () => setTab("brief"),
+                      }
+                    : !seen.includes(1)
+                      ? {
+                          title: "Plan ready. You skipped the brief",
+                          body: "Check the brief before you send anything to the client: it lists what they confirmed, and the plan is built from it.",
+                          action: "Go to the brief",
+                          onAction: () => setTab("brief"),
+                        }
+                      : {
+                          title: "Plan ready. You skipped the questions",
+                          body: "Check the questions before you send anything to the client: they settle what the plan is still waiting on.",
+                          action: "Go to the questions",
+                          onAction: () => setTab("questions"),
+                        })}
                 secondary={
                   onNew
                     ? { label: "Start a new request", onClick: onNew }
@@ -331,19 +360,14 @@ export function ReviewView({
           </div>
         )}
 
-        <AnimatePresence>
-          {toast && (
-            <motion.div
-              role="status"
-              initial={{ y: 16 }}
-              animate={{ y: 0 }}
-              exit={{ opacity: 0, y: 16 }}
-              className="no-print fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-ink px-5 py-3 text-sm font-medium text-white shadow-lg"
-            >
-              {toast}
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {toast && (
+          <div
+            role="status"
+            className="toast-in no-print fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-ink px-5 py-3 text-sm font-medium text-white shadow-lg"
+          >
+            {toast}
+          </div>
+        )}
       </div>
     </Tooltip.Provider>
   );
@@ -352,37 +376,12 @@ export function ReviewView({
 const clamp100 = (n: number) => (Number.isFinite(n) ? Math.min(100, Math.max(0, Math.round(n))) : 0);
 
 /**
- * Counts the score up to its value. The clock starts on the first frame it draws, not when the
- * effect runs: a frame's timestamp can be from before a busy moment (reading the request), and
- * a start time later than "now" once pushed the eased progress, and the score, below zero.
- * Progress and the number shown are both clamped, so it only ever reads 0–100.
+ * The score, shown at its final value from the first frame. It used to count up from 0% on
+ * animation frames; where frames are slow or paused (background tabs, screenshot tools, busy
+ * phones) it sat at 0%. A number people act on never waits for an animation.
  */
 function CountUp({ value, className }: { value: number; className?: string }) {
-  const target = clamp100(value);
-  const [shown, setShown] = useState(0);
-  const from = useRef(0);
-  useEffect(() => {
-    const start = clamp100(from.current);
-    const still = window.matchMedia?.(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    let t0: number | null = null;
-    let raf = 0;
-    const tick = (now: number) => {
-      if (t0 === null) t0 = now;
-      const k = still ? 1 : Math.min(1, Math.max(0, (now - t0) / 700));
-      const eased = 1 - Math.pow(1 - k, 3);
-      const v = clamp100(start + (target - start) * eased);
-      from.current = v;
-      setShown(v);
-      if (k < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [target]);
-  return (
-    <span className={`relative tabular-nums ${className ?? ""}`}>{shown}%</span>
-  );
+  return <span className={`relative tabular-nums ${className ?? ""}`}>{clamp100(value)}%</span>;
 }
 
 function Meter({
@@ -395,7 +394,7 @@ function Meter({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex h-4 gap-1" role="group" aria-label="Key decisions">
-        {points.map((d, k) => {
+        {points.map((d) => {
           const target =
             d.items.find((i) => i.status === "unclear") ?? d.items[0];
           const state =
@@ -409,9 +408,6 @@ function Meter({
               <Tooltip.Trigger asChild>
                 <motion.button
                   type="button"
-                  initial={{ scaleX: 0 }}
-                  animate={{ scaleX: 1 }}
-                  transition={{ delay: k * 0.04 }}
                   whileHover={{ scaleY: 1.5 }}
                   style={{ originX: 0 }}
                   onClick={() =>
@@ -1455,9 +1451,10 @@ function QuestionsTab({
             <motion.li
               layout
               key={q.id}
-              initial={{ y: 8 }}
-              animate={{ y: 0 }}
-              exit={{ opacity: 0, x: -20 }}
+              // Undo can bring back a question that is still leaving: reset everything its exit changed.
+              initial={false}
+              animate={{ y: 0, x: 0, opacity: 1 }}
+              exit={{ opacity: 0, x: -20, transition: { duration: 0.15 } }}
               className="flex gap-3 rounded-2xl bg-[#1e1f23] p-3.5"
             >
               <span
@@ -1502,24 +1499,19 @@ function QuestionsTab({
           ))}
         </AnimatePresence>
       </ol>
-      <AnimatePresence>
-        {removed && (
-          <motion.div
-            role="status"
-            initial={{ y: 8 }}
-            animate={{ y: 0 }}
-            exit={{ opacity: 0, transition: { duration: 0.15 } }}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#2a2b2f] py-2 pl-4 pr-2 text-sm text-[#d4d6db]"
-          >
-            <span>
-              Question removed. It won’t be sent, and the plan stops waiting on {removed.q.from === "Not mentioned" ? "that topic" : "it"}.
-            </span>
-            <button onClick={undo} className="min-h-9 rounded-full bg-lime px-4 font-semibold text-ink">
-              Undo
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {removed && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#2a2b2f] py-2 pl-4 pr-2 text-sm text-[#d4d6db]"
+        >
+          <span>
+            Question removed. It won’t be sent, and the plan stops waiting on {removed.q.from === "Not mentioned" ? "that topic" : "it"}.
+          </span>
+          <button onClick={undo} className="min-h-9 rounded-full bg-lime px-4 font-semibold text-ink">
+            Undo
+          </button>
+        </div>
+      )}
     </section>
   );
 }

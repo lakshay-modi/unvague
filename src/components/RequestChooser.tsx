@@ -32,7 +32,7 @@ export function RequestChooser({
           {clash
             ? `They give different ${clash}. Read as one, the brief would keep only one of each. `
             : "Read as one, their details would mix in a single brief. "}
-          Pick the one to review now. Come back here afterwards to review the other.
+          Pick the one to review now. {parts.length > 2 ? "The others are" : "The other is"} saved to your drafts on the home page, ready when you are.
         </p>
       </div>
       <ul className="grid gap-4 sm:grid-cols-2">

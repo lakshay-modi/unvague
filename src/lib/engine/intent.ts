@@ -79,7 +79,7 @@ export function notARequest(text: string): string | null {
     return "That looks like placeholder text (lorem ipsum), not a client’s request. Paste what the client actually wrote, for example: “Need a website for my café by 20 December, budget ₹20,000.”";
   }
   if (nonsense) {
-    return "That doesn’t read like a request yet: there are no words to work with. Paste what the client asked for, for example: “Need a website for my café by 20 December, budget ₹20,000.”";
+    return "This doesn’t look like a client’s message: most of it isn’t real words. Paste what the client actually wrote, for example: “Need a website for my café by 20 December, budget ₹20,000.”";
   }
   return null;
 }
