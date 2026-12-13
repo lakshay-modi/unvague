@@ -43,6 +43,19 @@ function firstMatch(sources: SourceDoc[], re: RegExp): Receipt | null {
 
 const textOf = (sources: SourceDoc[], r: Receipt) => sources.find((d) => d.id === r.sourceId)?.text ?? "";
 
+/** The sentence (or line) around a span. */
+function sentenceAt(text: string, start: number, end: number): string {
+  const from = Math.max(...[".", "!", "?", "\n"].map((c) => text.lastIndexOf(c, start - 1))) + 1;
+  const ends = [".", "!", "?", "\n"].map((c) => text.indexOf(c, end)).filter((i) => i >= 0);
+  return text.slice(from, ends.length ? Math.min(...ends) : text.length);
+}
+
+/** A line about paying the freelancer ("advance on UPI", "UPI: name@okaxis"), not about customers paying online. */
+export function paysTheFreelancer(sentence: string): boolean {
+  if (/\b(?:online payments?|accept (?:online )?payments?|customers? (?:can |should |will )?pay|payment gateway|pay online|checkout|razorpay|stripe)\b/i.test(sentence)) return false;
+  return /\bupi\b|@[a-z]{2,}\b|\b(?:advance|gpay|google pay|phonepe|paytm|bank transfer|neft|imps|pay you|payment to you|your payment|invoice)\b/i.test(sentence);
+}
+
 function allMatches(sources: SourceDoc[], re: RegExp): Receipt[] {
   const out: Receipt[] = [];
   for (const doc of sources) {
@@ -119,7 +132,8 @@ export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate =
 
   const seenFeatures = new Set<string>();
   for (const f of FEATURE_TERMS) {
-    const r = firstMatch(sources, f.pattern);
+    // "Advance on UPI", "Payment: UPI name@okaxis" is how the client pays you, not a feature to build.
+    const r = allMatches(sources, f.pattern).find((m) => !(f.title === "Payments" && paysTheFreelancer(sentenceAt(textOf(sources, m), m.start, m.end)))) ?? null;
     if (r && !seenFeatures.has(f.title)) {
       seenFeatures.add(f.title);
       items.push(item("confirmed", "features", `Feature: ${f.title}`, r));

@@ -315,6 +315,24 @@ export function buildAnalysis(
     if (r && handedOver.some((q) => q.sourceId === r.sourceId && q.start <= r.start && q.end >= r.end)) items.splice(items.indexOf(i), 1);
   }
 
+  // A phone number, email or UPI ID never shows in a quote, and a UPI line is how the client pays
+  // you, never a feature: the quote stops before the contact, or the point goes.
+  for (const i of [...items]) {
+    const r = i.receipt;
+    if (!r) continue;
+    const hit = contacts.filter((c) => c.receipt.sourceId === r.sourceId && c.receipt.start < r.end && r.start < c.receipt.end);
+    if (!hit.length && !(i.decisionKey === "features" && /\bupi\b/i.test(r.quote))) continue;
+    if (i.decisionKey === "features" && (hit.some((c) => c.kind === "upi") || /\bupi\b/i.test(r.quote))) {
+      items.splice(items.indexOf(i), 1);
+      continue;
+    }
+    const text = sources.find((d) => d.id === r.sourceId)?.text ?? "";
+    const cut = Math.min(...hit.map((c) => c.receipt.start));
+    const kept = text.slice(r.start, cut).replace(/(?:[\s:,.(-]*\b(?:on|via|to|at|upi|id|number|no|call|whatsapp|mail|email)\b)*[\s:,.(-]*$/i, "").trimEnd();
+    if (cut > r.start && /\p{L}{3,}/u.test(kept)) i.receipt = { ...r, quote: kept, end: r.start + kept.length };
+    else items.splice(items.indexOf(i), 1);
+  }
+
   // What the client already said settles it: colours or a reference settle the look, pages counted
   // or named settle the size, so the AI's taste-word or "simple" questions about them go.
   const lookSettled = items.some((i) => i.status === "confirmed" && i.decisionKey === "style" && /^(?:Reference|Colours):/.test(i.title));
