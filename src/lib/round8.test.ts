@@ -525,3 +525,13 @@ describe("Hindi on Auto", () => {
     expect(route).not.toMatch(/form\.append\("prompt"|initial_prompt:/);
   });
 });
+
+describe("AI answers plan nothing of their own", async () => {
+  const { fitAiReply } = await import("./reply");
+  it("an answer listing pages nobody wrote falls back to the template's line", () => {
+    const input = { style: "whatsapp" as const, lang: "hinglish" as const, confirmed: [], questions: ["Kaun kaun se pages chahiye?"], plan: [{ topic: "", blocker: true, fallback: "Agar pakka nahi hai, toh main 5 pages plan karunga: Home, About, Services, Gallery aur Contact." }], clientAsks: ["Aap hi bata do kitne pages chahiye."], goal: "Website for Rang Mahal" };
+    const base = { subject: "", opening: "Thoda detail chahiye.", nextStep: "Jawab milte hi brief bhej dunga.", goalLine: "", questions: ["Kaun kaun se pages chahiye?"], defaults: [""] };
+    expect(fitAiReply(input, { ...base, answers: ["Main 5 pages ka plan rakhta hoon: Home, About, Gallery, WhatsApp Order, Contact."] }).answers).toBeUndefined();
+    expect(fitAiReply(input, { ...base, answers: ["Main upar wale 5 pages se shuru karunga, aap badal sakte hain."] }).answers).toHaveLength(1);
+  });
+});
