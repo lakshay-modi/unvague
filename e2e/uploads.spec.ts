@@ -157,4 +157,25 @@ test.describe("voice notes", () => {
     await page.locator('input[type="file"]').setInputFiles({ name: "note.m4a", mimeType: "audio/mp4", buffer: Buffer.from("x") });
     await expect(page.getByText(/Type or paste the message instead/)).toBeVisible({ timeout: 15_000 });
   });
+
+  test("a voice note that couldn't be understood offers Retry and Try Hindi, and Try Hindi reads it as Hindi", async ({ page }) => {
+    const langs: string[] = [];
+    await page.route("**/api/transcribe", async (route) => {
+      const lang = /name="language"\r\n\r\n(\w+)/.exec(route.request().postDataBuffer()?.toString("latin1") ?? "")?.[1] ?? "?";
+      langs.push(lang);
+      if (lang !== "hi")
+        return route.fulfill({ status: 422, json: { error: "unclear", message: "I couldn’t understand that clearly, so nothing was written down. Try again, or choose Hindi if it was in Hindi." } });
+      return route.fulfill({ json: { text: "मुझे अपनी बेकरी के लिए एक लोगो चाहिए।", duration: 3, language: "hi", segments: [{ start: 0, end: 3, text: "मुझे अपनी बेकरी के लिए एक लोगो चाहिए।" }], words: [], provider: "mock" } });
+    });
+    await page.goto("/");
+    await page.locator("html[data-view]").waitFor({ state: "attached", timeout: 30_000 });
+    await page.locator('input[type="file"]').setInputFiles({ name: "note.m4a", mimeType: "audio/mp4", buffer: Buffer.from("x") });
+    await expect(page.getByText("I couldn’t understand that clearly", { exact: false })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: "Retry" }).click();
+    await expect(page.getByText("I couldn’t understand that clearly", { exact: false })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: "Try Hindi" }).click();
+    await expect(page.getByText("transcribed")).toBeVisible({ timeout: 15_000 });
+    expect(langs).toEqual(["auto", "auto", "hi"]);
+    await expect(page.getByRole("button", { name: "Review request" })).toBeEnabled();
+  });
 });
