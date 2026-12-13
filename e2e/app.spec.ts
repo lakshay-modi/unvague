@@ -280,13 +280,13 @@ test.describe("dark theme", () => {
     await page.goto("/how");
     await expect(page.locator("html")).toHaveClass(/dark/);
     await expectNoSeriousA11yIssues(page);
-    await page.getByRole("button", { name: "Dark theme" }).click();
+    await page.getByRole("button", { name: "Switch to light theme" }).click();
     await expect(page.locator("html")).not.toHaveClass(/dark/);
   });
 
   test("toggle switches theme and remembers it", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Dark theme" }).click();
+    await page.getByRole("button", { name: "Switch to light theme" }).click();
     await expect(page.locator("html")).not.toHaveClass(/dark/);
     await page
       .evaluate(() => localStorage.getItem("unvague-theme"))

@@ -32,9 +32,9 @@ export function ThemeToggle() {
     <button
       type="button"
       onClick={toggle}
-      aria-label="Dark theme"
-      aria-pressed={dark ?? undefined}
-      title="Switch light / dark theme"
+      // Says what pressing it does in the current theme. Before JS knows, the theme is dark (the default).
+      aria-label={dark === false ? "Switch to dark theme" : "Switch to light theme"}
+      title={dark === false ? "Switch to dark theme" : "Switch to light theme"}
       className="relative flex h-10 w-[72px] shrink-0 items-center rounded-full border border-line bg-white p-1 transition-colors hover:border-ink"
     >
       <span
