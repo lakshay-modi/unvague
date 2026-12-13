@@ -970,3 +970,21 @@ test.describe("round 4 fixes", () => {
     await expect(page.getByText("broken.pdf")).toHaveCount(0);
   });
 });
+
+test.describe("round 5 fixes", () => {
+  test("a new visitor gets the dark theme from the very first frame, even with a light device setting", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light" });
+    // Recorded before the first paint: the theme class and the page colour the browser will draw.
+    await page.addInitScript(() => {
+      requestAnimationFrame(() => {
+        const html = document.documentElement;
+        (window as unknown as { firstFrame: unknown }).firstFrame = { dark: html.classList.contains("dark"), bg: getComputedStyle(html).backgroundColor };
+      });
+    });
+    await page.goto("/");
+    const first = await page.evaluate(() => (window as unknown as { firstFrame: { dark: boolean; bg: string } }).firstFrame);
+    expect(first.dark).toBe(true);
+    const [r, g, b] = first.bg.match(/\d+/g)!.map(Number);
+    expect(r + g + b).toBeLessThan(120);
+  });
+});
