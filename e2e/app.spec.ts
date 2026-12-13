@@ -1280,3 +1280,17 @@ test.describe("round 5 fixes", () => {
     await expect(last).toBeInViewport();
   });
 });
+
+test.describe("round 6 fixes", () => {
+  test("the same request as two files whose text differs by one character is attached once", async ({ page, isMobile }) => {
+    test.skip(isMobile, "covered on desktop");
+    await page.goto("/");
+    const text = "Hi, I need a website for my gym by 20 December. Budget Rs.25,000. Need membership booking online.";
+    await page.locator('input[type="file"]').setInputFiles([
+      { name: "request.txt", mimeType: "text/plain", buffer: Buffer.from(text) },
+      { name: "request-copy.txt", mimeType: "text/plain", buffer: Buffer.from(text.replace("membership", "rnembership")) },
+    ]);
+    await expect(page.getByText(/Almost the same text as “request(?:-copy)?\.txt”, so it was left out/)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("1/5")).toBeVisible();
+  });
+});
