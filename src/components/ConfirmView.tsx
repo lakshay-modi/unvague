@@ -31,7 +31,7 @@ export function ConfirmView({
         </h1>
         <p className="mt-2 max-w-2xl text-ink-2">
           Reading screenshots, scans and voice notes can make mistakes. Fix
-          anything that looks wrong: every receipt will be checked against this
+          anything that looks wrong: every quote will be checked against this
           text.
         </p>
       </div>
