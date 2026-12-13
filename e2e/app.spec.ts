@@ -1163,4 +1163,52 @@ test.describe("round 5 fixes", () => {
     expect(hints.length).toBeGreaterThan(0);
     for (const h of hints) expect(questions).toContain(h.replace(/^Ask: /, "").trim());
   });
+
+  test("the opening screen never covers the request box, skips direct links and plays once per visit", async ({ browser, isMobile }) => {
+    test.skip(isMobile, "screen sizes are set one by one below");
+    const playedAtStart = () => {
+      const w = window as unknown as { introAtStart?: boolean };
+      const obs = new MutationObserver(() => {
+        if (!document.body) return;
+        w.introAtStart = !document.documentElement.classList.contains("no-intro");
+        obs.disconnect();
+      });
+      obs.observe(document, { childList: true, subtree: true });
+    };
+    const visit = async (size: { width: number; height: number }, url = "/") => {
+      const context = await browser.newContext({ viewport: size });
+      const page = await context.newPage();
+      await page.addInitScript(playedAtStart);
+      await page.goto(url);
+      await page.locator(".glow-ring").waitFor({ state: "attached" });
+      const played = await page.evaluate(() => (window as unknown as { introAtStart?: boolean }).introAtStart);
+      const boxTop = await page.evaluate(() => document.querySelector(".glow-ring")!.getBoundingClientRect().top);
+      return { context, page, played, boxOnFirstScreen: boxTop < size.height };
+    };
+    // Laptop, big monitor, tablet, phone: wherever the box is on the first screen, it doesn't play.
+    let playedSomewhere = false;
+    for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1000 }, { width: 1024, height: 1250 }, { width: 390, height: 664 }, { width: 768, height: 1400 }]) {
+      const { context, played, boxOnFirstScreen } = await visit(size);
+      expect(played && boxOnFirstScreen, `${size.width}x${size.height}`).toBe(false);
+      playedSomewhere ||= !!played;
+      await context.close();
+    }
+    expect(playedSomewhere).toBe(true);
+
+    // A direct link to the request box: no opening screen.
+    const direct = await visit({ width: 1280, height: 720 }, "/#req");
+    expect(direct.played).toBe(false);
+    await direct.context.close();
+
+    // Once per visit: a second tab doesn't replay it; a key press ends it at once.
+    const first = await visit({ width: 1280, height: 720 });
+    expect(first.played).toBe(true);
+    await first.page.keyboard.press("Shift");
+    expect(await first.page.evaluate(() => document.documentElement.classList.contains("no-intro"))).toBe(true);
+    const tab = await first.context.newPage();
+    await tab.addInitScript(playedAtStart);
+    await tab.goto("/");
+    expect(await tab.evaluate(() => (window as unknown as { introAtStart?: boolean }).introAtStart)).toBe(false);
+    await first.context.close();
+  });
 });
