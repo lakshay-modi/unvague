@@ -19,7 +19,7 @@ import {
   saveDraft,
   type Draft,
 } from "@/lib/drafts";
-import { extractFile, kindOf, MAX_FILES } from "@/lib/extract";
+import { extractFile, kindOf, MAX_FILES, type SpokenLanguage } from "@/lib/extract";
 import { nearSame } from "@/lib/similar";
 import { Header } from "./Header";
 import { InputView, type FileEntry } from "./InputView";
@@ -163,6 +163,63 @@ export default function App() {
     window.scrollTo({ top: 0 });
   }, []);
 
+  // Each picked file, so a voice note that couldn't be understood can be tried again.
+  const picked = useRef(new Map<string, File>());
+  const readFile = useCallback((file: File, id: string, language: SpokenLanguage) => {
+    picked.current.set(id, file);
+    extractFile(
+      file,
+      id,
+          (message) =>
+            setFiles((fs) =>
+              fs.map((f) => (f.id === id ? { ...f, message } : f)),
+            ),
+      language,
+        )
+          .then((source) =>
+            setFiles((fs) => {
+              // Two files with the same text (a PDF and its screenshot, a PNG and a JPG whose text reader
+              // got a letter different): keep one, say why, so the request isn't counted twice.
+              const same = fs.find((f) => f.id !== id && f.status === "ready" && f.source && nearSame(f.source.text, source.text));
+              const exact = same && flat(same.source!.text) === flat(source.text);
+              return fs.map((f) =>
+                f.id !== id
+                  ? f
+                  : same
+                    ? { ...f, status: "error", message: `${exact ? "Same text" : "Almost the same text"} as “${same.name}”, so it was left out.` }
+                    : { ...f, status: "ready", source, message: undefined },
+              );
+            }),
+          )
+          .catch((e: unknown) =>
+            setFiles((fs) =>
+              fs.map((f) =>
+                f.id === id
+                  ? {
+                      ...f,
+                      status: "error",
+                      message:
+                        e instanceof Error
+                          ? e.message
+                          : "Could not read this file",
+                    }
+                  : f,
+              ),
+            ),
+          );
+  }, []);
+
+  /** Reads a voice note again, in the language given ("Try Hindi"), after it couldn't be understood. */
+  const retryFile = useCallback(
+    (id: string, language: SpokenLanguage) => {
+      const file = picked.current.get(id);
+      if (!file) return;
+      setFiles((fs) => fs.map((f) => (f.id === id ? { ...f, status: "reading", message: "Reading…", triedIn: language } : f)));
+      readFile(file, id, language);
+    },
+    [readFile],
+  );
+
   const addFiles = useCallback(
     (incoming: File[]) => {
       setError(undefined);
@@ -196,46 +253,7 @@ export default function App() {
             sig: sigOf(file),
           },
         ]);
-        extractFile(
-          file,
-          id,
-          (message) =>
-            setFiles((fs) =>
-              fs.map((f) => (f.id === id ? { ...f, message } : f)),
-            ),
-          readSpoken(),
-        )
-          .then((source) =>
-            setFiles((fs) => {
-              // Two files with the same text (a PDF and its screenshot, a PNG and a JPG whose text reader
-              // got a letter different): keep one, say why, so the request isn't counted twice.
-              const same = fs.find((f) => f.id !== id && f.status === "ready" && f.source && nearSame(f.source.text, source.text));
-              const exact = same && flat(same.source!.text) === flat(source.text);
-              return fs.map((f) =>
-                f.id !== id
-                  ? f
-                  : same
-                    ? { ...f, status: "error", message: `${exact ? "Same text" : "Almost the same text"} as “${same.name}”, so it was left out.` }
-                    : { ...f, status: "ready", source, message: undefined },
-              );
-            }),
-          )
-          .catch((e: unknown) =>
-            setFiles((fs) =>
-              fs.map((f) =>
-                f.id === id
-                  ? {
-                      ...f,
-                      status: "error",
-                      message:
-                        e instanceof Error
-                          ? e.message
-                          : "Could not read this file",
-                    }
-                  : f,
-              ),
-            ),
-          );
+        readFile(file, id, readSpoken());
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- setError only reads the current text
@@ -516,6 +534,7 @@ export default function App() {
             }}
             files={files}
             onAddFiles={addFiles}
+            onRetryFile={retryFile}
             onRemoveFile={(id) =>
               setFiles((fs) => fs.filter((f) => f.id !== id))
             }

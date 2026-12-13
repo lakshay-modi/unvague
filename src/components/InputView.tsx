@@ -17,7 +17,8 @@ import { ACCEPT, MAX_FILES } from "@/lib/extract";
 import { cleanWhatsApp } from "@/lib/whatsapp";
 import { Hero, HeroBackdrop } from "./Hero";
 import { Intro } from "./Intro";
-import { Recorder, SpokenLanguagePicker } from "./Recorder";
+import { readSpoken, Recorder, SpokenLanguagePicker } from "./Recorder";
+import type { SpokenLanguage } from "@/lib/extract";
 import { EXAMPLES as SAMPLES } from "@/lib/examples";
 import type { SourceDoc, SourceKind } from "@/lib/engine/types";
 import {
@@ -43,6 +44,8 @@ export interface FileEntry {
   source?: SourceDoc;
   /** Name, size and date, to spot the same file picked twice. */
   sig?: string;
+  /** The language a voice note was last read in, when the user chose it with Retry or Try Hindi. */
+  triedIn?: SpokenLanguage;
 }
 
 export const MAX_TEXT = 6000;
@@ -55,6 +58,8 @@ export function InputView(props: {
   files: FileEntry[];
   onAddFiles: (files: File[]) => void;
   onRemoveFile: (id: string) => void;
+  /** Reads a voice note again, in the language given. */
+  onRetryFile?: (id: string, language: SpokenLanguage) => void;
   onSubmit: (textOverride?: string) => void;
   drafts: Draft[];
   /** False until saved drafts have been read: nothing shows in their place before then. */
@@ -333,7 +338,7 @@ export function InputView(props: {
                         className="absolute inset-y-0 left-0 w-1/3 animate-pulse bg-lime/40"
                       />
                     )}
-                    <span className="relative flex items-center gap-2">
+                    <span className="relative flex flex-wrap items-center gap-2">
                       {f.kind === "image" ? (
                         <ImageIcon className="h-4 w-4 shrink-0" />
                       ) : f.kind === "audio" ? (
@@ -355,6 +360,19 @@ export function InputView(props: {
                       </span>
                       {f.status === "ready" && (
                         <CheckIcon className="h-3.5 w-3.5 text-ok" />
+                      )}
+                      {/* A voice note that couldn't be understood: try again, or as Hindi. */}
+                      {f.status === "error" && f.kind === "audio" && props.onRetryFile && (
+                        <span className="flex gap-1">
+                          <button type="button" onClick={() => props.onRetryFile!(f.id, f.triedIn ?? readSpoken())} className="min-h-8 rounded-full border border-current px-3 text-xs font-semibold">
+                            Retry
+                          </button>
+                          {(f.triedIn ?? readSpoken()) !== "hi" && (
+                            <button type="button" onClick={() => props.onRetryFile!(f.id, "hi")} className="min-h-8 rounded-full border border-current px-3 text-xs font-semibold">
+                              Try Hindi
+                            </button>
+                          )}
+                        </span>
                       )}
                     </span>
                     <button
