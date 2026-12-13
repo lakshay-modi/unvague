@@ -1,0 +1,107 @@
+/** Quick check / Full brief: which extra checks fit, how each is marked, and that Go deeper reuses the Quick check. */
+import { describe, expect, it } from "vitest";
+import { withDeepQuestions } from "../components/FullBrief";
+import { buildAnalysis } from "./engine/analyze";
+import { buildDeep, deeperContext, deepChecksFor, type AiDeepCheck } from "./engine/deep";
+import type { SourceDoc } from "./engine/types";
+import { templateReply } from "./reply";
+
+const src = (text: string): SourceDoc[] => [{ id: "typed", name: "Typed message", kind: "text", text }];
+const ref = new Date(2026, 11, 13);
+const GYM = "Hi, I need a website for my gym by 20 December. Budget Rs.25,000. Need membership booking online.";
+const LOGO = "My sister runs a small bakery and needs a logo. Budget about ₹8,000. Can you also suggest colours?";
+const ids = (type: Parameters<typeof deepChecksFor>[0], text: string) => deepChecksFor(type, src(text)).map((d) => d.id);
+
+describe("only the extra checks that fit the request", () => {
+  it("a logo is never asked about hosting, pages, integrations, upkeep or legal pages", () => {
+    const logo = ids("branding", LOGO);
+    expect(logo).toEqual(["goal", "audience", "brand-style"]);
+  });
+
+  it("a gym site gets class timings and membership plans", () => {
+    const gym = ids("website", GYM);
+    expect(gym).toEqual(expect.arrayContaining(["goal", "audience", "features-list", "logo-assets", "brand-style", "languages", "integrations", "maintenance", "legal", "gym-timings", "gym-plans"]));
+    expect(gym).not.toContain("food-menu");
+  });
+
+  it("a bakery site gets its menu and orders, not gym checks", () => {
+    const bakery = ids("website", "Need a website for my bakery Sweet Crumbs by 20 December, budget 20000.");
+    expect(bakery).toEqual(expect.arrayContaining(["food-menu", "food-orders"]));
+    expect(bakery.some((i) => i.startsWith("gym-"))).toBe(false);
+  });
+
+  it("pages, domain and hosting, and approvals are never extra checks: the Quick check has them", () => {
+    for (const type of ["website", "mobile_app", "branding", "content", "other"] as const)
+      expect(ids(type, GYM).filter((i) => /pages|domain|hosting|approv/.test(i))).toEqual([]);
+  });
+});
+
+describe("each check is found, assumed or asked", () => {
+  const a = buildAnalysis(src(GYM), null, {}, undefined, ref);
+  const deep = buildDeep(a, src(GYM), null, "AI unavailable.", 0);
+  const by = (id: string) => deep.checks.find((c) => c.id === id)!;
+
+  it("found carries the client's own words", () => {
+    const logo = buildDeep(buildAnalysis(src(LOGO), null, {}, undefined, ref), src(LOGO), null, undefined, 0);
+    const colours = logo.checks.find((c) => c.id === "brand-style")!;
+    expect(colours.status).toBe("found");
+    expect(colours.receipt!.quote).toBe("colours");
+  });
+
+  it("a safe default is assumed and said; the rest is asked", () => {
+    expect(by("languages")).toMatchObject({ status: "assumed", note: "English only." });
+    expect(by("gym-timings").status).toBe("ask");
+    expect(by("gym-timings").question).toMatch(/class timings/);
+    // Booking is named, so the legal check is asked rather than assumed away.
+    expect(by("legal").status).toBe("ask");
+    // Features already named aren't asked about again.
+    expect(by("features-list").question).not.toMatch(/online booking/);
+  });
+
+  it("every Ask the client item reaches the reply, numbered after the Quick check", () => {
+    const questions = withDeepQuestions({ analysis: a, questions: a.questions }, deep);
+    const asks = deep.checks.filter((c) => c.status === "ask");
+    expect(questions).toHaveLength(a.questions.length + asks.length);
+    expect(questions.slice(a.questions.length).map((q) => q.n)).toEqual(asks.map((_, k) => a.questions.length + k + 1));
+    const reply = templateReply({ style: "email", lang: "english", confirmed: [], questions: questions.map((q) => q.text) });
+    for (const c of asks) expect(reply.text).toContain(c.question!);
+  });
+});
+
+describe("Go deeper reuses the Quick check", () => {
+  const a = buildAnalysis(src(GYM), null, {}, undefined, ref);
+
+  it("sends the Quick check's results as context and asks only for the new checks", () => {
+    const defs = deepChecksFor(a.projectType, src(GYM));
+    const body = deeperContext(a, [{ label: "Deadline", value: "By Sun, 20 Dec 2026" }], defs);
+    expect(body.quick.confirmed).toEqual([{ label: "Deadline", value: "By Sun, 20 Dec 2026" }]);
+    expect(body.quick.asked).toEqual(a.questions.map((q) => q.text));
+    expect(body.checks.map((c) => c.id)).toEqual(defs.map((d) => d.id));
+    // Nothing of the Quick check's own checklist is asked for again.
+    expect(body.checks.map((c) => c.id)).not.toEqual(expect.arrayContaining(["deadline", "budget", "scope", "features"]));
+  });
+
+  it("the Quick check's questions are kept as edited; removed ones stay removed", () => {
+    const edited = a.questions.slice(1).map((q, k) => (k === 0 ? { ...q, text: "My own wording?" } : q));
+    const deep = buildDeep(a, src(GYM), null, undefined, 0);
+    const out = withDeepQuestions({ analysis: a, questions: edited }, deep);
+    expect(out.slice(0, edited.length)).toEqual(edited);
+    // Going deeper twice doesn't add the extra questions twice.
+    expect(withDeepQuestions({ analysis: a, questions: out }, deep)).toEqual(out);
+  });
+
+  it("an AI quote that isn't in the request is never used as found", () => {
+    const ai: AiDeepCheck[] = [
+      { id: "gym-timings", status: "found", quote: "open 6am to 10pm", note: "Open 6am to 10pm", question: "" },
+      { id: "goal", status: "found", quote: "membership booking online", note: "Members book online", question: "" },
+      { id: "audience", status: "ask", quote: "", note: "", question: "Is the site mainly for new members or for regulars?" },
+    ];
+    const deep = buildDeep(a, src(GYM), ai, undefined, 0);
+    const by = (id: string) => deep.checks.find((c) => c.id === id)!;
+    expect(by("gym-timings").status).toBe("ask");
+    expect(by("goal")).toMatchObject({ status: "found", origin: "ai" });
+    expect(by("goal").receipt!.quote).toBe("membership booking online");
+    // Rules settle audience with a safe default for a site, so the AI's question isn't needed.
+    expect(by("audience").status).toBe("assumed");
+  });
+});
