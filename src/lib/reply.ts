@@ -426,6 +426,10 @@ export function fitAiReply(input: ReplyInput, ai: AiReply): AiReply {
   if (ai.defaults) out.defaults = Array.from({ length: n }, (_, i) => (fallbacks[i] ? (ai.defaults![i] ?? "").trim() : ""));
   const asks = input.clientAsks ?? [];
   if (ai.answers && ai.answers.length !== asks.length) out.answers = undefined;
+  // An answer that names things nobody wrote ("Home, About, WhatsApp Order") is the AI planning for
+  // the client: the template's line answers instead.
+  const known = [...input.confirmed, ...input.questions, ...asks, ...fallbacks, input.goal ?? "", input.clientBusiness ?? "", input.clientName ?? ""].join("\n").toLowerCase();
+  if (out.answers?.some((a) => (a.match(/(?<=\S\s+)\p{Lu}[\p{L}]+/gu) ?? []).some((w) => !known.includes(w.toLowerCase())))) out.answers = undefined;
   if (input.lang === "hinglish" && ai.questions.length === n) out.questions = ai.questions.map((q, i) => (isHinglish(q) ? q : input.questions[i]));
   if (input.lang === "hinglish") {
     // An English opening or closing in a Hinglish reply becomes code's own Hinglish line.

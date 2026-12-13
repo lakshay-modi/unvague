@@ -41,7 +41,7 @@ Rules you must follow:
 - goalLine: restate the client's goal in one natural line, from the goal and confirmed points only, e.g. "You'd like a website for Sattva Yoga where students can book classes online."
 - questions: the SAME questions you are given, in the SAME order and the SAME number. Reword each one naturally for the tone and language. Never add, drop, merge or answer a question. No numbering.
 - defaults: only where a default is given for that question; reword it as a friendly offer ("If you're not sure, I'll plan for 5 pages: ..."). Empty string where none is given. Never invent a default.
-- answers: one per client ask, answering it helpfully without promising a price, date or number.
+- answers: one per client ask, answering it helpfully without promising a price, date or number, and without listing pages, features or items of your own (point to the default above instead).
 - Never add a price, amount, date, day, deadline, festival, number or deliverable that is not already in the goal, confirmed points, questions or defaults. Never promise anything.
 - Never say the client confirmed, agreed or decided anything: they only sent a message. Write "you mentioned", never "you confirmed".
 - tone "friendly": warm and natural, like a real person; WhatsApp may use at most one emoji. tone "formal": polite, complete sentences, no emoji. tone "short": as few words as possible, no small talk.
