@@ -1571,17 +1571,12 @@ function QuestionsTab({
   questions: Question[];
   onQuestions: (q: Question[]) => void;
 }) {
-  // The last question removed, and where it was, so one tap puts it back.
+  // The last question removed, and where it was, so one tap puts it back. It stays until dismissed
+  // (or another is removed, or the step is left): a timer took it away while people were reading.
   const [removed, setRemoved] = useState<{ q: Question; at: number } | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
-  }, []);
   const remove = (q: Question, at: number) => {
     onQuestions(questions.filter((x) => x.id !== q.id));
     setRemoved({ q, at });
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setRemoved(null), 8000);
   };
   const undo = () => {
     if (!removed) return;
@@ -1669,9 +1664,14 @@ function QuestionsTab({
           <span>
             Question removed. It won’t be sent, and the plan stops waiting on {removed.q.from === "Not mentioned" ? "that topic" : "it"}.
           </span>
-          <button onClick={undo} className="min-h-9 rounded-full bg-lime px-4 font-semibold text-ink">
-            Undo
-          </button>
+          <span className="flex items-center gap-1">
+            <button onClick={undo} className="min-h-9 rounded-full bg-lime px-4 font-semibold text-ink">
+              Undo
+            </button>
+            <button onClick={() => setRemoved(null)} aria-label="Dismiss" className="grid h-9 w-9 place-items-center rounded-full text-[#d4d6db] hover:bg-white/10">
+              <XIcon className="h-4 w-4" />
+            </button>
+          </span>
         </div>
       )}
     </section>
