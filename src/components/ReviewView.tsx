@@ -689,6 +689,8 @@ function NextStep({
         {STEPS.map((label, k) => {
           // Ticked: opened and left. The step you're on is ticked too once every step has been opened.
           const done = k === step ? STEPS.every((_, j) => seen.includes(j)) : seen.includes(k);
+          // Jumped past without opening: not ticked (it wasn't looked at), but marked so it doesn't look untouched.
+          const skipped = !done && k < step && !seen.includes(k);
           return (
           <li key={label} className="flex min-w-0 items-center gap-2">
             <button
@@ -700,15 +702,20 @@ function NextStep({
               aria-current={k === step ? "step" : undefined}
               aria-label={`Go to ${label}`}
               data-done={done || undefined}
+              data-skipped={skipped || undefined}
+              title={skipped ? `${label}: skipped` : undefined}
               className={`flex min-h-9 w-full items-center justify-center gap-1.5 rounded-full px-2.5 py-1 transition-colors sm:w-auto sm:px-3 ${
                 done || k === step
                   ? "bg-ink text-white hover:bg-ink/85"
-                  : "bg-paper text-ink-2 hover:bg-line"
+                  : skipped
+                    ? "border border-dashed border-warn bg-warn-bg text-warn hover:bg-line"
+                    : "bg-paper text-ink-2 hover:bg-line"
               } ${k === step ? "ring-2 ring-lime ring-offset-2" : ""}`}
             >
-              <span className={done || k === step ? "text-lime" : ""}>{done ? "✓" : k + 1}</span>
+              <span className={done || k === step ? "text-lime" : ""}>{done ? "✓" : skipped ? "–" : k + 1}</span>
               {label}
             </button>
+            {skipped && <span className="sr-only">(skipped)</span>}
             {k < STEPS.length - 1 && (
               <span
                 aria-hidden
@@ -719,6 +726,14 @@ function NextStep({
           );
         })}
       </ol>
+      {step === 2 && !seen.includes(1) && (
+        <p className="-mt-2 text-[13px] text-ink-2">
+          You skipped the brief. It lists what the client confirmed, and the email recaps it.{" "}
+          <button type="button" onClick={() => { onGo(1); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="font-semibold text-ink underline underline-offset-2">
+            Check the brief
+          </button>
+        </p>
+      )}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 className="font-display text-2xl font-bold tracking-tight">
