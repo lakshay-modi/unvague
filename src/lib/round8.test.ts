@@ -424,3 +424,43 @@ describe("polish", async () => {
     expect(fixOcrText("| need a website. | want it by Diwali.\nPrice | 20000")).toBe("I need a website. I want it by Diwali.\nPrice | 20000");
   });
 });
+
+describe("live-found: fresh requests from the hackathon check", async () => {
+  const { buildAnalysis } = await import("./engine/analyze");
+  const { titleOf } = await import("./engine/requests");
+  const { resolveDeadline } = await import("./engine/values");
+  const { fitAiReply, checkAiReply } = await import("./reply");
+  const ref = new Date(2026, 11, 14);
+  const src = (text: string) => [{ id: "typed", name: "t", kind: "text" as const, text }];
+
+  it("“Before Diwali, actually make it before Navratri” uses Navratri, marked updated", () => {
+    expect(resolveDeadline("Before Diwali, actually make it before Navratri.", ref)?.label).toMatch(/^Updated by client: .*Navratri/);
+  });
+
+  it("a request with no job named is titled by who it is from", () => {
+    expect(titleOf(src("Hi! We're a wedding planning studio, Vows & Petals. Couples should be able to see past weddings."))).toMatch(/^Request (?:for|from) Vows & Petals$/);
+  });
+
+  it("“Aap hi bata do kitne pages” is the client's ask, never a what-do-you-mean question", () => {
+    const text = "Namaste, main Pooja. Meri boutique hai Rang Mahal. Ek website chahiye. Aap hi bata do kitne pages chahiye.";
+    const a = buildAnalysis(src(text), { projectType: "website", items: [{ status: "unclear", decisionKey: "scope", title: "Pages", quote: "kitne pages", why: "", question: "" }], tensions: [] }, {}, undefined, ref);
+    expect(a.clientAsks?.map((r) => r.quote)).toEqual(["Aap hi bata do kitne pages chahiye."]);
+    expect(a.questions.some((q) => /kitne pages/.test(q.text))).toBe(false);
+  });
+
+  it("“simple website” and “book a slot” are not a conflict", () => {
+    const text = "Need a simple website for my salon. Clients should be able to book a slot online.";
+    const a = buildAnalysis(src(text), { projectType: "website", items: [], tensions: [{ quoteA: "simple website", quoteB: "book a slot online", why: "", question: "Minimal or detailed?" }] }, {}, undefined, ref);
+    expect(a.tensions).toEqual([]);
+  });
+
+  it("an AI draft that slips only on defaults, answers or one English line is fitted, not thrown away", () => {
+    const input = { style: "whatsapp" as const, lang: "hinglish" as const, confirmed: [], questions: ["Text aur photos aap denge?", "Kya aapke paas logo hai?"], plan: [{ topic: "Content", blocker: false, fallback: "Agar abhi ready nahi hain, toh main placeholder se shuru karunga." }, { topic: "", blocker: false }], clientAsks: [], goal: "Website for Rang Mahal" };
+    const ai = { subject: "", opening: "Thoda aur details chahiye.", nextStep: "Jawab milte hi brief bhej dunga.", goalLine: "Aapko website chahiye.", questions: ["Text aur photos aap denge?", "Do you have a logo?"], defaults: ["Agar abhi ready nahi hain, toh main placeholder se shuru karunga.", "I will design a logo for you."], answers: ["Sure"] };
+    expect(checkAiReply(input, ai).length).toBeGreaterThan(0);
+    const fitted = fitAiReply(input, ai);
+    expect(checkAiReply(input, fitted)).toEqual([]);
+    expect(fitted.questions[1]).toBe("Kya aapke paas logo hai?");
+    expect(fitted.defaults![1]).toBe("");
+  });
+});
