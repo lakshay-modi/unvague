@@ -285,3 +285,29 @@ describe("nothing made up", async () => {
     expect(deep.checks.find((c) => c.id === "legal")?.status).not.toBe("found");
   });
 });
+
+describe("fresh Hinglish and email requests", async () => {
+  const { buildAnalysis } = await import("./engine/analyze");
+  const { titleOf } = await import("./engine/requests");
+  const { replyPlan } = await import("./reply");
+  const ref = new Date(2026, 11, 14);
+  const src = (text: string) => [{ id: "typed", name: "t", kind: "text" as const, text }];
+  const ROHIT = "Bhai main Rohit, meri chai ki tapri hai Chai Adda. Ek simple website chahiye jisme menu aur location ho. Budget 12000 hai, 2 hafte mein chahiye. Aap hi colours suggest kar do.";
+
+  it("“you suggest” and a quote request are things the client asked, not questions back", () => {
+    const a = buildAnalysis(src(ROHIT), { projectType: "website", items: [{ status: "unclear", decisionKey: "features", title: "Menu", quote: "menu", why: "", question: "" }, { status: "unclear", decisionKey: "style", title: "Colours", quote: "Aap hi colours suggest kar do", why: "", question: "" }], tensions: [] }, {}, undefined, ref);
+    expect(a.clientAsks?.map((r) => r.quote)).toEqual(["Aap hi colours suggest kar do."]);
+    expect(a.questions.map((q) => q.text).join("\n")).not.toMatch(/mean by|matlab kya hai|“menu”|suggest kar do/);
+    const ca = buildAnalysis(src("Dear Sir, We require a one-page landing page. Kindly share your quote.\nRegards,\nR. Mehta"), null, {}, undefined, ref);
+    expect(ca.clientAsks?.map((r) => r.quote)).toEqual(["Kindly share your quote."]);
+  });
+
+  it("names the tapri, and offers defaults only under checklist questions", () => {
+    expect(titleOf(src(ROHIT))).toBe("Website for Chai Adda");
+    const a = buildAnalysis(src(ROHIT), null, {}, undefined, ref);
+    const plan = replyPlan(a.questions, a.projectType, "hinglish");
+    a.questions.forEach((q, i) => {
+      if (q.kind !== "missing") expect(plan[i].fallback).toBeUndefined();
+    });
+  });
+});
