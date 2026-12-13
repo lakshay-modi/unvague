@@ -232,20 +232,55 @@ function doubtful(s: Segment): boolean {
   return false;
 }
 
+/** Lowercase words and numbers, for comparing a transcript with text it may only be repeating. */
+const wordsOf = (t: string) => t.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+
+/**
+ * Whether a transcript only repeats a demo or sample line (the site's own example request, a
+ * sample project) instead of what was said. Whisper can echo text it has seen in its prompt; any
+ * transcript that is mostly made of such a line is refused, so demo text never becomes a request.
+ */
+export function echoesDemo(text: string, demo: readonly string[]): boolean {
+  const w = wordsOf(text);
+  if (!w.length) return false;
+  for (const line of demo) {
+    const d = wordsOf(line);
+    if (!d.length) continue;
+    const flatD = ` ${d.join(" ")} `;
+    if (w.length < 4) {
+      if (flatD.includes(` ${w.join(" ")} `)) return true;
+      continue;
+    }
+    // Share of the transcript's three-word runs that also occur in the demo line.
+    const grams = new Set(d.slice(0, -2).map((_, i) => d.slice(i, i + 3).join(" ")));
+    const runs = w.slice(0, -2).map((_, i) => w.slice(i, i + 3).join(" "));
+    if (runs.filter((g) => grams.has(g)).length / runs.length >= 0.7) return true;
+  }
+  return false;
+}
+
+/** Whisper's own average confidence over the speech it kept is too low to trust the words. */
+export function unclearSpeech(t: Transcript): boolean {
+  const scored = t.segments.filter((s) => typeof s.logprob === "number");
+  if (!scored.length) return false;
+  const span = (s: Segment) => Math.max(0.1, s.end - s.start);
+  const mean = scored.reduce((n, s) => n + s.logprob! * span(s), 0) / scored.reduce((n, s) => n + span(s), 0);
+  return mean < -1;
+}
+
 /**
  * Keeps only what was really heard. Drops stretches Whisper doubts, and returns null when
- * nothing real is left: the whole text is a stock subtitle line, or only repeats the hint.
- * Better to ask the user to type than to fill a brief with invented words.
+ * nothing real is left: the whole text is a stock subtitle line, or only repeats a demo line.
+ * Better to ask the user to try again than to fill a brief with invented words.
  */
-export function keepHeard(t: Transcript, hint: string): Transcript | null {
+export function keepHeard(t: Transcript, demo: readonly string[] | string = []): Transcript | null {
   const segments = t.segments.filter((s) => !doubtful(s));
   if (t.segments.length && segments.length === 0) return null;
   const text = t.segments.length ? segmentsToText(segments) : t.text.trim();
   const flat = norm(text);
   if (!flat) return null;
   if (STOCK_LINES.includes(flat)) return null;
-  // Every word is from the hint, in its order: an echo of the prompt, not the client.
-  if (norm(hint).includes(flat)) return null;
+  if (echoesDemo(text, typeof demo === "string" ? [demo] : demo)) return null;
   const keptWords = segments.length === t.segments.length ? t.words : t.words.filter((w) => segments.some((s) => w.start >= s.start - 0.05 && w.start <= s.end + 0.05));
   return { ...t, text, segments, words: keptWords };
 }

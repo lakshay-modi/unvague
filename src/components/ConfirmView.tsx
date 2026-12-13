@@ -55,7 +55,7 @@ export function ConfirmView({
               <VoicePlayer source={s} className="mb-2" />
               <p className="mb-2 text-sm text-ink-2">
                 Written out by a speech service
-                {s.language === "hi" ? " in Hindi" : s.language === "en" ? " in English" : ""}. Play
+                {s.language === "hi" ? " in Hindi" : s.language === "hi-en" ? " in Hindi, written in English letters" : s.language === "en" ? " in English" : ""}. Play
                 it back and fix any word it misheard. Wrong language? Go back,
                 set “Voice in” to Hindi or English, and attach it again.
               </p>

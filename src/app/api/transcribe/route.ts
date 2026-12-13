@@ -1,5 +1,8 @@
 import { clientIp, cloudflareOn, groqKey, rateLimited } from "@/lib/server/ratelimit";
-import { ARABIC_SCRIPT, isAudio, keepHeard, MAX_AUDIO_BYTES, readSegments, type Transcript } from "@/lib/transcript";
+import { DEMO_LINES } from "@/lib/demo-lines";
+import { DEVANAGARI } from "@/lib/romanize";
+import { romanise } from "@/lib/server/romanize";
+import { ARABIC_SCRIPT, isAudio, keepHeard, MAX_AUDIO_BYTES, readSegments, segmentsToText, unclearSpeech, type Transcript } from "@/lib/transcript";
 
 export const maxDuration = 60;
 
@@ -7,15 +10,11 @@ export const maxDuration = 60;
 type Lang = "auto" | "hi" | "en";
 type Attempt = { name: string; run: (file: File, lang: Lang) => Promise<Transcript> };
 
-/**
- * A short example of the expected speech nudges Whisper's spelling. In Hindi it shows
- * Devanagari with English words kept as people say them; otherwise plain English.
+/*
+ * No prompt is ever sent with the audio. An example sentence used to steer Whisper's spelling, and
+ * on unclear Hinglish it wrote that example back ("I need a website for my shop, before Diwali")
+ * instead of what was said. Whatever comes back is also checked against every demo line.
  */
-const HINTS: Record<Lang, string> = {
-  auto: "Hello, I need a website for my shop. Budget 15000, needed in 10 days, before Diwali.",
-  en: "Hello, I need a website for my shop. Budget 15000, needed in 10 days, before Diwali.",
-  hi: "नमस्ते, मुझे अपनी दुकान के लिए एक वेबसाइट चाहिए। बजट 15000 है, 10 दिन में चाहिए, दिवाली से पहले।",
-};
 
 function attempts(): Attempt[] {
   const list: Attempt[] = [];
@@ -38,7 +37,6 @@ function attempts(): Attempt[] {
           form.append("timestamp_granularities[]", "word");
           form.append("timestamp_granularities[]", "segment");
           form.append("temperature", "0");
-          form.append("prompt", HINTS[lang]);
           const res = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
             method: "POST",
             headers: { Authorization: `Bearer ${key}` },
@@ -59,7 +57,7 @@ function attempts(): Attempt[] {
         const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/ai/run/${model}`, {
           method: "POST",
           headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ audio, initial_prompt: HINTS[lang], ...(lang !== "auto" ? { language: lang } : {}) }),
+          body: JSON.stringify({ audio, ...(lang !== "auto" ? { language: lang } : {}) }),
         });
         if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 160)}`);
         const data = (await res.json()) as { result?: unknown };
@@ -112,12 +110,23 @@ export async function POST(req: Request) {
       if (lang === "auto" && (result.language === "ur" || ARABIC_SCRIPT.test(result.text))) {
         result = await a.run(file, "hi");
       }
-      // Never pass on words nobody said: Whisper fills silence and beeps with invented lines.
-      const heard = keepHeard(result, HINTS[result.language === "hi" ? "hi" : lang]);
-      if (!heard) {
-        return fail(422, "no_speech", "No clear speech was found in this recording, so nothing was written down. Record again closer to the microphone, or type the message.");
+      // Never pass on words nobody said: Whisper fills silence and beeps with invented lines, and
+      // a transcript it isn't sure of is not shown as if it were.
+      const heard = keepHeard(result, DEMO_LINES);
+      if (!heard || unclearSpeech(heard)) {
+        return fail(422, "unclear", "I couldn’t understand that clearly, so nothing was written down. Try again, or choose Hindi if it was in Hindi.");
       }
-      const { segments, ...rest } = heard;
+      // On Auto, Hindi is shown in English letters, as clients type Hinglish. If the script can't be
+      // changed safely, the Devanagari stays: never a guess.
+      let out: Transcript = heard;
+      if (lang === "auto" && DEVANAGARI.test(heard.text)) {
+        const latin = await romanise(heard.segments.length ? heard.segments.map((x) => x.text) : [heard.text]);
+        if (latin) {
+          const segs = heard.segments.map((x, i) => ({ ...x, text: latin[i] }));
+          out = { ...heard, text: segs.length ? segmentsToText(segs) : latin[0], segments: segs, words: [], language: "hi-en" };
+        }
+      }
+      const { segments, ...rest } = out;
       // Whisper's confidence numbers stay on the server.
       return Response.json({ ...rest, segments: segments.map(({ start, end, text }) => ({ start, end, text })), provider: a.name });
     } catch (e) {
