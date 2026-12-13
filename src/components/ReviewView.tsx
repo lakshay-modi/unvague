@@ -1306,6 +1306,7 @@ function BriefTab({
   copied: string | null;
 }) {
   const [showReceipts, setShowReceipts] = useState(true);
+  const assumed = deep?.checks.filter((c) => c.status === "assumed") ?? [];
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-5">
       <article
@@ -1313,8 +1314,8 @@ function BriefTab({
       >
         <div className="no-print flex flex-wrap items-center justify-between gap-3">
           <span className="flex items-center gap-2 rounded-full bg-lime-soft px-3 py-1.5 text-[13px] font-semibold text-[#3b4a00]">
-            <CheckIcon className="h-3.5 w-3.5" /> Built only from confirmed
-            points
+            <CheckIcon className="h-3.5 w-3.5" />{" "}
+            {assumed.length ? "Confirmed points, with assumptions kept apart" : "Built only from confirmed points"}
           </span>
           <label className="flex min-h-11 items-center gap-2 text-sm">
             <input
@@ -1443,16 +1444,33 @@ function BriefTab({
               Full brief · extra checks
             </h3>
             <ul className="grid gap-2 sm:grid-cols-2">
-              {deep.checks.map((c) => (
+              {deep.checks.filter((c) => c.status !== "assumed").map((c) => (
                 <li key={c.id} className={`flex flex-col gap-1 rounded-2xl p-4 ${c.status === "ask" ? "fog border-[1.5px] border-dashed border-[#b9bcc2] dark:border-[#3d3f46]" : "border border-line bg-white"}`}>
                   <span className="text-xs font-semibold uppercase tracking-[0.05em] text-ink-3">{c.label}</span>
                   <span className="text-[15px]">
-                    {c.status === "found" ? (c.receipt ? <span className="receipt-chip">“{c.receipt.quote}”</span> : c.note) : c.status === "assumed" ? `Assumed: ${c.note}` : "To be confirmed"}
+                    {c.status === "found" ? (c.receipt ? <span className="receipt-chip">“{c.receipt.quote}”</span> : c.note) : "To be confirmed"}
                   </span>
                   {c.status === "ask" && <span className="no-print text-[13px] leading-snug text-ink-3">Ask: {c.question}</span>}
                 </li>
               ))}
             </ul>
+          </section>
+        )}
+
+        {/* Not from the client: safe defaults, kept apart so the brief never passes them off as confirmed. */}
+        {assumed.length > 0 && (
+          <section aria-labelledby="assumed-title" data-brief-assumed className="flex flex-col gap-2 rounded-2xl border-[1.5px] border-dashed border-warn/50 bg-warn-bg/40 p-4">
+            <h3 id="assumed-title" className="text-xs font-semibold uppercase tracking-[0.05em] text-warn">
+              Assumed, check with the client
+            </h3>
+            <ul className="flex flex-col gap-1.5">
+              {assumed.map((c) => (
+                <li key={c.id} className="text-[15px] leading-snug">
+                  <span className="font-semibold">{c.label}:</span> {c.note}
+                </li>
+              ))}
+            </ul>
+            <p className="text-[13px] text-ink-3">The client didn’t say. These are the app’s defaults, not their words.</p>
           </section>
         )}
 
@@ -1476,8 +1494,9 @@ function BriefTab({
         )}
 
         <p className="border-t border-line-2 pt-4 text-[13px] text-ink-3">
-          Nothing here was added by guessing. Fields marked To be confirmed stay
-          open until the client answers.
+          {assumed.length
+            ? "Every field comes from the client’s words; only the block marked Assumed is a default, to check with them. Fields marked To be confirmed stay open until the client answers."
+            : "Nothing here was added by guessing. Fields marked To be confirmed stay open until the client answers."}
         </p>
         <div className="no-print flex flex-wrap gap-2">
           <button

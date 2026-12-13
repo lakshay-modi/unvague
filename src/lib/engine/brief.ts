@@ -186,9 +186,18 @@ export function briefToText(brief: Brief, sources: SourceDoc[], withReceipts = t
     if (!f.value.trim() && asks[f.key]) lines.push(`   Ask: ${asks[f.key]}`);
   }
   if (deep?.checks.length) {
-    lines.push("", "Full brief, extra checks:");
-    for (const c of deep.checks)
-      lines.push(`${c.label}: ${c.status === "found" ? `found in the message${withReceipts && c.receipt ? ` (client: “${c.receipt.quote}”)` : `, ${c.note}`}` : c.status === "assumed" ? `assumed: ${c.note}` : `ask the client: ${c.question}`}`);
+    const known = deep.checks.filter((c) => c.status !== "assumed");
+    if (known.length) {
+      lines.push("", "Full brief, extra checks:");
+      for (const c of known)
+        lines.push(`${c.label}: ${c.status === "found" ? `found in the message${withReceipts && c.receipt ? ` (client: “${c.receipt.quote}”)` : `, ${c.note}`}` : `ask the client: ${c.question}`}`);
+    }
+    // Defaults, not the client's words: under their own heading.
+    const assumed = deep.checks.filter((c) => c.status === "assumed");
+    if (assumed.length) {
+      lines.push("", "Assumed, check with the client:");
+      for (const c of assumed) lines.push(`- ${c.label}: ${c.note}`);
+    }
   }
   if (brief.clientAsks?.length) {
     lines.push("", "The client asked (answer in your reply):");
