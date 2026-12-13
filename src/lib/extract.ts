@@ -1,4 +1,5 @@
 "use client";
+import { modelLooksWhole } from "./ocr-cache";
 import { cleanWhatsApp } from "./whatsapp";
 
 import type { SourceDoc, SourceKind, SourcePage } from "./engine/types";
@@ -21,18 +22,109 @@ export function kindOf(file: File): SourceKind | null {
 
 type Progress = (message: string) => void;
 
-async function ocrImage(source: Blob | HTMLCanvasElement, onProgress?: Progress): Promise<string> {
+const OCR_LANGS = ["eng", "hin"];
+/** Loading the reader (about 7 MB, once) on a slow connection, and reading one image. */
+const OCR_LOAD_MS = 60_000;
+const OCR_READ_MS = 60_000;
+/** Longer sides are scaled down first: the same text for a fraction of the memory on a phone. */
+const OCR_MAX_SIDE = 3000;
+
+/** The text reader itself didn't load (its engine or language models): not the image's fault. */
+class OcrLoadError extends Error {}
+
+/** Drops a cached language model that was cut short, so it is downloaded again (see modelLooksWhole). */
+async function dropBrokenModels(): Promise<void> {
+  try {
+    const { del, get } = await import("idb-keyval");
+    await Promise.all(
+      OCR_LANGS.map(async (lang) => {
+        const key = `./${lang}.traineddata`;
+        const data = await get(key);
+        if (data !== undefined && !modelLooksWhole(data)) await del(key);
+      }),
+    );
+  } catch {
+    /* no storage here: nothing cached to check */
+  }
+}
+
+function within<T>(work: Promise<T>, ms: number, late: () => Error): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(late()), ms);
+    work.then(
+      (v) => {
+        clearTimeout(t);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(t);
+        reject(e);
+      },
+    );
+  });
+}
+
+async function fitForOcr(image: Blob): Promise<Blob | HTMLCanvasElement> {
+  if (typeof createImageBitmap !== "function") return image;
+  try {
+    const bmp = await createImageBitmap(image);
+    const scale = OCR_MAX_SIDE / Math.max(bmp.width, bmp.height);
+    if (scale >= 1) {
+      bmp.close();
+      return image;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return image;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    bmp.close();
+    return canvas;
+  } catch {
+    return image;
+  }
+}
+
+async function ocrOnce(source: Blob | HTMLCanvasElement, onProgress: Progress | undefined, fresh: boolean): Promise<string> {
   const { createWorker } = await import("tesseract.js");
-  const worker = await createWorker(["eng", "hin"], 1, {
+  const starting = createWorker(OCR_LANGS, 1, {
+    // "refresh": download the models again instead of using the copy cached on this device.
+    cacheMethod: fresh ? "refresh" : "write",
     logger: (m: { status: string; progress: number }) => {
       if (m.status === "recognizing text") onProgress?.(`Reading text ${Math.round(m.progress * 100)}%`);
     },
   });
+  let worker: Awaited<typeof starting>;
   try {
-    const { data } = await worker.recognize(source);
+    worker = await within(starting, OCR_LOAD_MS, () => new OcrLoadError("The text reader took too long to load."));
+  } catch (e) {
+    starting.then((w) => w.terminate()).catch(() => {});
+    throw e instanceof OcrLoadError ? e : new OcrLoadError(String(e));
+  }
+  try {
+    const { data } = await within(worker.recognize(source), OCR_READ_MS, () => new Error("Reading the image took too long."));
     return data.text.replace(/\n{3,}/g, "\n\n").trim();
   } finally {
     await worker.terminate();
+  }
+}
+
+/**
+ * Reads the text in an image on this device. A cut-off cached model used to hang or fail every
+ * read until the browser's storage was cleared; now such a model is dropped first, each attempt
+ * has a time limit, and a failed attempt is retried once with the models downloaded afresh.
+ */
+async function ocrImage(source: Blob | HTMLCanvasElement, onProgress?: Progress): Promise<string> {
+  await dropBrokenModels();
+  const input = source instanceof Blob ? await fitForOcr(source) : source;
+  try {
+    return await ocrOnce(input, onProgress, false);
+  } catch {
+    onProgress?.("Trying again");
+    return await ocrOnce(input, onProgress, true);
   }
 }
 
@@ -158,7 +250,9 @@ export async function extractFile(file: File, id: string, onProgress?: Progress,
           : "Couldn’t open this PDF. It may be damaged. Export it again, or paste its text."
         : kind === "docx"
           ? "Couldn’t open this Word file. Save it again as .docx, or paste its text."
-          : "Couldn’t read text from this image. Try a clearer screenshot, or paste the text.",
+          : e instanceof OcrLoadError
+            ? "Couldn’t load the text reader (a one-time download of about 7 MB). Check your connection and try again, or paste the text."
+            : "Couldn’t read text from this image. Try a clearer screenshot, or paste the text.",
     );
   }
   const raw = (await file.text()).trim();
