@@ -141,7 +141,7 @@ test.describe("voice notes", () => {
     await page.locator('input[type="file"]').setInputFiles({ name: "beep.wav", mimeType: "audio/wav", buffer: beepWav() });
     await expect(page.getByText(/has a tone or noise but no speech, so nothing was written down/)).toBeVisible({ timeout: 15_000 });
     await page.locator('input[type="file"]').setInputFiles({ name: "quiet.wav", mimeType: "audio/wav", buffer: silentWav(3) });
-    await expect(page.getByText(/No speech was found in this recording/)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/I couldn.t understand that clearly: no speech was found/)).toBeVisible({ timeout: 15_000 });
     expect(asked).toBe(0);
     await expect(page.getByText("BUDGET 15000")).toHaveCount(0);
     // Failed files don't take a place: the count stays at 0 of 5.

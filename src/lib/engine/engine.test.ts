@@ -75,8 +75,8 @@ describe("analysis without AI", () => {
     for (const m of missing) expect(m.receipt).toBeUndefined();
   });
 
-  it("spots the simple vs booking tension", () => {
-    expect(a.tensions.length).toBeGreaterThan(0);
+  it("“simple” (the size) and “booking” (a feature) are not a clash", () => {
+    expect(a.tensions.some((t) => /simple/i.test(t.a.quote + t.b.quote) && /book/i.test(t.a.quote + t.b.quote))).toBe(false);
   });
 
   it("asks one question per open point: unclear first, then missing, blockers first in each", () => {
