@@ -71,10 +71,13 @@ export function notARequest(text: string): string | null {
   const mashed = latin.filter((w) => !isKnown(w) && MASHED(w)).length / Math.max(1, latin.length);
   // No known word at all is nonsense only when it also looks typed at random or is all tiny words,
   // so "tshirt designs" or a brand name still goes through.
+  // Unreadable: not a known word, small talk ("plz") or a figure, and typed at random or vowel-less
+  // and short ("wxyz", "kthx"). Most words unreadable is not a request, even beside "website" and "asap".
+  const unreadable = latin.filter((w) => !isKnown(w) && !SMALL_TALK.has(w) && !/\d/.test(w) && (MASHED(w) || (w.length <= 4 && !/[aeiou]/.test(w)))).length;
   const nonsense =
     real.length === 0
       ? lorem || mashed >= 0.5 || latin.every((w) => w.length <= 3)
-      : latin.length >= 4 && real.length / latin.length < 0.25 && (lorem || mashed >= 0.3);
+      : (latin.length >= 4 && real.length / latin.length < 0.25 && (lorem || mashed >= 0.3)) || (latin.length >= 4 && unreadable / latin.length > 0.5);
   if (lorem && real.length < 3) {
     return "That looks like placeholder text (lorem ipsum), not a client’s request. Paste what the client actually wrote, for example: “Need a website for my café by 20 December, budget ₹20,000.”";
   }
