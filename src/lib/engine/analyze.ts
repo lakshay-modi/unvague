@@ -160,6 +160,10 @@ const JUDGES_ENOUGH =
   /\b(?:sufficient|insufficient|enough|adequate|realistic|unrealistic|feasible|achievable|afford\w*|cover(?:s|ed)?\s+(?:the|all|this|that|it)|fit(?:s)?\s+(?:within|in)|within\s+(?:the|your|this|that)\s+(?:budget|price|timeline|time)|(?:tight|low|small|limited)\s+(?:budget|timeline|deadline)|budget\s+(?:vs|versus|against)|(?:vs|versus)\.?\s+(?:the\s+)?budget)\b/i;
 const MONEY_OR_TIME = /\b(?:budget|cost|price|rs\.?|inr|₹|rupees?|lakh|amount|money|deadline|timeline|time|days?|weeks?|date)\b|₹|\d/i;
 
+/** Words that say something about the content or assets: text, photos, a logo, a menu, who writes or sends them. */
+const CONTENT_WORDS =
+  /\b(?:content|text|copy|copies|words?|photos?|pictures?|images?|pics?|videos?|logos?|menus?|brochures?|catalogues?|price ?lists?|articles?|posts?|blogs?|captions?|write|writing|written|provide|send|share|give|ready|arrange|assets?|files?|drive|folder|denge|bhejenge)\b|फोटो|फ़ोटो|कंटेंट|टेक्स्ट/i;
+
 export function judgesEnough(...texts: (string | undefined)[]): boolean {
   const t = texts.filter(Boolean).join(" ");
   return JUDGES_ENOUGH.test(t) && MONEY_OR_TIME.test(t);
@@ -207,7 +211,10 @@ export function buildAnalysis(
           : asked
             ? `What exactly do you mean by “${receipt.quote}”?`
             : undefined;
-    const decisionKey = (KEYS.includes(a.decisionKey as DecisionKey) ? a.decisionKey : "other") as DecisionKey;
+    const key = (KEYS.includes(a.decisionKey as DecisionKey) ? a.decisionKey : "other") as DecisionKey;
+    // "Content and assets" is who provides the text, photos and the like: a quote naming none of
+    // them (the business's name, "Sweet Crumbs") says something else, so it isn't filed there.
+    const decisionKey = key === "content" && !CONTENT_WORDS.test(receipt.quote) ? "other" : key;
     const dup = items.find((i) => i.status === a.status && i.decisionKey === decisionKey && overlaps(i.receipt, receipt));
     if (dup) continue;
     items.push({
