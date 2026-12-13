@@ -1000,4 +1000,20 @@ test.describe("round 5 fixes", () => {
     await expect(page.locator("html")).toHaveClass(/dark/);
     await expect(toLight).toBeVisible();
   });
+
+  test("switching theme repaints at once: no colour fades on the switch", async ({ page }) => {
+    await page.goto("/");
+    // A button with its own colour transition: right after the click it must already show the new colour.
+    const btn = page.getByRole("button", { name: "Load sample projects" });
+    const before = await btn.evaluate((e) => getComputedStyle(e).backgroundColor);
+    const after = await page.evaluate(() => {
+      (document.querySelector('[aria-label="Switch to light theme"]') as HTMLButtonElement).click();
+      const el = [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("Load sample projects"))!;
+      return { bg: getComputedStyle(el).backgroundColor, transition: getComputedStyle(el).transitionDuration };
+    });
+    expect(after.transition).toMatch(/^0s/);
+    await page.waitForTimeout(500);
+    expect(await btn.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(after.bg);
+    expect(after.bg).not.toBe(before);
+  });
 });
