@@ -1495,4 +1495,26 @@ test.describe("Quick check and Full brief", () => {
     await bar.getByRole("button", { name: "Dismiss" }).click();
     await expect(bar).toHaveCount(0);
   });
+
+  test("with saved drafts, the sample-projects offer never flashes on load", async ({ page }) => {
+    await page.goto("/");
+    await page.locator("html[data-view]").waitFor({ state: "attached", timeout: 30_000 });
+    await page.getByRole("button", { name: "Load sample projects" }).click();
+    await expect(page.getByRole("button", { name: /Delete draft/ })).toHaveCount(8, { timeout: 20_000 });
+    // Watch every frame of the next load for the offer, from the first byte of HTML.
+    await page.addInitScript(() => {
+      const w = window as unknown as { sawOffer?: boolean };
+      const look = () => {
+        if (document.body?.textContent?.includes("Just looking around?")) w.sawOffer = true;
+      };
+      new MutationObserver(look).observe(document, { childList: true, subtree: true, characterData: true });
+    });
+    await page.reload();
+    await expect(page.getByRole("button", { name: /Delete draft/ })).toHaveCount(8);
+    expect(await page.evaluate(() => (window as unknown as { sawOffer?: boolean }).sawOffer ?? false)).toBe(false);
+    // With no drafts, the offer still shows once they've been read.
+    await page.evaluate(() => new Promise((r) => { const q = indexedDB.deleteDatabase("unvague"); q.onsuccess = q.onerror = q.onblocked = r; }));
+    await page.reload();
+    await expect(page.getByText("Just looking around?")).toBeVisible();
+  });
 });
