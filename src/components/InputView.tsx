@@ -532,26 +532,29 @@ export function InputView(props: {
         <SampleWorkspace onLoad={props.onLoadSamples} />
       )}
 
-      <Problem />
-      <VagueStrip />
-      <Steps />
-      <LiveDemo onTry={() => pick(0)} />
-      <UnderTheHood />
-      <Proof />
-      <WhoFor />
-      <Faq />
-      <ClosingBand
-        onStart={() => {
-          cardRef.current?.scrollIntoView({
-            behavior: "smooth",
-            block: "center",
-          });
-          setTimeout(
-            () => areaRef.current?.focus({ preventScroll: true }),
-            500,
-          );
-        }}
-      />
+      {/* Below the request box: drawn only as it nears the screen (see .home-below in globals.css). */}
+      <div className="home-below">
+        <Problem />
+        <VagueStrip />
+        <Steps />
+        <LiveDemo onTry={() => pick(0)} />
+        <UnderTheHood />
+        <Proof />
+        <WhoFor />
+        <Faq />
+        <ClosingBand
+          onStart={() => {
+            cardRef.current?.scrollIntoView({
+              behavior: "smooth",
+              block: "center",
+            });
+            setTimeout(
+              () => areaRef.current?.focus({ preventScroll: true }),
+              500,
+            );
+          }}
+        />
+      </div>
     </main>
   );
 }

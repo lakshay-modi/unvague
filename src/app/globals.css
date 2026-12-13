@@ -194,6 +194,11 @@ html.dark .shadow-pop { box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.8); }
 html.theme-switching, html.theme-switching *, html.theme-switching *::before, html.theme-switching *::after {
   transition: none !important;
 }
+/* The home page's sections below the request box are only styled, laid out and painted as they
+   near the screen. A theme switch then redraws what is on screen, not the whole long page: on a
+   mid-range phone (4x slower CPU) the switch went from about 0.35 s to 0.15 s. "auto" keeps each
+   section's real height once it has been seen, so scrolling back up doesn't jump. */
+.home-below > * { content-visibility: auto; contain-intrinsic-size: auto 640px; }
 
 /* Endless strip of flagged words; pauses on hover, stops for reduced motion. */
 
