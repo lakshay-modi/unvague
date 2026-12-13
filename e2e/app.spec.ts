@@ -1016,4 +1016,27 @@ test.describe("round 5 fixes", () => {
     expect(await btn.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(after.bg);
     expect(after.bg).not.toBe(before);
   });
+
+  test("a finished draft reopens on its last step, every step ticked, with View plan (after Back too)", async ({ page }) => {
+    await page.route("**/api/analyze", (route) => route.fulfill({ status: 503, json: { error: "no_ai", message: "Read by rules only." } }));
+    await page.goto("/");
+    await page.getByLabel("Client request").fill("Need a logo for my bakery Sweet Crumbs by 20 December, budget 8000.");
+    await page.getByRole("button", { name: "Review request" }).click();
+    await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+    for (const step of ["Brief", "Questions", "Plan"]) await page.getByRole("button", { name: `Go to ${step}`, exact: true }).click();
+    const steps = page.getByRole("list", { name: "Progress" }).getByRole("button");
+    const ticks = () => steps.evaluateAll((bs) => bs.map((b) => (b as HTMLElement).dataset.done === "true"));
+    await expect.poll(ticks).toEqual([true, true, true, true]);
+
+    // Home with the Back button (the list there was loaded before this progress), then reopen.
+    await page.goBack();
+    await expect(page.getByLabel("Client request")).toBeVisible();
+    await page.getByRole("button", { name: /Sweet Crumbs/ }).first().click();
+    await expect(page.getByRole("button", { name: "Go to Plan", exact: true })).toHaveAttribute("aria-current", "step");
+    await expect.poll(ticks).toEqual([true, true, true, true]);
+    // From the earlier steps, the plan is one click away.
+    await page.getByRole("button", { name: "Go to Review", exact: true }).click();
+    await page.getByRole("button", { name: "View plan" }).click();
+    await expect(page.getByRole("button", { name: "Go to Plan", exact: true })).toHaveAttribute("aria-current", "step");
+  });
 });
