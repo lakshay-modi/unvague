@@ -195,7 +195,7 @@ export const DEEP_CHECKS: DeepDef[] = [
     hint: "who updates it after launch, and whether ongoing maintenance is wanted",
     rank: 8,
     types: ["website", "mobile_app", "other"],
-    find: /\b(?:maintenance|maintain|after launch|support|updates?|amc|annual)\b/i,
+    find: /\b(?:maintenance|maintain (?:it|the (?:site|app|website))|after (?:the )?launch|amc|annual maintenance|keep (?:it|the (?:site|app|website)) updated|update (?:it|the (?:site|app|website)) (?:ourselves|myself))\b/i,
     ask: ({ thing }) => `After launch, who will keep the ${thing} updated, and would you like a monthly maintenance plan?`,
   },
   {
@@ -204,7 +204,8 @@ export const DEEP_CHECKS: DeepDef[] = [
     hint: "privacy policy and terms of use",
     rank: 9,
     types: WEB,
-    find: /\b(?:privacy|terms|gst|gstin|policy|refund policy)\b/i,
+    // Only words that answer it: "GST services" or "insurance policy" is the business, not its legal pages.
+    find: /\b(?:privacy policy|privacy page|terms (?:and|&) conditions|terms of (?:use|service)|t&c|refund policy|cancellation policy)\b/i,
     assume: ({ text }) =>
       /\b(?:pay\w*|book\w*|log ?in|sign ?up|forms?|orders?|enquir\w*)\b/i.test(text) ? undefined : "No payments or sign-ups, so a short privacy page is enough.",
     // GST on invoices is the freelancer's and accountant's business, not a question for the brief.
@@ -218,7 +219,7 @@ export const DEEP_CHECKS: DeepDef[] = [
     rank: 2,
     types: WEB,
     business: ["gym"],
-    find: /\b(?:timings?|schedule|batch(?:es)?|classes? at|opening hours|morning|evening)\b/i,
+    find: /\b(?:timings?|schedule|batch(?:es)?|classes? at|opening hours|morning (?:and|&) evening (?:batches|classes|slots))\b/i,
     ask: ({ thing }) => `Should the ${thing} show class timings, and who will keep them up to date?`,
   },
   {
@@ -281,7 +282,7 @@ export const DEEP_CHECKS: DeepDef[] = [
     rank: 1,
     types: WEB,
     business: ["hotel"],
-    find: /\b(?:rooms?|tariff|rates?|check-?in)\b/i,
+    find: /\b(?:room (?:types?|rates?)|tariff|check-?in)\b/i,
     ask: () => "Which room types and rates should be shown, and should guests book directly?",
   },
   {
@@ -364,7 +365,12 @@ export function buildDeep(analysis: Pick<Analysis, "projectType"> & Partial<Pick
     const r = hit && (theirQuestions.find((q) => q.sourceId === hit.sourceId && q.start <= hit.start && q.end >= hit.end) ?? hit);
     if (r) return { ...base, status: "found", note: r.quote, receipt: r, origin: "rules" };
     const a = ai?.find((x) => x.id === def.id);
-    const q = a?.status === "found" && a.quote ? findQuote(sources, a.quote) : null;
+    // The AI's quote counts only if its words answer this check: the check's own words, or a word of
+    // what it looks for. "GST" never answers privacy pages.
+    const q0 = a?.status === "found" && a.quote ? findQuote(sources, a.quote) : null;
+    const hintWords = def.hint.toLowerCase().match(/\p{L}{4,}/gu) ?? [];
+    const answers = (t: string) => (def.find ? new RegExp(def.find.source, def.find.flags.replace("g", "")).test(t) : false) || hintWords.some((w) => t.toLowerCase().includes(w.slice(0, 5)));
+    const q = q0 && answers(q0.quote) ? q0 : null;
     if (q) return { ...base, status: "found", note: a!.note.trim() || q.quote, receipt: q, origin: "ai" };
     const assumed = def.assume?.(ctx);
     if (assumed) return { ...base, status: "assumed", note: assumed, origin: "rules" };
