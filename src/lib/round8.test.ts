@@ -362,3 +362,18 @@ describe("Hinglish all the way through", async () => {
     }
   });
 });
+
+describe("never asks what the client said", async () => {
+  const { buildAnalysis } = await import("./engine/analyze");
+  const { buildDeep } = await import("./engine/deep");
+  const ref = new Date(2026, 11, 14);
+  const TEXT = "Need a simple website for my salon Glow Studio: Home, Services, Gallery and Contact. Clients should be able to book a slot online. Pastel colours please. Budget 30000.";
+  it("no goal question after booking, no reference-site question after pastel, no size question with pages named", () => {
+    const sources = [{ id: "typed", name: "t", kind: "text" as const, text: TEXT }];
+    const a = buildAnalysis(sources, { projectType: "website", items: [{ status: "unclear", decisionKey: "style", title: "Look", quote: "Pastel colours", why: "", question: "" }, { status: "unclear", decisionKey: "scope", title: "Simple", quote: "simple", why: "", question: "" }], tensions: [] }, {}, undefined, ref);
+    const qs = a.questions.map((q) => q.text).join("\n");
+    expect(qs).not.toMatch(/websites whose look|“simple”|“Pastel/);
+    const deep = buildDeep(a, sources, null, undefined, 0);
+    expect(deep.checks.find((c) => c.id === "goal")?.status).toBe("found");
+  });
+});

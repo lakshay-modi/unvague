@@ -82,7 +82,7 @@ describe("each check is found, assumed or asked", () => {
     const questions = withDeepQuestions({ analysis: a, questions: a.questions }, deep);
     const asks = deep.checks.filter((c) => c.status === "ask");
     const top = asks.filter((c) => c.inReply);
-    expect(top.map((c) => c.id).sort()).toEqual(["audience", "goal", "gym-plans", "gym-timings"]);
+    expect(top.map((c) => c.id).sort()).toEqual(["audience", "gym-plans", "gym-timings", "logo"]);
     expect(asks.length).toBeGreaterThan(4);
     expect(questions).toHaveLength(a.questions.length + 4);
     expect(questions.slice(a.questions.length).map((q) => q.n)).toEqual([1, 2, 3, 4].map((k) => a.questions.length + k));
@@ -90,10 +90,11 @@ describe("each check is found, assumed or asked", () => {
     for (const c of top) expect(reply.text).toContain(c.question!);
     for (const c of asks.filter((x) => !x.inReply)) expect(reply.text).not.toContain(c.question!);
     // Ticking an optional one adds it.
-    const more = { ...deep, checks: deep.checks.map((c) => (c.id === "logo" ? { ...c, inReply: true } : c)) };
+    const optional = asks.find((x) => !x.inReply)!;
+    const more = { ...deep, checks: deep.checks.map((c) => (c.id === optional.id ? { ...c, inReply: true } : c)) };
     const added = withDeepQuestions({ analysis: a, questions: a.questions }, more);
     expect(added).toHaveLength(a.questions.length + 5);
-    expect(added.some((q) => /logo/.test(q.text))).toBe(true);
+    expect(added.some((q) => q.text === optional.question)).toBe(true);
   });
 
   it("no repeats: payments asked once, photos and reference sites left to the Quick check", () => {
@@ -140,8 +141,8 @@ describe("Go deeper reuses the Quick check", () => {
     const deep = buildDeep(a, src(GYM), ai, undefined, 0);
     const by = (id: string) => deep.checks.find((c) => c.id === id)!;
     expect(by("gym-timings").status).toBe("ask");
-    expect(by("goal")).toMatchObject({ status: "found", origin: "ai" });
-    expect(by("goal").receipt!.quote).toBe("membership booking online");
+    expect(by("goal")).toMatchObject({ status: "found", origin: "rules" });
+    expect(by("goal").receipt!.quote).toMatch(/booking online/);
     // The app words its own questions: an AI rewording can repeat what another check asks (payments).
     expect(by("audience")).toMatchObject({ status: "ask", origin: "rules" });
     expect(by("audience").question).not.toMatch(/pay/);
