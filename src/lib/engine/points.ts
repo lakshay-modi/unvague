@@ -90,6 +90,12 @@ export function pointsOf(analysis: Pick<Analysis, "projectType" | "items" | "ten
   // Points the request raises outside the checklist: one per decision, or one per "other" item.
   for (const i of analysis.items) {
     if (i.status === "missing" || known.has(i.decisionKey)) continue;
+    // An "other" point named like a checklist one ("Content", "Budget") is that one, asked once.
+    const same = i.decisionKey === "other" ? points.find((x) => x.label.toLowerCase() === i.title.trim().toLowerCase() || x.label.toLowerCase().startsWith(`${i.title.trim().toLowerCase()} `)) : undefined;
+    if (same) {
+      same.items.push(i);
+      continue;
+    }
     const key = i.decisionKey === "other" ? `other:${i.id}` : i.decisionKey;
     const p = points.find((x) => x.key === key);
     if (p) p.items.push(i);
@@ -217,11 +223,23 @@ export function openInOrder(points: Point[]): Point[] {
 /** The number a question goes by: its place in the review, which removing another doesn't change. */
 export const questionNumber = (q: Pick<Question, "n">, at: number) => q.n ?? at + 1;
 
-/** One question per open point, in openInOrder's order. */
+/** The Quick check asks at most this many: the most important first. The rest wait for Go deeper. */
+export const MAX_QUICK = 8;
+
+/** One question per open point, in openInOrder's order, at most MAX_QUICK of them. */
 export function questionsOf(points: Point[], newId: (p: string) => string): Question[] {
-  return openInOrder(points).map((p, k) => ({
+  const open = openInOrder(points);
+  const keep = new Set(
+    open
+      .map((p, k) => ({ p, k }))
+      .sort((a, b) => ORDER[a.p.priority] - ORDER[b.p.priority] || a.k - b.k)
+      .slice(0, MAX_QUICK)
+      .map(({ p }) => p),
+  );
+  // Numbers stay as in the review, so a point left for later leaves a gap rather than renumbering.
+  return open.filter((p) => keep.has(p)).map((p) => ({
     id: newId("q"),
-    n: k + 1,
+    n: open.indexOf(p) + 1,
     text: p.ask,
     original: p.ask,
     priority: p.priority,

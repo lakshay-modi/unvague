@@ -46,7 +46,8 @@ export const VAGUE_TERMS: VagueTerm[] = [
   { pattern: w(`affordable|cheap|low[- ]cost|budget[- ]friendly|reasonable|not too expensive|budget (?:is )?flexible|flexible budget|budget not decided|paise zyada nahi(?: hain| hai)?|kam budget|budget kam|${HI.cheap}`), decisionKey: "budget", title: "Budget", why: "No amount is given.", question: () => "What budget range are you working with?" },
   { pattern: w("some pages|few pages|a few pages|couple of pages|some features|etc|and so on|and more|stuff like that|things like that|वगैरह|वग़ैरह"), decisionKey: "scope", title: "Open-ended list", why: "The list is left open, so the full scope is unknown.", question: (q) => `You wrote “${q}”. What is the complete list?` },
   { pattern: w("responsive|mobile[- ]friendly"), decisionKey: "platform", title: "Devices", why: "Which devices and screen sizes must be tested is not stated.", question: () => "Which devices must it work well on: phones, tablets, desktops?" },
-  { pattern: w("best|top[- ]notch|world[- ]class|high[- ]quality|good quality"), decisionKey: "done", title: "Quality bar", why: "No measurable standard for “best” or “high quality”.", question: (q) => `How will we know it is “${q}”? What would you check before approving?` },
+  // "best", "top-notch" and "world-class" are how people sell, not a requirement: never asked about.
+  { pattern: w("high[- ]quality|good quality"), decisionKey: "done", title: "Quality bar", why: "No measurable standard for “high quality”.", question: (q) => `How will we know it is “${q}”? What would you check before approving?` },
   { pattern: w("seo[- ]friendly|seo optimi[sz]ed|rank on google"), decisionKey: "features", title: "Search visibility", why: "Which search results or keywords matter is not stated.", question: () => "Which keywords or searches should people find you for?" },
 ];
 

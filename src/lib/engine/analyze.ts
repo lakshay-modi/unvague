@@ -164,6 +164,8 @@ const MONEY_OR_TIME = /\b(?:budget|cost|price|rs\.?|inr|₹|rupees?|lakh|amount|
 const CONTENT_WORDS =
   /\b(?:content|text|copy|copies|words?|photos?|pictures?|images?|pics?|videos?|logos?|menus?|brochures?|catalogues?|price ?lists?|articles?|posts?|blogs?|captions?|write|writing|written|provide|send|share|give|ready|arrange|assets?|files?|drive|folder|denge|bhejenge)\b|फोटो|फ़ोटो|कंटेंट|टेक्स्ट/i;
 
+const MARKETING = /^(?:the\s+|our\s+|a\s+)?(?:best|top|top[- ]notch|world[- ]class|amazing|awesome|great|excellent|outstanding|perfect|superb|fantastic|number one|no\.? ?1)(?:\s+(?:one|quality|service|website|site|app|design|work|in (?:town|the city|class)))?[.!]?$/i;
+
 export function judgesEnough(...texts: (string | undefined)[]): boolean {
   const t = texts.filter(Boolean).join(" ");
   return JUDGES_ENOUGH.test(t) && MONEY_OR_TIME.test(t);
@@ -203,7 +205,12 @@ export function buildAnalysis(
     if (!receipt || onlyContact(receipt, contacts)) continue;
     // "small" in "a small bakery" (or the quote "small bakery") describes the business, not the work.
     if (a.status === "unclear" && aboutTheBusiness(receipt, sources)) continue;
+    // Selling words ("the best", "world-class") aren't requirements to question.
+    if (a.status === "unclear" && MARKETING.test(receipt.quote.trim())) continue;
     const asked = a.question ? unmaskText(a.question, maskMap) : undefined;
+    // A clear sentence ("We require a one-page landing page") is never questioned with "what do you
+    // mean by…": an unclear point the AI can't ask about properly about a long quote is dropped.
+    if (a.status === "unclear" && a.decisionKey !== "style" && !(asked && fitsProject(asked, projectType, sources)) && (receipt.quote.match(/[\p{L}\p{N}]+/gu)?.length ?? 0) > 3) continue;
     const question =
       asked && fitsProject(asked, projectType, sources)
         ? asked
