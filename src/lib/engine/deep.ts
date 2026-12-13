@@ -133,13 +133,22 @@ export const DEEP_CHECKS: DeepDef[] = [
     find: /\b(?:(?:our|my|existing|have a|have the)\s+logo|logo (?:is ready|already)|(?:our|my|own|existing) (?:photos|pictures|images))\b/i,
     ask: ({ thing }) => `Do you already have a logo and good photos for the ${thing}, or should they be arranged?`,
   },
+  // Colours and fonts are two checks: a client who mentions colours hasn't said anything about fonts.
   {
-    id: "brand-style",
-    label: "Brand colours and fonts",
-    hint: "brand colours, fonts or reference sites to follow",
+    id: "brand-colours",
+    label: "Brand colours",
+    hint: "brand colours to use or avoid",
     types: ["website", "mobile_app", "branding", "content"],
-    find: /\b(?:colou?rs?|fonts?|typefaces?|palette|red|blue|green|pink|brown|gold|black|white|pastel|brand guide\w*)\b/i,
-    ask: ({ type }) => (type === "branding" ? "Any colours you’d like the logo to use, or to avoid?" : "Do you have brand colours or fonts the design should follow?"),
+    find: /\b(?:colou?rs?|palette|red|blue|green|pink|brown|gold|black|white|pastel|brand guide\w*)\b/i,
+    ask: ({ type }) => (type === "branding" ? "Any colours you’d like the logo to use, or to avoid?" : "Do you have brand colours the design should use?"),
+  },
+  {
+    id: "brand-fonts",
+    label: "Fonts",
+    hint: "fonts or lettering style",
+    types: ["website", "mobile_app", "branding", "content"],
+    find: /\b(?:fonts?|typefaces?|typography|lettering|handwritten|script style|serif|sans[- ]serif)\b/i,
+    ask: ({ type }) => (type === "branding" ? "Any lettering style you like for the name, for example classic, handwritten or modern?" : "Do you have brand fonts the design should use?"),
   },
   {
     id: "languages",
