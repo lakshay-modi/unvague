@@ -479,7 +479,7 @@ test("build plan: plan, fit check, blockers and calendar export", async ({
   await expect(page.getByText(/Fits the client’s deadline/)).toBeVisible();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Add to calendar (.ics)" }).click();
-  expect((await download).suggestedFilename()).toBe("unvague-work-plan.ics");
+  expect((await download).suggestedFilename()).toBe("logo-for-the-bakery-plan.ics");
   await expectNoSeriousA11yIssues(page);
 });
 
@@ -1382,8 +1382,8 @@ test.describe("round 6 fixes", () => {
     await page.getByRole("button", { name: "Go to Plan", exact: true }).click();
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Add to calendar (.ics)" }).click();
-    expect((await download).suggestedFilename()).toBe("unvague-work-plan.ics");
-    await expect(page.getByRole("status").filter({ hasText: "Calendar file downloaded: unvague-work-plan.ics" })).toBeVisible();
+    expect((await download).suggestedFilename()).toMatch(/^[a-z0-9-]+-plan\.ics$/);
+    await expect(page.getByRole("status").filter({ hasText: /Calendar file downloaded: website-for-[a-z-]+-plan\.ics/ })).toBeVisible();
   });
 });
 

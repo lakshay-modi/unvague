@@ -332,8 +332,10 @@ describe("plans that fit the request", async () => {
   });
 
   it("a request with almost nothing clear gets no plan", () => {
-    expect(canPlan(read("can u make something nice for my business").clarity)).toBe(false);
-    expect(canPlan(read("Website for my bakery Sweet Crumbs with a menu page and online orders. Budget 25000, by 20 January. We will give photos.").clarity)).toBe(true);
+    expect(canPlan(read("can u make something nice for my business"))).toBe(false);
+    expect(canPlan(read("Website for my bakery Sweet Crumbs with a menu page and online orders. Budget 25000, by 20 January. We will give photos."))).toBe(true);
+    // Two jobs with clashing budgets and dates still say enough to plan; the plan flags the clash.
+    expect(canPlan(read("Need a website for my gym, budget Rs25,000, due 15 Jan. Also a logo for my bakery, budget 8000, by 20 Dec."))).toBe(true);
   });
 });
 
