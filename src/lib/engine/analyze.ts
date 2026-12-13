@@ -6,6 +6,29 @@ import { countsOf, pointsOf, questionsOf } from "./points";
 import { detectProjectType, mergeJoined, newId, rulesAnalysis } from "./rules";
 import type { Analysis, Contact, DecisionKey, Item, ProjectType, Receipt, SourceDoc, Tension } from "./types";
 
+/** Names that keep their capitals in a label even when the client typed them in lower case. */
+const KEEP_CAPS = /^(?:Android|iOS|iPhone|iPad|WhatsApp|Instagram|Facebook|YouTube|Google|Shopify|WordPress|Razorpay|Paytm|UPI|Diwali|Holi|Eid|Christmas|English|Hindi|Hinglish)$/;
+
+/**
+ * One style for the AI's labels: sentence case. It wrote "Online Ordering Feature" one run and
+ * "online ordering feature" the next. Acronyms (SEO, UI), words with inner capitals (iOS) and names
+ * the client wrote with capitals ("Sweet Crumbs", "Diwali") keep theirs.
+ */
+export function labelCase(label: string, sourceText = ""): string {
+  const named = new Set((sourceText.match(/(?<![.!?]\s{0,3}|^)\b\p{Lu}[\p{Ll}\p{M}]+/gmu) ?? []).map((w) => w));
+  // A label written all in capitals is shouting, not a row of acronyms: only short words (SEO, UI) stay.
+  const shouting = !/\p{Ll}/u.test(label) && /\s/.test(label.trim());
+  const acronym = shouting ? /^\p{Lu}{2,4}$/u : /^\p{Lu}{2,}$/u;
+  let first = true;
+  return label.replace(/[\p{L}\p{M}][\p{L}\p{M}'’]*/gu, (w) => {
+    const isFirst = first;
+    first = false;
+    const keep = acronym.test(w) || /\p{Ll}\p{Lu}/u.test(w) || KEEP_CAPS.test(w) || named.has(w);
+    if (isFirst) return keep ? w : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+    return keep ? w : w.toLowerCase();
+  });
+}
+
 export interface AiItem {
   status: "confirmed" | "unclear";
   decisionKey: string;
@@ -154,7 +177,7 @@ export function buildAnalysis(
       id: newId("a"),
       status: a.status,
       decisionKey,
-      title: unmaskText(a.title, maskMap).trim() || receipt.quote,
+      title: labelCase(unmaskText(a.title, maskMap).trim(), sources.map((d) => d.text).join("\n")) || receipt.quote,
       why: a.why ? unmaskText(a.why, maskMap) : undefined,
       question,
       receipt,
