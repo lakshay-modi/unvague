@@ -1125,4 +1125,23 @@ test.describe("round 5 fixes", () => {
     await page.getByRole("button", { name: "Review request" }).click();
     await expect(page.locator("textarea").first()).toHaveValue(/bakery Sweet\s+Crumbs[\s\S]*15,000/);
   });
+
+  test("the plan's deadline label sits on the dashed deadline line", async ({ page }) => {
+    await page.route("**/api/analyze", (route) => route.fulfill({ status: 503, json: { error: "no_ai", message: "Read by rules only." } }));
+    for (const text of [
+      // Due at the timeline's end, and due mid-way through a plan that overruns.
+      "Need a website for my gym with booking and payments, budget 40000, by 30 December.",
+      "Need a website for my gym with class booking, payments, a blog and a shop, budget 60000, by 18 December.",
+    ]) {
+      await page.goto("/");
+      await page.getByLabel("Client request").fill(text);
+      await page.getByRole("button", { name: "Review request" }).click();
+      await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+      await page.getByRole("button", { name: "Go to Plan", exact: true }).click();
+      const label = (await page.locator("[data-deadline-label]").boundingBox())!;
+      const lineX = await page.locator("[data-deadline-line]").first().evaluate((e) => e.getBoundingClientRect().left);
+      expect(lineX).toBeGreaterThanOrEqual(label.x - 2);
+      expect(lineX).toBeLessThanOrEqual(label.x + label.width + 2);
+    }
+  });
 });
