@@ -1,4 +1,5 @@
 import { decisionsFor, PROJECT_TYPE_LABEL } from "./checklists";
+import type { Deep } from "./deep";
 import { pointsOf } from "./points";
 import type { Item, Analysis, Contact, Question, Receipt, SourceDoc } from "./types";
 import { distinctValues, formatBudget, resolveDeadline, toISODate } from "./values";
@@ -162,7 +163,7 @@ export function sourceLabel(sources: SourceDoc[], r: Receipt): string {
  * Plain-text brief for pasting into Notepad, WhatsApp or email.
  * Fields still To be confirmed carry the question to ask, so the copy is useful on its own.
  */
-export function briefToText(brief: Brief, sources: SourceDoc[], withReceipts = true, asks: Record<string, string> = {}): string {
+export function briefToText(brief: Brief, sources: SourceDoc[], withReceipts = true, asks: Record<string, string> = {}, deep?: Deep): string {
   const many = sources.length > 1;
   const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
   const lines: string[] = [brief.title.toUpperCase(), ""];
@@ -183,6 +184,11 @@ export function briefToText(brief: Brief, sources: SourceDoc[], withReceipts = t
     const two = !f.value.trim() && f.conflict?.length ? `To be confirmed (the message gives ${f.conflict.join(" and ")})` : value;
     lines.push(`${f.label}: ${two}${f.status === "user" ? " (set by you)" : ""}${proof}`);
     if (!f.value.trim() && asks[f.key]) lines.push(`   Ask: ${asks[f.key]}`);
+  }
+  if (deep?.checks.length) {
+    lines.push("", "Full brief, extra checks:");
+    for (const c of deep.checks)
+      lines.push(`${c.label}: ${c.status === "found" ? `found in the message${withReceipts && c.receipt ? ` (client: “${c.receipt.quote}”)` : `, ${c.note}`}` : c.status === "assumed" ? `assumed: ${c.note}` : `ask the client: ${c.question}`}`);
   }
   if (brief.clientAsks?.length) {
     lines.push("", "The client asked (answer in your reply):");

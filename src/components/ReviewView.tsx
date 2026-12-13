@@ -29,6 +29,7 @@ import { ReplyPanel } from "./ReplyPanel";
 import { playVoiceAt, VoicePlayer } from "./VoicePlayer";
 import { formatTime, momentAt } from "@/lib/transcript";
 import { PlanTab } from "./PlanTab";
+import { FullBrief, withDeepQuestions } from "./FullBrief";
 import { FEATURES } from "@/lib/features";
 import {
   AlertIcon,
@@ -142,13 +143,18 @@ export function ReviewView({
           done: done.has(d.id),
         })),
       },
-      // Keep wording the user already edited for questions that are still open.
-      questions: fresh.questions.map((q) => {
-        const old = draft.questions.find(
-          (o) => o.from === q.from && o.priority === q.priority,
-        );
-        return old ? { ...q, text: old.text } : q;
-      }),
+      // Keep wording the user already edited for questions that are still open; the Full brief's
+      // questions follow, numbered on from the new Quick check.
+      questions: withDeepQuestions(
+        { analysis: fresh, questions: [] },
+        draft.deep,
+        fresh.questions.map((q) => {
+          const old = draft.questions.find(
+            (o) => o.from === q.from && o.priority === q.priority,
+          );
+          return old ? { ...q, text: old.text } : q;
+        }),
+      ),
     });
   };
 
@@ -242,7 +248,7 @@ export function ReviewView({
             ))}
           </div>
           <div className="w-full text-xs text-[#b8bbc2]">
-            {PROJECT_TYPE_LABEL[analysis.projectType]} request ·{" "}
+            {draft.deep ? "Quick check, then Full brief" : "Quick check"} · {PROJECT_TYPE_LABEL[analysis.projectType]} request ·{" "}
             {analysis.usedAI
               ? "Read by AI and rules; every quote checked by code"
               : analysis.aiNote || "Read by rules only"}
@@ -265,6 +271,7 @@ export function ReviewView({
               onGoStep={onGoStep}
               seen={seen}
               onViewPlan={viewPlan}
+              extra={<FullBrief draft={draft} onChange={onChange} onQuestions={() => setTab("questions")} />}
             />
           </div>
         )}
@@ -279,6 +286,7 @@ export function ReviewView({
               brief={brief}
               sources={sources}
               asks={briefAsks(analysis.projectType, questions)}
+              deep={draft.deep}
               onBrief={(b) => onChange({ ...draft, brief: b })}
               copy={copy}
               copied={toast}
@@ -506,7 +514,10 @@ function ReviewTab({
   onGoStep,
   seen,
   onViewPlan,
+  extra,
 }: {
+  /** Shown after the points, before the next step: the Quick check's Go deeper. */
+  extra?: React.ReactNode;
   onViewPlan?: () => void;
   analysis: Analysis;
   points: Point[];
@@ -635,6 +646,7 @@ function ReviewTab({
             })}
           </ol>
         </Group>
+        {extra}
         <NextStep
           seen={seen}
           onGo={onGoStep}
@@ -1277,7 +1289,9 @@ function BriefTab({
   copy,
   copied,
   notify,
+  deep,
 }: {
+  deep?: Draft["deep"];
   notify: (message: string, ms?: number) => void;
   onViewPlan?: () => void;
   onNext: () => void;
@@ -1423,6 +1437,25 @@ function BriefTab({
             ))}
         </section>
 
+        {deep && deep.checks.length > 0 && (
+          <section aria-labelledby="extra-checks" data-brief-extra className="flex flex-col gap-2">
+            <h3 id="extra-checks" className="text-xs font-semibold uppercase tracking-[0.06em] text-ink-3">
+              Full brief · extra checks
+            </h3>
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {deep.checks.map((c) => (
+                <li key={c.id} className={`flex flex-col gap-1 rounded-2xl p-4 ${c.status === "ask" ? "fog border-[1.5px] border-dashed border-[#b9bcc2] dark:border-[#3d3f46]" : "border border-line bg-white"}`}>
+                  <span className="text-xs font-semibold uppercase tracking-[0.05em] text-ink-3">{c.label}</span>
+                  <span className="text-[15px]">
+                    {c.status === "found" ? (c.receipt ? <span className="receipt-chip">“{c.receipt.quote}”</span> : c.note) : c.status === "assumed" ? `Assumed: ${c.note}` : "To be confirmed"}
+                  </span>
+                  {c.status === "ask" && <span className="no-print text-[13px] leading-snug text-ink-3">Ask: {c.question}</span>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         <ClientAsks asks={brief.clientAsks} inBrief />
 
         {(brief.contacts?.length ?? 0) > 0 && (
@@ -1450,7 +1483,7 @@ function BriefTab({
           <button
             onClick={() =>
               copy(
-                briefToText(brief, sources, showReceipts, asks),
+                briefToText(brief, sources, showReceipts, asks, deep),
                 "Brief copied",
               )
             }
@@ -1587,6 +1620,8 @@ function QuestionsTab({
                   {PRIORITY_STYLE[q.priority][0]} ·{" "}
                   {/^not mentioned$/i.test(q.from) ? (
                     "missing from the request"
+                  ) : q.point?.startsWith("deep:") ? (
+                    "Full brief · extra check"
                   ) : (
                     <span className="font-mono">from {q.from}</span>
                   )}

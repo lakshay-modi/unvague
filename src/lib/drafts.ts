@@ -4,6 +4,7 @@ import type { PlanSettings } from "./plan";
 import type { AiReply, ReplyLang, ReplyStyle } from "./reply";
 import { createStore, del, entries, get, set } from "idb-keyval";
 import type { Brief } from "./engine/brief";
+import type { Deep } from "./engine/deep";
 import { countsOf, openInOrder, pointsOf, questionsOf } from "./engine/points";
 import type { Analysis, Question, SourceDoc } from "./engine/types";
 
@@ -22,6 +23,8 @@ export interface Draft {
   reply?: ReplyState;
   /** Steps the user has opened (review, brief, questions, plan): only these get a tick. */
   seen?: string[];
+  /** Go deeper: the Full brief's extra checks (the Quick check's points stay in analysis). */
+  deep?: Deep;
   /** The step the user was on last: a draft reopens there. */
   lastTab?: "review" | "brief" | "questions" | "plan";
 }
