@@ -5,6 +5,8 @@ import {
   CONTENT_OWNER_PATTERN,
   DELIVERABLE_TERMS,
   FEATURE_TERMS,
+  COLOUR_PATTERN,
+  PAGE_LIST_PATTERN,
   PAGES_PATTERN,
   PLATFORM_PATTERN,
   HINGLISH_DEADLINE_PATTERN,
@@ -145,6 +147,11 @@ export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate =
 
   const styleRef = firstMatch(sources, STYLE_REF_PATTERN);
   if (styleRef) items.push(item("confirmed", "style", `Reference: ${styleRef.quote}`, styleRef));
+  // Colours the client chose ("pastel colours") give the look a direction: no reference-site question.
+  const colours = firstMatch(sources, COLOUR_PATTERN);
+  if (colours) items.push(item("confirmed", "style", `Colours: ${colours.quote}`, colours));
+  // Pages counted or named one by one: "simple" there isn't a question about size.
+  const pagesKnown = !!firstMatch(sources, PAGES_PATTERN) || !!firstMatch(sources, PAGE_LIST_PATTERN);
 
   const platform = firstMatch(sources, PLATFORM_PATTERN);
   if (platform) items.push(item("confirmed", "platform", `Platform: ${platform.quote}`, platform));
@@ -198,7 +205,8 @@ export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate =
       const key = r.quote.toLowerCase();
       if (seenVague.has(key)) continue;
       // A concrete reference ("like Swiggy", a link) settles the look, so taste words beside it aren't flagged.
-      if (v.decisionKey === "style" && styleRef) continue;
+      if (v.decisionKey === "style" && (styleRef || colours)) continue;
+      if (v.title === "Size of the project" && pagesKnown && type !== "branding") continue;
       // "a small bakery", "a modern gym": words about the client's business are context, not a wish for the work.
       if (describesBusiness(textOf(sources, r), r.end)) continue;
       seenVague.add(key);

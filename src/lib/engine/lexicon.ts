@@ -115,6 +115,15 @@ export const BUDGET_PATTERN = /(?:₹|rs\.?|inr|\$|usd)\s?\d[\d,.]*\s?(?:k|lakh|
 export const PAGES_PATTERN = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)[- ]?(?:pages?|screens?|sections?|(?:blog )?articles|blog posts|(?:instagram |facebook |linkedin |social media )?(?:posts|reels)(?: (?:a|per|every) (?:week|day|month))?)\b|\d+\s?(?:पेज|पन्ने)/i;
 export const CONTENT_OWNER_PATTERN = /\b(?:we(?:'ll| will)? (?:provide|send|share|give)|i(?:'ll| will)? (?:provide|send|share|give)|you (?:write|arrange|provide) (?:the )?(?:content|text|photos|images))[^.!?\n]{0,40}|\b(?:content|photos?|text|images?)(?: sab)? hum (?:denge|bhejenge|de denge)|(?:कंटेंट|फोटो|फ़ोटो|टेक्स्ट)(?: सब)? (?:हम|मैं) (?:देंगे|भेजेंगे|दे देंगे|दूंगा|भेज दूंगा)/i;
 export const STYLE_REF_PATTERN = /\b(?:like|similar to|inspired by|reference:?)\s+(?:https?:\/\/[^\s)]+[^\s).,]|[\w.-]+\.(?:com|in|io|app|co)\b|[A-Z][\w]+(?: [A-Z][\w]+){0,3}(?:'s)?(?: (?:website|site|app))?)|\bjaisi [\w ]{2,20} ki hai/;
+const COLOUR_WORD = "pastel|earthy|neutral|monochrome|red|blue|green|pink|purple|lavender|yellow|orange|brown|gold|golden|black|white|beige|cream|maroon|navy|teal|grey|gray|peach|mint|olive|silver";
+/** Colours the client gave ("pastel colours", "black and gold theme", "colours: blue"): the look has a direction, so no reference-site question. */
+export const COLOUR_PATTERN = new RegExp(
+  `\\b(?:(?:light|dark|pale|bright|soft|deep|warm)\\s+)?(?:${COLOUR_WORD})(?:\\s*(?:,|and|aur|&|or)\\s*(?:(?:light|dark|pale|bright|soft|deep|warm)\\s+)?(?:${COLOUR_WORD}))*\\s+(?:colou?rs?|colou?r scheme|theme|palette|tones?|shades?|look|vibe)\\b|\\bcolou?rs?\\s*(?::|-|should be|like|in|mein)\\s*(?:${COLOUR_WORD})\\b`,
+  "i",
+);
+/** Pages named one by one ("Home, About, Services and Contact"): the size is known. */
+export const PAGE_LIST_PATTERN = /\b(?:home|about(?: us)?|services|contact(?: us)?|gallery|menu|pricing|blog|portfolio|team|faq|shop|testimonials)\b(?:\s*(?:,|and|aur|&|\/)\s*(?:pages?\s*)?\b(?:home|about(?: us)?|services|contact(?: us)?|gallery|menu|pricing|blog|portfolio|team|faq|shop|testimonials)\b){2,}/i;
+
 /** Hinglish time spans like “10 din me”, “2 hafte mein”. */
 export const HINGLISH_DEADLINE_PATTERN = /\b\d+ (?:din|dino|hafte|haftey|mahine) (?:me|mein|main|tak)\b|\d+ (?:दिन|दिनों|हफ्ते|हफ़्ते|हफ्तों|महीने) (?:में|मे|तक)/i;
 export const PLATFORM_PATTERN = /\b(android|ios|iphone|both platforms|play store|app store|godaddy|hostinger|our domain|have a domain|already have hosting)\b|एंड्रॉइड|आईफोन|प्ले स्टोर/i;

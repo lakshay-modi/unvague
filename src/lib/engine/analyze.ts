@@ -1,7 +1,7 @@
 import { clientQuestions } from "./asks";
 import { decisionsFor, variantOf } from "./checklists";
 import { CORRECTION } from "./festivals";
-import { describesBusiness, EXAMPLES_OF } from "./lexicon";
+import { describesBusiness, EXAMPLES_OF, PAGE_LIST_PATTERN, PAGES_PATTERN } from "./lexicon";
 import { contactSpans, unmaskText } from "./mask";
 import { findQuote } from "./normalize";
 import { countsOf, pointsOf, questionsOf } from "./points";
@@ -309,6 +309,16 @@ export function buildAnalysis(
   for (const i of [...items]) {
     const r = i.receipt;
     if (r && handedOver.some((q) => q.sourceId === r.sourceId && q.start <= r.start && q.end >= r.end)) items.splice(items.indexOf(i), 1);
+  }
+
+  // What the client already said settles it: colours or a reference settle the look, pages counted
+  // or named settle the size, so the AI's taste-word or "simple" questions about them go.
+  const lookSettled = items.some((i) => i.status === "confirmed" && i.decisionKey === "style" && /^(?:Reference|Colours):/.test(i.title));
+  const sizeSettled = projectType !== "branding" && sources.some((d) => PAGES_PATTERN.test(d.text) || PAGE_LIST_PATTERN.test(d.text));
+  for (const i of [...items]) {
+    if (i.status !== "unclear") continue;
+    if (lookSettled && i.decisionKey === "style") items.splice(items.indexOf(i), 1);
+    else if (sizeSettled && (i.term === "Size of the project" || /^(?:simple|basic|minimal|small|sada|saadi)$/i.test(i.receipt?.quote.trim() ?? ""))) items.splice(items.indexOf(i), 1);
   }
 
   // A client correcting themselves ("before Diwali, actually Navratri", "20k… sorry, 25k") gave one

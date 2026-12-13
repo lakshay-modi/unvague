@@ -96,7 +96,8 @@ export const DEEP_CHECKS: DeepDef[] = [
     hint: "what the work should mainly achieve (more bookings, enquiries, sales)",
     rank: 4,
     types: ALL,
-    find: /\b(?:so that|to get more|more (?:customers|members|clients|bookings|orders|sales|leads|enquiries|footfall)|increase \w+|grow (?:my|our|the)|generate leads|goal is)\b/i,
+    // Booking or ordering online already says what people should do there: no "book, buy, call or visit?".
+    find: /\b(?:so that|to get more|more (?:customers|members|clients|bookings|orders|sales|leads|enquiries|footfall)|increase \w+|grow (?:my|our|the)|generate leads|goal is|online booking|book(?:ings?)? online|(?:can|could|should|to) book|book (?:a |an |their )?(?:table|slot|appointment|class|session|shoot|room|stay|trial)|order online|online orders?|buy online|sell online)\b/i,
     // Plain words a small business can answer: no "success measures" (a bakery doesn't measure a logo).
     ask: ({ thing, type }) =>
       type === "branding"
