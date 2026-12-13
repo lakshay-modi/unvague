@@ -78,13 +78,34 @@ describe("each check is found, assumed or asked", () => {
     expect(features.receipt!.quote).toBe("membership booking online");
   });
 
-  it("every Ask the client item reaches the reply, numbered after the Quick check", () => {
+  it("only the 4 most important asks reach the reply, numbered after the Quick check; the rest are optional", () => {
     const questions = withDeepQuestions({ analysis: a, questions: a.questions }, deep);
     const asks = deep.checks.filter((c) => c.status === "ask");
-    expect(questions).toHaveLength(a.questions.length + asks.length);
-    expect(questions.slice(a.questions.length).map((q) => q.n)).toEqual(asks.map((_, k) => a.questions.length + k + 1));
+    const top = asks.filter((c) => c.inReply);
+    expect(top.map((c) => c.id).sort()).toEqual(["audience", "goal", "gym-plans", "gym-timings"]);
+    expect(asks.length).toBeGreaterThan(4);
+    expect(questions).toHaveLength(a.questions.length + 4);
+    expect(questions.slice(a.questions.length).map((q) => q.n)).toEqual([1, 2, 3, 4].map((k) => a.questions.length + k));
     const reply = templateReply({ style: "email", lang: "english", confirmed: [], questions: questions.map((q) => q.text) });
-    for (const c of asks) expect(reply.text).toContain(c.question!);
+    for (const c of top) expect(reply.text).toContain(c.question!);
+    for (const c of asks.filter((x) => !x.inReply)) expect(reply.text).not.toContain(c.question!);
+    // Ticking an optional one adds it.
+    const more = { ...deep, checks: deep.checks.map((c) => (c.id === "logo" ? { ...c, inReply: true } : c)) };
+    const added = withDeepQuestions({ analysis: a, questions: a.questions }, more);
+    expect(added).toHaveLength(a.questions.length + 5);
+    expect(added.some((q) => /logo/.test(q.text))).toBe(true);
+  });
+
+  it("no repeats: payments asked once, photos and reference sites left to the Quick check", () => {
+    const all = [...a.questions.map((q) => q.text), ...deep.checks.filter((c) => c.status === "ask").map((c) => c.question!)];
+    expect(all.filter((q) => /\bpay/i.test(q))).toHaveLength(1);
+    expect(all.filter((q) => /photos/i.test(q))).toHaveLength(1);
+    expect(all.filter((q) => /websites whose look|style references|reference sites/i.test(q))).toHaveLength(1);
+    // A cafe site (no gym plans) asks about payments with its features, still once.
+    const cafe = "Need a website for my cafe by 20 December, budget 20000.";
+    const ca = buildAnalysis(src(cafe), null, {}, undefined, ref);
+    const cafeAsks = [...ca.questions.map((q) => q.text), ...buildDeep(ca, src(cafe), null, undefined, 0).checks.map((c) => c.question ?? "")];
+    expect(cafeAsks.filter((q) => /\bpay/i.test(q))).toHaveLength(1);
   });
 });
 
@@ -114,14 +135,15 @@ describe("Go deeper reuses the Quick check", () => {
     const ai: AiDeepCheck[] = [
       { id: "gym-timings", status: "found", quote: "open 6am to 10pm", note: "Open 6am to 10pm", question: "" },
       { id: "goal", status: "found", quote: "membership booking online", note: "Members book online", question: "" },
-      { id: "audience", status: "ask", quote: "", note: "", question: "Is the site mainly for new members or for regulars?" },
+      { id: "audience", status: "ask", quote: "", note: "", question: "Do members pay online, and is the site for new members or regulars?" },
     ];
     const deep = buildDeep(a, src(GYM), ai, undefined, 0);
     const by = (id: string) => deep.checks.find((c) => c.id === id)!;
     expect(by("gym-timings").status).toBe("ask");
     expect(by("goal")).toMatchObject({ status: "found", origin: "ai" });
     expect(by("goal").receipt!.quote).toBe("membership booking online");
-    // The AI's question, worded for this client, is used when it is a real question.
-    expect(by("audience")).toMatchObject({ status: "ask", origin: "ai", question: "Is the site mainly for new members or for regulars?" });
+    // The app words its own questions: an AI rewording can repeat what another check asks (payments).
+    expect(by("audience")).toMatchObject({ status: "ask", origin: "rules" });
+    expect(by("audience").question).not.toMatch(/pay/);
   });
 });
