@@ -1259,4 +1259,24 @@ test.describe("round 5 fixes", () => {
     }
     expect(await page.evaluate(() => (window as unknown as { darkBottom: number }).darkBottom)).toBe(0);
   });
+
+  test("the home page draws its lower sections only near the screen, and they show once scrolled to", async ({ page }) => {
+    await page.goto("/");
+    const lower = page.locator(".home-below > *");
+    expect(await lower.count()).toBeGreaterThan(5);
+    // Off screen, they are skipped by the browser…
+    expect(await lower.evaluateAll((els) => els.map((e) => getComputedStyle(e).contentVisibility))).toEqual(
+      expect.arrayContaining(["auto"]),
+    );
+    const last = lower.last();
+    // The section's own box stays; what's inside it is skipped until it nears the screen.
+    const inside = (e: Element) => e.querySelector("*")!.checkVisibility({ contentVisibilityAuto: true });
+    expect(await last.evaluate(inside)).toBe(false);
+    // …and drawn as soon as they are scrolled to, staying where the scroll put them.
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
+    expect(await last.evaluate(inside)).toBe(true);
+    await page.waitForTimeout(300);
+    await expect(last).toBeInViewport();
+  });
 });
