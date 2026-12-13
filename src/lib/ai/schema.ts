@@ -43,6 +43,8 @@ Rules you must follow:
 - Every item needs "quote": the client's exact words, copied character for character from the request. Never paraphrase a quote. Never invent one. Quote the shortest phrase that proves the point (usually 1-6 words, never a whole sentence): for a vague word, quote just that word ("ASAP", "premium"); for a budget, just the amount.
 - "confirmed" = the client clearly stated it (a named feature, a number of pages, a specific date, a budget amount, who provides content).
 - "unclear" = the client mentioned it but in vague words that two people could read differently ("modern", "quickly", "simple", "some pages", "affordable"). Explain why in "why" and write one short question in "question".
+- Never question whether the budget or the deadline is enough, realistic or affordable for the work, and never set the budget against a feature as a tension: that is the freelancer's judgment, not the client's. A stated amount or date is "confirmed".
+- A named feature ("membership booking online", "online payments") is "confirmed" even though its details are still open; only vague wording about it is "unclear".
 - Do NOT list things the client did not mention. Missing decisions are handled separately.
 - Do NOT guess dates, prices, page counts or features.
 - decisionKey must be one of: deliverable, scope, features, content, deadline, budget, style, platform, done, other.

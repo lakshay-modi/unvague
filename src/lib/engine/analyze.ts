@@ -138,6 +138,20 @@ function fitsProject(question: string, type: ProjectType, sources: SourceDoc[]):
 }
 
 /**
+ * Whether the client's budget or time is enough is the freelancer's judgment, never a question for
+ * the client ("Is Rs.25,000 sufficient for membership booking?"). An AI point or clash that weighs
+ * money or time against the work says nothing about what the client meant.
+ */
+const JUDGES_ENOUGH =
+  /\b(?:sufficient|insufficient|enough|adequate|realistic|unrealistic|feasible|achievable|afford\w*|cover(?:s|ed)?\s+(?:the|all|this|that|it)|fit(?:s)?\s+(?:within|in)|within\s+(?:the|your|this|that)\s+(?:budget|price|timeline|time)|(?:tight|low|small|limited)\s+(?:budget|timeline|deadline)|budget\s+(?:vs|versus|against)|(?:vs|versus)\.?\s+(?:the\s+)?budget)\b/i;
+const MONEY_OR_TIME = /\b(?:budget|cost|price|rs\.?|inr|₹|rupees?|lakh|amount|money|deadline|timeline|time|days?|weeks?|date)\b|₹|\d/i;
+
+export function judgesEnough(...texts: (string | undefined)[]): boolean {
+  const t = texts.filter(Boolean).join(" ");
+  return JUDGES_ENOUGH.test(t) && MONEY_OR_TIME.test(t);
+}
+
+/**
  * Builds the final review. Every Confirmed or Unclear point must carry a receipt that the
  * quote checker found in the sources; AI points whose quote is not found are dropped.
  * Missing points come only from the checklist, never from the AI.
@@ -158,7 +172,9 @@ export function buildAnalysis(
 
   const contacts = findContacts(sources);
 
-  for (const a of ai?.items ?? []) {
+  for (const raw of ai?.items ?? []) {
+    // A point whose only doubt is whether the money or time is enough: the client's words are clear.
+    const a = raw.status === "unclear" && judgesEnough(raw.why, raw.question, raw.title) ? { ...raw, status: "confirmed" as const, title: raw.quote, why: "", question: "" } : raw;
     const found = findQuote(sources, unmaskText(a.quote, maskMap));
     if (!found) {
       droppedQuotes++;
@@ -246,6 +262,7 @@ export function buildAnalysis(
 
   const tensions: Tension[] = [...rules.tensions];
   for (const t of ai?.tensions ?? []) {
+    if (judgesEnough(t.why, t.question)) continue;
     const a = tidy(findQuote(sources, unmaskText(t.quoteA, maskMap)), sources);
     const b = tidy(findQuote(sources, unmaskText(t.quoteB, maskMap)), sources);
     if (!a || !b) {
