@@ -85,6 +85,28 @@ export function confirmedLines(brief: Brief, lang: ReplyLang = "english"): strin
   return [...new Set(lines)];
 }
 
+/**
+ * The recap as a person writes it: no raw "Feature: Pick their stylist" labels. What they need is
+ * said once, the features are one list, and the rest (budget, deadline) keep their plain names.
+ */
+export function recapLines(confirmed: string[], lang: ReplyLang = "english"): string[] {
+  const low = (t: string) => (/^[A-Z][a-z]/.test(t) && !/^[A-Z][a-z]+[A-Z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
+  const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} ${lang === "hinglish" ? "aur" : "and"} ${xs[xs.length - 1]}`);
+  const features = confirmed.filter((c) => /^Feature:\s*/.test(c)).map((c) => low(c.replace(/^Feature:\s*/, "").trim()));
+  const out: string[] = [];
+  let featuresAt = -1;
+  for (const c of confirmed) {
+    if (/^Feature:/.test(c)) {
+      if (featuresAt < 0) featuresAt = out.push("") - 1;
+      continue;
+    }
+    const m = /^(Deliverable|Kaam):\s*(.+)$/.exec(c);
+    out.push(m ? (lang === "hinglish" ? `Kaam: ${m[2]}` : `What you need: ${m[2]}`) : c);
+  }
+  if (featuresAt >= 0) out[featuresAt] = `${lang === "hinglish" ? "Zaroori features" : "It should include"}: ${list(features)}`;
+  return out.map((l) => `- ${l}`);
+}
+
 const HINGLISH_WORDS =
   /(?<![\p{L}])(hai|hain|chahiye|mujhe|humein|hume|hum|aap|aapka|bhai|bhaiya|ji|kya|kab|kitna|kitne|karna|karo|kar|ke|ki|ka|ko|liye|wala|wali|sa|se|pehle|tak|mein|me|aur|bhi|nahi|nahin|accha|acha|jaldi|din|hafte|thoda|ekdum|dukaan|bana|banana|dena|chalega)(?![\p{L}])/giu;
 
@@ -266,7 +288,7 @@ function assembleAi(input: ReplyInput, parts: AiReply): Reply {
       : theirQuestions(input.clientAsks, input.lang);
   const sign = signOff(input);
   const e = EMAIL[input.lang];
-  const recap = input.style === "email" && input.confirmed.length ? `${e.noted}\n${input.confirmed.map((c) => `- ${c}`).join("\n")}` : "";
+  const recap = input.style === "email" && input.confirmed.length ? `${e.noted}\n${recapLines(input.confirmed, input.lang).join("\n")}` : "";
   const close = input.style === "email" || tone === "formal" ? e.close : "Thanks!";
   const text = [
     greeting(input),
@@ -297,7 +319,7 @@ export function assemble(input: ReplyInput, parts: AiReply): Reply {
   }
   // Email: formal, in one language (English unless the user picks Hinglish).
   const e = EMAIL[input.lang];
-  const recap = input.confirmed.length ? `${e.noted}\n${input.confirmed.map((c) => `- ${c}`).join("\n")}` : "";
+  const recap = input.confirmed.length ? `${e.noted}\n${recapLines(input.confirmed, input.lang).join("\n")}` : "";
   const text = [
     input.tone ? greeting(input) : e.greet(name),
     parts.opening.trim(),
