@@ -1,12 +1,30 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { PAPER } from "@/lib/theme";
 
 export const THEME_KEY = "unvague-theme";
 
-/** Runs in <head> before first paint: saved choice, else the device setting. */
-/** Dark unless the visitor chose light: the site opens in dark mode by default. */
-export const THEME_SCRIPT = `(function(){var d=true;try{d=localStorage.getItem("${THEME_KEY}")!=="light"}catch(e){}document.documentElement.classList.toggle("dark",d)})()`;
+/**
+ * Phone browsers paint their own bars, and on some the strip under the bottom toolbar, in the
+ * page's theme colour. It has to follow the theme: a dark bar under a light page showed as a dark
+ * strip at the bottom of the screen whenever the toolbar slid in or out, as it does on every step
+ * change (the page scrolls back to the top).
+ */
+const BAR_FN = `function(d){var m=document.querySelector('meta[name="theme-color"]');if(!m){m=document.createElement("meta");m.name="theme-color";document.head.appendChild(m)}m.setAttribute("content",d?"${PAPER.dark}":"${PAPER.light}")}`;
+
+/** Runs in <head> before first paint. Dark unless the visitor chose light: the site opens dark by default. */
+export const THEME_SCRIPT = `(function(){var d=true;try{d=localStorage.getItem("${THEME_KEY}")!=="light"}catch(e){}document.documentElement.classList.toggle("dark",d);(${BAR_FN})(d)})()`;
+
+function setBarColour(dark: boolean) {
+  let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (!meta) {
+    meta = document.createElement("meta");
+    meta.name = "theme-color";
+    document.head.appendChild(meta);
+  }
+  meta.setAttribute("content", dark ? PAPER.dark : PAPER.light);
+}
 
 export function ThemeToggle() {
   const dark = useSyncExternalStore(subscribe, isDark, () => null);
@@ -19,6 +37,7 @@ export function ThemeToggle() {
     // every element at once cost ~0.5 s per frame on a mid-range phone), then allowed again.
     root.classList.add("theme-switching");
     root.classList.toggle("dark", next);
+    setBarColour(next);
     requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("theme-switching")));
     try {
       localStorage.setItem(THEME_KEY, next ? "dark" : "light");

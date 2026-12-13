@@ -3,6 +3,7 @@ import "./globals.css";
 import { Ambient } from "@/components/Ambient";
 import { Spotlight } from "@/components/Spotlight";
 import { THEME_SCRIPT } from "@/components/ThemeToggle";
+import { PAPER } from "@/lib/theme";
 import { INTRO_SCRIPT } from "@/components/Intro";
 
 const SITE_URL = "https://unvague.vercel.app";
@@ -26,8 +27,9 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  // The site opens dark by default, so the browser bar matches it.
-  themeColor: "#0e0f12",
+  // The site opens dark by default, so the browser bar matches it; THEME_SCRIPT and the theme
+  // button switch it to the light page colour for the light theme.
+  themeColor: PAPER.dark,
   colorScheme: "dark light",
 };
 
