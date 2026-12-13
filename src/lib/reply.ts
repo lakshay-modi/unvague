@@ -21,6 +21,8 @@ export interface ReplyInput {
   /** "Label: value" lines, only from confirmed (or user-set) brief points. */
   confirmed: string[];
   questions: string[];
+  /** Questions the client asked us ("Can you also suggest colours?"): the reply says they'll be answered. */
+  clientAsks?: string[];
   clientName?: string;
   userName?: string;
   business?: string;
@@ -101,13 +103,27 @@ const TEMPLATE: Record<ReplyLang, Omit<AiReply, "questions">> = {
   },
 };
 
+/** Code-written: the client's own questions are acknowledged, never answered or dropped. */
+export function theirQuestions(asks: string[] | undefined, lang: ReplyLang): string {
+  const qs = (asks ?? []).map((q) => q.trim()).filter(Boolean);
+  if (!qs.length) return "";
+  if (lang === "hinglish")
+    return qs.length === 1
+      ? `Aapne yeh bhi poocha: “${qs[0]}” Iska jawab main final brief ke saath dunga.`
+      : `Aapne yeh bhi poocha:\n${qs.map((q) => `- “${q}”`).join("\n")}\nInke jawab main final brief ke saath dunga.`;
+  return qs.length === 1
+    ? `You also asked: “${qs[0]}” I’ll answer that along with the final brief.`
+    : `You also asked:\n${qs.map((q) => `- “${q}”`).join("\n")}\nI’ll answer these along with the final brief.`;
+}
+
 export function assemble(input: ReplyInput, parts: AiReply): Reply {
   const name = input.clientName?.trim();
+  const theirs = theirQuestions(input.clientAsks, input.lang);
   const sign = signOff(input);
   if (input.style === "whatsapp") {
     const hi = input.lang === "hinglish" ? `Hi${name ? ` ${name}` : ""}! 🙏` : `Hi${name ? ` ${name}` : ""}!`;
     const thanks = input.lang === "hinglish" ? "Thanks!" : "Thanks!";
-    const text = [hi, parts.opening.trim(), numbered(parts.questions), parts.nextStep.trim(), sign ? `${thanks}\n${sign}` : thanks]
+    const text = [hi, parts.opening.trim(), numbered(parts.questions), theirs, parts.nextStep.trim(), sign ? `${thanks}\n${sign}` : thanks]
       .filter(Boolean)
       .join("\n\n");
     return { text };
@@ -120,6 +136,7 @@ export function assemble(input: ReplyInput, parts: AiReply): Reply {
     parts.opening.trim(),
     recap,
     `${e.ask}\n\n${numbered(parts.questions)}`,
+    theirs,
     parts.nextStep.trim(),
     `${e.close}${sign ? `\n${sign}` : ""}`,
   ]
@@ -231,7 +248,7 @@ export function checkAiReply(input: ReplyInput, ai: AiReply): string[] {
   const problems: string[] = [];
   if (ai.questions.length !== input.questions.length) problems.push("question count changed");
   if (ai.questions.some((q) => !q.trim())) problems.push("empty question");
-  const allowed = [...input.confirmed, ...input.questions].join("\n");
+  const allowed = [...input.confirmed, ...input.questions, ...(input.clientAsks ?? [])].join("\n");
   const all = [ai.subject, ai.opening, ai.nextStep, ...ai.questions].join("\n");
   const claims = unsupportedClaims(all, allowed);
   if (claims.length) problems.push(`not in the brief: ${claims.join(", ")}`);
@@ -300,7 +317,7 @@ export function mailtoLink(reply: Pick<Reply, "subject" | "text">, to?: string |
 
 /** A short fingerprint of what a draft was written from, so the screen can say when it is out of date. */
 export function basisOf(input: ReplyInput): string {
-  const s = JSON.stringify([input.style, input.lang, input.confirmed, input.questions]);
+  const s = JSON.stringify([input.style, input.lang, input.confirmed, input.questions, ...(input.clientAsks?.length ? [input.clientAsks] : [])]);
   let h = 0;
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
   return String(h >>> 0);

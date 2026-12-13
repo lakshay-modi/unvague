@@ -100,6 +100,8 @@ export interface Analysis {
   droppedQuotes: number;
   /** Phone numbers, emails and UPI IDs in the request: contact details, never a project decision. */
   contacts?: Contact[];
+  /** Questions the client asked ("Can you also suggest colours?"): to answer in the reply. */
+  clientAsks?: Receipt[];
 }
 
 export interface Contact {

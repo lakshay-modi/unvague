@@ -66,6 +66,7 @@ export function ReplyPanel({
     lang,
     confirmed: confirmedLines(draft.brief, lang),
     questions: draft.questions.map((q) => askIn(q, replyLang, draft.analysis.projectType)).filter(Boolean),
+    clientAsks: (draft.brief.clientAsks ?? draft.analysis.clientAsks ?? []).map((r) => r.quote),
     clientName: state.clientName,
     userName: profile.name,
     business: profile.business,

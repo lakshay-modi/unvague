@@ -38,6 +38,8 @@ export interface Brief {
   deliverables: BriefDeliverable[];
   /** Phone numbers and emails from the request: who to send the reply to, never a decision. */
   contacts?: Contact[];
+  /** Questions the client asked: answered in the reply, listed so none is forgotten. */
+  clientAsks?: Receipt[];
 }
 
 const stripPrefix = (t: string) => t.replace(/^(Deliverable|Feature|Size|Budget|Content|Reference|Platform|Date mentioned|Deadline|Time given):\s*/i, "");
@@ -141,7 +143,7 @@ export function buildBrief(analysis: Analysis, ref: Date = new Date()): Brief {
       return { id: i.id, key: i.decisionKey, text: pointText(i), ...(summary ? { summary } : {}), receipt: i.receipt, done: false };
     });
 
-  return { title: `${PROJECT_TYPE_LABEL[analysis.projectType]} brief`, fields, deliverables, contacts: analysis.contacts ?? [] };
+  return { title: `${PROJECT_TYPE_LABEL[analysis.projectType]} brief`, fields, deliverables, contacts: analysis.contacts ?? [], clientAsks: analysis.clientAsks ?? [] };
 }
 
 /** Confirmed fields already shown as checklist lines, so the brief doesn't say them twice. */
@@ -181,6 +183,10 @@ export function briefToText(brief: Brief, sources: SourceDoc[], withReceipts = t
     const two = !f.value.trim() && f.conflict?.length ? `To be confirmed (the message gives ${f.conflict.join(" and ")})` : value;
     lines.push(`${f.label}: ${two}${f.status === "user" ? " (set by you)" : ""}${proof}`);
     if (!f.value.trim() && asks[f.key]) lines.push(`   Ask: ${asks[f.key]}`);
+  }
+  if (brief.clientAsks?.length) {
+    lines.push("", "The client asked (answer in your reply):");
+    for (const q of brief.clientAsks) lines.push(`- “${q.quote}”`);
   }
   if (brief.contacts?.length) {
     lines.push("", "Contact details:");

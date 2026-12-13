@@ -1,3 +1,4 @@
+import { clientQuestions } from "./asks";
 import { decisionsFor } from "./checklists";
 import { describesBusiness, EXAMPLES_OF } from "./lexicon";
 import { contactSpans, unmaskText } from "./mask";
@@ -303,6 +304,7 @@ export function buildAnalysis(
     aiNote,
     droppedQuotes,
     contacts,
+    clientAsks: clientQuestions(sources),
   };
 }
 

@@ -555,6 +555,7 @@ function ReviewTab({
         {analysis.tensions.map((t) => (
           <TensionCard key={t.id} t={t} />
         ))}
+        <ClientAsks asks={analysis.clientAsks} />
       </section>
 
       <section className="flex flex-col gap-6">
@@ -1152,6 +1153,26 @@ function SourceCard({
   );
 }
 
+/** Questions the client asked: not decisions, but each needs an answer, so the reply says so. */
+function ClientAsks({ asks, inBrief }: { asks?: Analysis["clientAsks"]; inBrief?: boolean }) {
+  if (!asks?.length) return null;
+  return (
+    <section aria-labelledby={inBrief ? "asks-brief" : "asks-review"} data-client-asks className="flex flex-col gap-2 rounded-2xl border border-line bg-white p-4">
+      <h3 id={inBrief ? "asks-brief" : "asks-review"} className="text-xs font-semibold uppercase tracking-[0.05em] text-ink-3">
+        The client asked {asks.length === 1 ? "you" : `you ${asks.length} things`}
+      </h3>
+      <ul className="flex flex-col gap-1.5">
+        {asks.map((q) => (
+          <li key={`${q.sourceId}-${q.start}`} className="text-[15px] leading-snug">
+            “{q.quote}”
+          </li>
+        ))}
+      </ul>
+      <p className="text-[13px] text-ink-3">Not a decision to settle, so it isn’t scored. The reply tells the client you’ll answer it with the final brief.</p>
+    </section>
+  );
+}
+
 function TensionCard({ t }: { t: Tension }) {
   return (
     <motion.div
@@ -1360,6 +1381,8 @@ function BriefTab({
               </motion.div>
             ))}
         </section>
+
+        <ClientAsks asks={brief.clientAsks} inBrief />
 
         {(brief.contacts?.length ?? 0) > 0 && (
           <section aria-labelledby="contacts-title" className="flex flex-col gap-2 rounded-2xl border border-line bg-white p-4">
