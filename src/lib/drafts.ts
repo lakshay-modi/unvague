@@ -1,7 +1,7 @@
 "use client";
 
 import type { PlanSettings } from "./plan";
-import type { AiReply, ReplyLang, ReplyStyle } from "./reply";
+import type { AiReply, ReplyLang, ReplyStyle, ReplyTone } from "./reply";
 import { createStore, del, entries, get, set } from "idb-keyval";
 import type { Brief } from "./engine/brief";
 import type { Deep } from "./engine/deep";
@@ -36,8 +36,10 @@ export interface ReplyState {
   lang?: ReplyLang;
   /** The email's language: English unless the user picks Hinglish. */
   emailLang?: ReplyLang;
+  /** Friendly, formal or short: by default, how the client wrote. */
+  tone?: ReplyTone;
   /** Per style: the AI's checked parts (names are added live), or the text as the user edited it. */
-  drafts?: Partial<Record<ReplyStyle, { by: "ai" | "edited"; parts?: AiReply; text?: string; subject?: string; basis: string }>>;
+  drafts?: Partial<Record<ReplyStyle, { by: "ai" | "edited"; parts?: AiReply; text?: string; subject?: string; basis: string; variant?: number }>>;
 }
 
 let store: ReturnType<typeof createStore> | null = null;

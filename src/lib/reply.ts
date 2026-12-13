@@ -9,11 +9,12 @@
  * Kept free of browser and server imports.
  */
 import { isInChecklist, type Brief } from "./engine/brief";
-import type { SourceDoc } from "./engine/types";
+import type { ProjectType, Question, SourceDoc } from "./engine/types";
 import { englishCore, isHinglish, youify } from "./phrasing";
 
 export type ReplyStyle = "whatsapp" | "email";
 export type ReplyLang = "english" | "hinglish";
+export type ReplyTone = "friendly" | "formal" | "short";
 
 export interface ReplyInput {
   style: ReplyStyle;
@@ -26,6 +27,14 @@ export interface ReplyInput {
   clientName?: string;
   userName?: string;
   business?: string;
+  /** Friendly, formal or short: by default, how the client wrote. */
+  tone?: ReplyTone;
+  /** The client's business ("Sattva Yoga"), when the request names it. */
+  clientBusiness?: string;
+  /** What the client wants, from the brief only ("Website for Sattva Yoga, with class booking"). */
+  goal?: string;
+  /** Per question: its topic, whether it blocks the start, and a default the freelancer can offer. */
+  plan?: { topic: string; blocker: boolean; fallback?: string }[];
 }
 
 /** What the AI is allowed to write. */
@@ -34,6 +43,12 @@ export interface AiReply {
   opening: string;
   questions: string[];
   nextStep: string;
+  /** One line restating what the client wants, from the brief. */
+  goalLine?: string;
+  /** Per question: the default offered if the client isn't sure ("" when none), in the reply's words. */
+  defaults?: string[];
+  /** Per thing the client asked: a short answer that promises no price, date or number. */
+  answers?: string[];
 }
 
 export interface Reply {
@@ -82,6 +97,89 @@ export function detectLang(sources: Pick<SourceDoc, "text">[]): ReplyLang {
   return words > 0 && hits >= 3 && hits / words >= 0.12 ? "hinglish" : "english";
 }
 
+/** The client's own name, when they give it: "I'm Kabir", "This is Meera", or a sign-off line. */
+export function clientNameOf(sources: Pick<SourceDoc, "text">[]): string | undefined {
+  const text = sources.map((s) => s.text).join("\n");
+  const NOT = /^(?:a|an|the|looking|planning|from|in|on|at|here|interested|sure|not|very|so|just|also|writing|reaching|starting|opening|running|trying|hoping|happy|glad|going|ok|okay|good|fine|available|free|new|your|our|my)$/i;
+  const said = /\b(?:I'm|I’m|I am|this is|my name is|mera naam|main)\s+(\p{Lu}[\p{Ll}]+)(?:\s+(\p{Lu}[\p{Ll}]+))?/u.exec(text);
+  if (said && !NOT.test(said[1])) return said[1];
+  const sign = /(?:^|\n)\s*(?:regards|best regards|warm regards|kind regards|thanks|thank you|cheers|sincerely|dhanyavaad)[,.!]?\s*\n\s*(?:[-–]\s*)?(\p{Lu}[\p{Ll}]+)(?:\s+\p{Lu}[\p{Ll}]+)?\s*(?:\n|$)/iu.exec(text);
+  if (sign && !NOT.test(sign[1])) return sign[1];
+  return undefined;
+}
+
+/** How the client wrote: formal ("Dear Sir… Regards"), short (a quick line), or friendly. */
+export function detectTone(sources: Pick<SourceDoc, "text">[]): ReplyTone {
+  const text = sources.map((s) => s.text).join("\n");
+  if (/\b(?:dear|regards|sincerely|kindly|respected|we require|we would like|please find|greetings|yours (?:truly|faithfully))\b/i.test(text)) return "formal";
+  const words = text.match(/[\p{L}\p{N}]+/gu)?.length ?? 0;
+  return words > 0 && words < 22 ? "short" : "friendly";
+}
+
+/** Where the client wrote from: an email (subject, "Dear", a sign-off) gets an email back. */
+export function detectStyle(sources: Pick<SourceDoc, "text">[]): ReplyStyle {
+  const text = sources.map((s) => s.text).join("\n");
+  return /^\s*subject\s*:|\b(?:dear (?:sir|madam|team|\p{Lu})|regards|sincerely|yours (?:truly|faithfully))\b/imu.test(text) ? "email" : "whatsapp";
+}
+
+type Topic = "scope" | "content" | "style" | "time" | "other";
+const TOPIC_OF: Record<string, Topic> = { deliverable: "scope", scope: "scope", features: "scope", platform: "scope", content: "content", style: "style", deadline: "time", budget: "time", done: "other", other: "other" };
+const TOPIC_NAME: Record<ReplyLang, Record<Topic, string>> = {
+  english: { scope: "What it includes", content: "Content", style: "Look and feel", time: "Timing and budget", other: "Other details" },
+  hinglish: { scope: "Kaam mein kya hoga", content: "Content", style: "Look aur feel", time: "Time aur budget", other: "Baaki details" },
+};
+
+/**
+ * A default the freelancer can offer when the client isn't sure, per kind of question. Fixed
+ * text, so the AI never makes one up; it may only reword it.
+ */
+function fallbackFor(q: Question, type: ProjectType, lang: ReplyLang): string | undefined {
+  const t = `${q.original ?? q.text} ${q.point ?? ""}`.toLowerCase();
+  const en = (() => {
+    if (/domain|hosting/.test(t)) return "If you don’t have them yet, I can set them up for you.";
+    if (type === "website" && /\bpages?\b/.test(t)) return "If you’re not sure, I’ll plan for 5 pages: Home, About, Services, Gallery and Contact.";
+    if (type === "mobile_app" && /android|iphone|ios|platform|devices/.test(t)) return "If you’re not sure, I’ll plan for Android first.";
+    if (/file formats?|svg|png/.test(t)) return "If you’re not sure, I’ll send SVG, PNG and PDF files.";
+    if (q.decisionKey === "content" || /text and photos|photos/.test(t)) return "If they aren’t ready, I’ll start with placeholder text and photos and swap yours in later.";
+    if (q.decisionKey === "style" || /look you like|logos you like|examples of/.test(t)) return "If you don’t have examples, I’ll share 2–3 style options for you to pick from.";
+    return undefined;
+  })();
+  if (!en || lang === "english") return en;
+  const hi: Record<string, string> = {
+    "If you don’t have them yet, I can set them up for you.": "Agar abhi nahi hain, toh main set up kar dunga.",
+    "If you’re not sure, I’ll plan for 5 pages: Home, About, Services, Gallery and Contact.": "Agar pakka nahi hai, toh main 5 pages plan karunga: Home, About, Services, Gallery aur Contact.",
+    "If you’re not sure, I’ll plan for Android first.": "Agar pakka nahi hai, toh main pehle Android plan karunga.",
+    "If you’re not sure, I’ll send SVG, PNG and PDF files.": "Agar pakka nahi hai, toh main SVG, PNG aur PDF files bhejunga.",
+    "If they aren’t ready, I’ll start with placeholder text and photos and swap yours in later.": "Agar abhi ready nahi hain, toh main placeholder text aur photos se shuru karke baad mein aapke laga dunga.",
+    "If you don’t have examples, I’ll share 2–3 style options for you to pick from.": "Agar examples nahi hain, toh main 2–3 style options bhejunga, aap choose kar lena.",
+  };
+  return hi[en];
+}
+
+/**
+ * For each question in the reply: its topic, whether it blocks the start (at most two: blockers
+ * first, else the most important one), and a default to offer.
+ */
+export function replyPlan(questions: Question[], type: ProjectType, lang: ReplyLang): NonNullable<ReplyInput["plan"]> {
+  const blockers = questions.map((q, i) => (q.priority === "blocker" ? i : -1)).filter((i) => i >= 0).slice(0, 2);
+  if (!blockers.length) {
+    const top = questions.findIndex((q) => q.priority === "important");
+    if (top >= 0) blockers.push(top);
+  }
+  return questions.map((q, i) => ({
+    topic: TOPIC_NAME[lang][TOPIC_OF[q.decisionKey] ?? "other"],
+    blocker: blockers.includes(i),
+    fallback: blockers.includes(i) ? undefined : fallbackFor(q, type, lang),
+  }));
+}
+
+/** Which lines of the AI's reply say something the template doesn't (shown highlighted). */
+export function changedLines(ai: string, template: string): boolean[] {
+  const flat = (l: string) => l.trim().toLowerCase().replace(/^\d+\.\s*/, "").replace(/\s+/g, " ");
+  const known = new Set(template.split("\n").map(flat));
+  return ai.split("\n").map((l) => !!l.trim() && !known.has(flat(l)));
+}
+
 /* ---------------- Assembly ---------------- */
 
 const numbered = (qs: string[]) => qs.map((q, i) => `${i + 1}. ${q.trim()}`).join("\n");
@@ -116,12 +214,79 @@ export function theirQuestions(asks: string[] | undefined, lang: ReplyLang): str
     : `You also asked:\n${qs.map((q) => `- “${q}”`).join("\n")}\nI’ll answer these along with the final brief.`;
 }
 
+/** The greeting, from the style and tone: a formal message never opens with "Hi!". */
+export function greeting(input: Pick<ReplyInput, "style" | "lang" | "tone" | "clientName">): string {
+  const name = input.clientName?.trim();
+  const tone = input.tone ?? (input.style === "email" ? "formal" : "friendly");
+  if (input.lang === "hinglish") return tone === "formal" ? `Namaste${name ? ` ${name}` : ""},` : `Hi${name ? ` ${name}` : ""}!${tone === "friendly" ? " 🙏" : ""}`;
+  if (tone === "formal") return name ? `Dear ${name},` : "Hello,";
+  return tone === "short" ? `Hi${name ? ` ${name}` : ""},` : `Hi${name ? ` ${name}` : ""}!`;
+}
+
+const HEADS: Record<ReplyLang, { first: [string, string]; rest: string; asked: string }> = {
+  english: { first: ["Before I can start, I need this answer:", "Before I can start, I need these answers:"], rest: "And a few more details:", asked: "You asked:" },
+  hinglish: { first: ["Kaam shuru karne se pehle yeh jawab zaroori hai:", "Kaam shuru karne se pehle yeh jawab zaroori hain:"], rest: "Aur kuch details:", asked: "Aapne poocha:" },
+};
+
+/**
+ * The AI's version: the client's goal in one line, the questions that block the start first, the
+ * rest grouped by topic, each with a default the freelancer can go with, and an answer to what
+ * the client asked. Code still writes the greeting, the numbering, the recap and the sign-off.
+ */
+function assembleAi(input: ReplyInput, parts: AiReply): Reply {
+  const plan = input.plan ?? [];
+  const tone = input.tone ?? (input.style === "email" ? "formal" : "friendly");
+  const h = HEADS[input.lang];
+  const idx = parts.questions.map((_, i) => i);
+  const first = idx.filter((i) => plan[i]?.blocker);
+  const rest = idx.filter((i) => !plan[i]?.blocker);
+  const topics = [...new Set(rest.map((i) => plan[i]?.topic ?? ""))];
+  let n = 0;
+  const line = (i: number) => {
+    n += 1;
+    const d = parts.defaults?.[i]?.trim();
+    return `${n}. ${parts.questions[i].trim()}${d ? `\n   ${d}` : ""}`;
+  };
+  const blocks: string[] = [];
+  if (first.length) blocks.push(`${h.first[first.length === 1 ? 0 : 1]}\n${first.map(line).join("\n")}`);
+  if (tone === "short" || topics.length < 2) {
+    if (rest.length) blocks.push(`${first.length ? `${h.rest}\n` : ""}${rest.map(line).join("\n")}`);
+  } else {
+    for (const t of topics) {
+      const mine = rest.filter((i) => (plan[i]?.topic ?? "") === t);
+      blocks.push(`${t ? `${t}:\n` : ""}${mine.map(line).join("\n")}`);
+    }
+  }
+  const asks = (input.clientAsks ?? []).map((q) => q.trim()).filter(Boolean);
+  const answered =
+    asks.length && parts.answers?.length === asks.length
+      ? asks.map((q, i) => `${h.asked} “${q}”\n${parts.answers![i].trim()}`).join("\n\n")
+      : theirQuestions(input.clientAsks, input.lang);
+  const sign = signOff(input);
+  const e = EMAIL[input.lang];
+  const recap = input.style === "email" && input.confirmed.length ? `${e.noted}\n${input.confirmed.map((c) => `- ${c}`).join("\n")}` : "";
+  const close = input.style === "email" || tone === "formal" ? e.close : "Thanks!";
+  const text = [
+    greeting(input),
+    [parts.goalLine?.trim(), parts.opening.trim()].filter(Boolean).join(" "),
+    recap,
+    ...blocks,
+    answered,
+    parts.nextStep.trim(),
+    `${close}${sign ? `\n${sign}` : ""}`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return input.style === "email" ? { subject: parts.subject.trim() || e.subject, text } : { text };
+}
+
 export function assemble(input: ReplyInput, parts: AiReply): Reply {
+  if (parts.goalLine !== undefined) return assembleAi(input, parts);
   const name = input.clientName?.trim();
   const theirs = theirQuestions(input.clientAsks, input.lang);
   const sign = signOff(input);
   if (input.style === "whatsapp") {
-    const hi = input.lang === "hinglish" ? `Hi${name ? ` ${name}` : ""}! 🙏` : `Hi${name ? ` ${name}` : ""}!`;
+    const hi = input.tone ? greeting(input) : input.lang === "hinglish" ? `Hi${name ? ` ${name}` : ""}! 🙏` : `Hi${name ? ` ${name}` : ""}!`;
     const thanks = input.lang === "hinglish" ? "Thanks!" : "Thanks!";
     const text = [hi, parts.opening.trim(), numbered(parts.questions), theirs, parts.nextStep.trim(), sign ? `${thanks}\n${sign}` : thanks]
       .filter(Boolean)
@@ -132,7 +297,7 @@ export function assemble(input: ReplyInput, parts: AiReply): Reply {
   const e = EMAIL[input.lang];
   const recap = input.confirmed.length ? `${e.noted}\n${input.confirmed.map((c) => `- ${c}`).join("\n")}` : "";
   const text = [
-    e.greet(name),
+    input.tone ? greeting(input) : e.greet(name),
     parts.opening.trim(),
     recap,
     `${e.ask}\n\n${numbered(parts.questions)}`,
@@ -218,6 +383,9 @@ export function cleanAiReply(ai: AiReply): AiReply {
     nextStep: t(ai.nextStep),
     // Strips numbering, bullets and stray leading punctuation, e.g. "2. ", "- " or ",Aapke".
     questions: ai.questions.map((q) => t(q.replace(/^[\s,;:.]*(?:\d+[.)]|[-•*])?[\s,;:]*/, ""))),
+    ...(ai.goalLine !== undefined ? { goalLine: t(ai.goalLine) } : {}),
+    ...(ai.defaults ? { defaults: ai.defaults.map(t) } : {}),
+    ...(ai.answers ? { answers: ai.answers.map(t) } : {}),
   };
 }
 
@@ -248,8 +416,12 @@ export function checkAiReply(input: ReplyInput, ai: AiReply): string[] {
   const problems: string[] = [];
   if (ai.questions.length !== input.questions.length) problems.push("question count changed");
   if (ai.questions.some((q) => !q.trim())) problems.push("empty question");
-  const allowed = [...input.confirmed, ...input.questions, ...(input.clientAsks ?? [])].join("\n");
-  const all = [ai.subject, ai.opening, ai.nextStep, ...ai.questions].join("\n");
+  const fallbacks = (input.plan ?? []).map((p) => p.fallback ?? "");
+  const allowed = [...input.confirmed, ...input.questions, ...(input.clientAsks ?? []), ...fallbacks, input.goal ?? "", input.clientBusiness ?? "", input.clientName ?? ""].join("\n");
+  const all = [ai.subject, ai.opening, ai.nextStep, ai.goalLine ?? "", ...ai.questions, ...(ai.defaults ?? []), ...(ai.answers ?? [])].join("\n");
+  // A default only where code offered one: the AI never makes one up.
+  if (ai.defaults && (ai.defaults.length !== input.questions.length || ai.defaults.some((d, i) => d.trim() && !fallbacks[i]))) problems.push("made-up default");
+  if (ai.answers && ai.answers.length !== (input.clientAsks ?? []).length) problems.push("answer count changed");
   const claims = unsupportedClaims(all, allowed);
   if (claims.length) problems.push(`not in the brief: ${claims.join(", ")}`);
   const invented = inventedFacts(all, allowed);
@@ -257,7 +429,7 @@ export function checkAiReply(input: ReplyInput, ai: AiReply): string[] {
   // One language per reply: an email or English WhatsApp has no Hinglish the brief didn't have;
   // a Hinglish WhatsApp asks every question in Hinglish.
   const lang = input.lang;
-  if (lang === "english" && [ai.opening, ai.nextStep, ai.subject].some(isHinglish)) problems.push("Hinglish in an English reply");
+  if (lang === "english" && [ai.opening, ai.nextStep, ai.subject, ai.goalLine ?? ""].some(isHinglish)) problems.push("Hinglish in an English reply");
   if (lang === "hinglish" && ai.questions.some((q) => !isHinglish(q))) problems.push("English question in a Hinglish reply");
   return problems;
 }
@@ -319,7 +491,7 @@ export function mailtoFits(reply: Pick<Reply, "subject" | "text">, to?: string |
 
 /** A short fingerprint of what a draft was written from, so the screen can say when it is out of date. */
 export function basisOf(input: ReplyInput): string {
-  const s = JSON.stringify([input.style, input.lang, input.confirmed, input.questions, ...(input.clientAsks?.length ? [input.clientAsks] : [])]);
+  const s = JSON.stringify([input.style, input.lang, input.confirmed, input.questions, ...(input.clientAsks?.length ? [input.clientAsks] : []), ...(input.tone ? [input.tone] : [])]);
   let h = 0;
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
   return String(h >>> 0);

@@ -6,10 +6,15 @@ import { maskText, unmaskText } from "@/lib/engine/mask";
 import {
   assemble,
   basisOf,
+  changedLines,
   checkAiReply,
   cleanAiReply,
+  clientNameOf,
   confirmedLines,
   detectLang,
+  detectStyle,
+  detectTone,
+  replyPlan,
   mailtoFits,
   mailtoLink,
   templateReply,
@@ -19,7 +24,9 @@ import {
   type ReplyInput,
   type ReplyLang,
   type ReplyStyle,
+  type ReplyTone,
 } from "@/lib/reply";
+import { brandOf } from "@/lib/engine/requests";
 import { askIn } from "@/lib/phrasing";
 import { ChatIcon, CheckIcon, CopyIcon, MailIcon } from "./icons";
 
@@ -48,8 +55,15 @@ export function ReplyPanel({
   copied: string | null;
 }) {
   const state = draft.reply ?? {};
-  const style: ReplyStyle = state.style ?? "whatsapp";
+  // The channel, tone and client's name come from the message unless the user changes them.
+  const style: ReplyStyle = state.style ?? detectStyle(draft.sources);
   const detected = useMemo(() => detectLang(draft.sources), [draft.sources]);
+  const toneWritten = useMemo(() => detectTone(draft.sources), [draft.sources]);
+  const tone: ReplyTone = state.tone ?? toneWritten;
+  const namedIn = useMemo(() => clientNameOf(draft.sources), [draft.sources]);
+  const clientName = state.clientName ?? namedIn;
+  const clientBusiness = useMemo(() => brandOf(draft.sources.map((x) => x.text).join("\n")), [draft.sources]);
+  const [showChanges, setShowChanges] = useState(false);
   // Each style has its own language: WhatsApp follows the client, an email is English unless changed.
   const lang: ReplyLang = style === "email" ? (state.emailLang ?? "english") : (state.lang ?? detected);
   const [profile, setProfile] = useState<Profile>(readProfile);
@@ -62,13 +76,18 @@ export function ReplyPanel({
   const contacts = draft.brief.contacts ?? draft.analysis.contacts ?? [];
   const phone = contacts.find((c) => c.kind === "phone")?.value;
   const email = contacts.find((c) => c.kind === "email")?.value;
+  const asked = draft.questions.map((q) => ({ q, text: askIn(q, replyLang, draft.analysis.projectType) })).filter((x) => x.text);
   const input: ReplyInput = {
     style,
     lang,
+    tone,
     confirmed: confirmedLines(draft.brief, lang),
-    questions: draft.questions.map((q) => askIn(q, replyLang, draft.analysis.projectType)).filter(Boolean),
+    questions: asked.map((x) => x.text),
+    plan: replyPlan(asked.map((x) => x.q), draft.analysis.projectType, lang),
     clientAsks: (draft.brief.clientAsks ?? draft.analysis.clientAsks ?? []).map((r) => r.quote),
-    clientName: state.clientName,
+    goal: draft.title,
+    clientBusiness,
+    clientName,
     userName: profile.name,
     business: profile.business,
   };
@@ -112,11 +131,21 @@ export function ReplyPanel({
       map = m.map;
       return m.text;
     };
+    // "Write it again": the next version, told what the last one said so it reads differently.
+    const variant = saved?.by === "ai" ? (saved.variant ?? 0) + 1 : 0;
+    const before = saved?.by === "ai" && saved.parts ? [saved.parts.goalLine, saved.parts.opening, saved.parts.nextStep, ...saved.parts.questions].filter(Boolean).join("\n") : "";
     const body = {
       style,
       lang,
+      tone,
       confirmed: input.confirmed.map(mask),
       questions: input.questions.map(mask),
+      plan: input.plan,
+      clientAsks: (input.clientAsks ?? []).map(mask),
+      goal: mask(input.goal ?? ""),
+      clientBusiness: input.clientBusiness ?? "",
+      variant,
+      avoid: mask(before),
     };
     try {
       const ctrl = new AbortController();
@@ -138,13 +167,17 @@ export function ReplyPanel({
         opening: unmaskText(raw.opening, map),
         nextStep: unmaskText(raw.nextStep, map),
         questions: raw.questions.map((q) => unmaskText(q, map)),
+        goalLine: unmaskText(raw.goalLine ?? "", map),
+        defaults: (raw.defaults ?? []).map((q) => unmaskText(q, map)),
+        answers: (raw.answers ?? []).map((q) => unmaskText(q, map)),
       });
       // Checked again here, against the real brief, before it is shown.
       if (checkAiReply(input, parts).length) {
         fallBack("The AI draft mentioned something that isn’t in the brief, so this is the template.");
         return;
       }
-      setSaved({ by: "ai", parts, basis });
+      setSaved({ by: "ai", parts, basis, variant });
+      setShowChanges(true);
     } catch {
       fallBack("Couldn’t reach the AI, so this is the template.");
     } finally {
@@ -201,6 +234,30 @@ export function ReplyPanel({
           </select>
           {lang === detected && <span className="text-xs text-ink-3">(as the client wrote)</span>}
         </label>
+        <div role="radiogroup" aria-label="Tone" className="flex rounded-2xl bg-paper p-1">
+          {(
+            [
+              ["friendly", "Friendly"],
+              ["formal", "Formal"],
+              ["short", "Short"],
+            ] as const
+          ).map(([k, label]) => (
+            <button
+              key={k}
+              role="radio"
+              aria-checked={tone === k}
+              title={k === toneWritten ? "How the client wrote" : undefined}
+              onClick={() => {
+                setNote(null);
+                set({ tone: k });
+              }}
+              className={`min-h-10 rounded-xl px-3 text-sm font-semibold transition-colors ${tone === k ? "bg-ink text-white" : "text-ink-2 hover:text-ink"}`}
+            >
+              {label}
+              {k === toneWritten && <span className="sr-only"> (how the client wrote)</span>}
+            </button>
+          ))}
+        </div>
       </div>
 
       <button
@@ -213,15 +270,15 @@ export function ReplyPanel({
         <span aria-hidden className={`inline-block transition-transform ${namesOpen ? "rotate-90" : ""}`}>›</span>
         {namesOpen
           ? "Names for the greeting and sign-off"
-          : state.clientName || profile.name
-            ? `Names: ${[state.clientName && `to ${state.clientName}`, profile.name && `from ${profile.name}`].filter(Boolean).join(", ")}`
+          : clientName || profile.name
+            ? `Names: ${[clientName && `to ${clientName}`, profile.name && `from ${profile.name}`].filter(Boolean).join(", ")}`
             : "Add names (optional)"}
       </button>
       <div id="reply-names" hidden={!namesOpen} className="grid gap-3 sm:grid-cols-3">
         <label className="flex flex-col gap-1.5 text-sm font-medium">
           Client’s name
           <input
-            value={state.clientName ?? ""}
+            value={clientName ?? ""}
             onChange={(e) => set({ clientName: e.target.value })}
             placeholder="Optional"
             className={field}
@@ -250,7 +307,32 @@ export function ReplyPanel({
       <label className="sr-only" htmlFor="reply-text">
         Message to send
       </label>
+      {by === "ai" && showChanges && (
+        <div data-reply-changes className="rounded-2xl border border-line-2 bg-paper p-4 text-[15px] leading-relaxed">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[13px] text-ink-3">
+            <span>
+              <mark className="rounded bg-lime-soft px-1 text-ink">Highlighted</mark> lines are new or reworded compared with the template.
+            </span>
+            <button type="button" onClick={() => setShowChanges(false)} className="font-semibold text-ink underline underline-offset-2">
+              Edit the message
+            </button>
+          </div>
+          {(() => {
+            const marks = changedLines(reply.text, templateReply(input).text);
+            return reply.text.split("\n").map((l, i) =>
+              l.trim() ? (
+                <p key={i} className={`whitespace-pre-wrap ${marks[i] ? "-mx-1 rounded bg-lime-soft px-1 dark:text-ink" : ""}`} data-changed={marks[i] || undefined}>
+                  {l}
+                </p>
+              ) : (
+                <div key={i} className="h-3" />
+              ),
+            );
+          })()}
+        </div>
+      )}
       <textarea
+        hidden={by === "ai" && showChanges}
         id="reply-text"
         value={reply.text}
         rows={Math.min(22, reply.text.split("\n").length + 2)}
@@ -268,6 +350,11 @@ export function ReplyPanel({
         </span>
         {note && by !== "template" && note}
         {by === "ai" && !note && "Every price, date and number is in the brief or the questions."}
+        {by === "ai" && !showChanges && (
+          <button type="button" onClick={() => setShowChanges(true)} className="font-semibold text-ink underline underline-offset-2">
+            Show what the AI changed
+          </button>
+        )}
         {by === "template" &&
           (note ??
             (stale && saved?.by === "ai"
