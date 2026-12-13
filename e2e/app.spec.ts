@@ -1074,4 +1074,21 @@ test.describe("round 5 fixes", () => {
     const drafts = page.locator("section", { has: page.getByRole("heading", { name: "Pick up where you left off" }) });
     await expect(drafts.getByRole("listitem").filter({ hasText: "Sweet Crumbs" })).toHaveCount(2);
   });
+
+  test("attachments are cleared once their request is reviewed", async ({ page }) => {
+    await page.route("**/api/analyze", (route) => route.fulfill({ status: 503, json: { error: "no_ai", message: "Read by rules only." } }));
+    await page.goto("/");
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "brief.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("Need a logo for my bakery Sweet Crumbs by 20 December, budget 8000."),
+    });
+    await expect(page.getByText("brief.txt")).toBeVisible();
+    await page.getByRole("button", { name: "Review request" }).click();
+    await page.getByRole("button", { name: "Looks right, review it" }).click();
+    await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Unvague home" }).click();
+    await expect(page.getByLabel("Client request")).toBeVisible();
+    await expect(page.getByText("brief.txt")).toHaveCount(0);
+  });
 });
