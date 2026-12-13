@@ -1331,4 +1331,21 @@ test.describe("round 6 fixes", () => {
     await page.getByRole("button", { name: "Remove question 2", exact: true }).click();
     await expect.poll(labels).toEqual(before.filter((l) => l !== "Question 2"));
   });
+
+  test("reviewing the same text again opens the saved review with a short note", async ({ page }) => {
+    await page.route("**/api/analyze", (route) => route.fulfill({ status: 503, json: { error: "no_ai", message: "Read by rules only." } }));
+    await page.goto("/");
+    const text = "Need a logo for my bakery Sweet Crumbs by 20 December, budget 8000.";
+    await page.getByLabel("Client request").fill(text);
+    await page.getByRole("button", { name: "Review request" }).click();
+    await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("You reviewed this exact text before.")).toHaveCount(0);
+    await page.getByRole("button", { name: /New request/ }).first().click();
+    await page.getByLabel("Client request").fill(text);
+    await page.getByRole("button", { name: "Review request" }).click();
+    const note = page.getByRole("status").filter({ hasText: "You reviewed this exact text before." });
+    await expect(note).toBeVisible({ timeout: 15_000 });
+    await note.getByRole("button", { name: "OK" }).click();
+    await expect(note).toHaveCount(0);
+  });
 });
