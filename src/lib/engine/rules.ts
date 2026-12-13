@@ -192,6 +192,9 @@ export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate =
     for (const d of dates) {
       // Only real date words: "Couples" or a chat's "9:41 PM" is never a deadline.
       if (!realDate(d.text)) continue;
+      // "[12/12/26, 9:41 PM] Ananya:" is when a chat message was sent, not a deadline.
+      const lineStart = doc.text.lastIndexOf("\n", d.index - 1) + 1;
+      if (/^\s*\[?\s*$/.test(doc.text.slice(lineStart, d.index)) && /^[\d/.,: apmAPM-]*\]?\s*(?:-\s*)?[^:\n]{1,40}:/.test(doc.text.slice(d.index + d.text.length))) continue;
       if (!(d.start.isCertain("day") || d.start.isCertain("month") || d.start.isCertain("weekday") || d.text.match(/\b(week|month|days?)\b/i))) continue;
       const lead = doc.text.slice(Math.max(0, d.index - 24), d.index);
       // "by 10 Jan, actually 15 Jan": the client corrected the date, so the new one replaces it.
