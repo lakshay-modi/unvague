@@ -55,6 +55,8 @@ const BUSINESS_NOUN =
   /^(?:business|businesses|company|firm|shop|store|stores|outlet|brand|startup|start-up|bakery|bakeries|boutique|studio|agency|hotel|kirana|coaching|academy|restaurant|cafe|café|dhaba|salon|parlour|parlor|spa|gym|clinic|school|institute|team|town|city|village|family|venture|chain|NGO|nonprofit|charity|juice|bar|kitchen|cloud|catering|dukaan|dukan|practice|firm|office|workshop|factory|showroom|franchise)$/i;
 const BUSINESS_LEAD = /^(?:local|family|home|home-based|online|neighbourhood|neighborhood|town|corner|tea|coffee|cake|sweet|sweets|ice-cream|pet|dental|yoga|dance|music|art|tuition|photo|photography|beauty|hair|nail|tailoring|print|printing)$/i;
 
+export const isBusinessNoun = (word: string) => BUSINESS_NOUN.test(word);
+
 /**
  * Whether a word describes the client's business rather than the work: "small" in "my sister runs a
  * small bakery" is context, not a size for the project. True when a kind of business follows

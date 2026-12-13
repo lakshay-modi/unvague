@@ -1,5 +1,5 @@
 import { PROJECT_TYPE_LABEL } from "./checklists";
-import { BUDGET_PATTERN, TYPE_TERMS } from "./lexicon";
+import { BUDGET_PATTERN, isBusinessNoun, TYPE_TERMS } from "./lexicon";
 import type { ProjectType, SourceDoc } from "./types";
 import { formatBudget, resolveDeadline } from "./values";
 
@@ -117,6 +117,15 @@ function businessOf(text: string, noun?: string): string | undefined {
   return undefined;
 }
 
+/**
+ * For a request's name only, never for splitting: the business someone runs ("my sister runs a
+ * small bakery and needs a logo" → "bakery"), so the card and the draft read "Logo for the bakery".
+ */
+function runsBusiness(text: string): string | undefined {
+  const m = /\b(?:runs?|owns?|has|have|started|opened|running)\s+(?:a|an|my|our|her|his|their)?\s*(?:(?:small|new|little|local|tiny|family|home)\s+)?(\p{L}[\p{L}-]*)/iu.exec(text);
+  return m && isBusinessNoun(m[1]) && !/^(?:business|company|brand|team|startup)$/i.test(m[1]) ? m[1].toLowerCase() : undefined;
+}
+
 function budgetOf(text: string): string | undefined {
   const m = new RegExp(BUDGET_PATTERN.source, BUDGET_PATTERN.flags.replace("g", "")).exec(text);
   if (m) return formatBudget(m[0]) || undefined;
@@ -193,8 +202,9 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
       .filter((d): d is SourceDoc => !!d);
     const kind = g.type ? PROJECT_TYPE_LABEL[g.type] : "Request";
     const noun = g.deliverable && g.type !== "content" ? g.deliverable.charAt(0).toUpperCase() + g.deliverable.slice(1) : kind;
-    const label = g.business ? `${noun} for the ${g.business}` : noun;
     const excerpt = joinPieces(g.pieces, sources);
+    const business = g.business ?? runsBusiness(excerpt);
+    const label = business ? `${noun} for the ${business}` : noun;
     return {
       id: `r${k + 1}`,
       label,

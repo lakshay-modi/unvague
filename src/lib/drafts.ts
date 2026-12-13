@@ -115,6 +115,16 @@ export function sameRequest(drafts: Draft[], sources: { text: string }[]): Draft
   return key ? drafts.find((d) => requestKey(d.sources) === key) : undefined;
 }
 
+/**
+ * A title no other saved draft has, so two drafts in the list can be told apart: the second
+ * "Website for the gym" becomes "Website for the gym (2)".
+ */
+export function distinctTitle(title: string, drafts: Pick<Draft, "id" | "title">[], self?: string): string {
+  const taken = new Set(drafts.filter((d) => d.id !== self).map((d) => d.title.toLowerCase()));
+  if (!taken.has(title.toLowerCase())) return title;
+  for (let n = 2; ; n++) if (!taken.has(`${title} (${n})`.toLowerCase())) return `${title} (${n})`;
+}
+
 export async function listDrafts(): Promise<Draft[]> {
   try {
     const all = await entries<string, Draft>(db());

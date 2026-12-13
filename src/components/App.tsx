@@ -10,6 +10,7 @@ import { MAX_TOTAL_CHARS } from "@/lib/limits";
 import type { SourceDoc } from "@/lib/engine/types";
 import {
   deleteDraft,
+  distinctTitle,
   listDrafts,
   likeness,
   loadDraft,
@@ -258,7 +259,7 @@ export default function App() {
    * request again updates its draft instead of adding another copy with a different score;
    * the plan settings and the client's name are kept.
    */
-  const readAndSave = useCallback(async (sources: SourceDoc[], replace?: Draft): Promise<Draft> => {
+  const readAndSave = useCallback(async (sources: SourceDoc[], replace?: Draft, name?: string): Promise<Draft> => {
     const [{ buildAnalysis }, { buildBrief }, { maskText }] = await loadEngine();
     let maskMap: Record<string, string> = {};
     const masked = sources.map((s) => {
@@ -294,7 +295,10 @@ export default function App() {
 
     const analysis = buildAnalysis(sources, ai, maskMap, note);
     const now = Date.now();
-    const fresh = { title: titleFor(sources), createdAt: now, updatedAt: now, sources, analysis, brief: buildBrief(analysis), questions: analysis.questions };
+    // A request split out of a longer message is named for what it is ("Logo for the bakery"), not
+    // by its first words ("Also, separately, my sister runs…"); no two drafts share a title.
+    const title = distinctTitle(name ?? titleFor(sources), await listDrafts(), replace?.id);
+    const fresh = { title, createdAt: now, updatedAt: now, sources, analysis, brief: buildBrief(analysis), questions: analysis.questions };
     // Replacing an earlier review (the user said so): same draft, new brief, questions and plan.
     const d: Draft = replace
       ? { id: replace.id, ...fresh, createdAt: replace.createdAt, reply: replace.reply?.clientName ? { clientName: replace.reply.clientName } : undefined }
@@ -309,7 +313,7 @@ export default function App() {
   }, []);
 
   const analyze = useCallback(
-    async (sources: SourceDoc[], replace?: Draft) => {
+    async (sources: SourceDoc[], replace?: Draft, name?: string) => {
       setAnalyzingText(
         sources
           .map((s) => s.text)
@@ -320,7 +324,7 @@ export default function App() {
       window.scrollTo({ top: 0 });
       const started = Date.now();
       const myRun = ++run.current;
-      const d = await readAndSave(sources, replace);
+      const d = await readAndSave(sources, replace, name);
       linked.current = d.id;
       // Keep the reading screen up long enough to be read, not flash past.
       const wait = 1400 - (Date.now() - started);
@@ -338,14 +342,19 @@ export default function App() {
   /** One of several requests picked: review it now, and save the others as drafts for later. */
   const pickRequest = useCallback(
     (part: RequestPart, all: RequestPart[]) => {
-      analyze(part.sources);
       void (async () => {
-        // A part already reviewed keeps its saved review.
-        for (const other of all.filter((p) => p !== part)) if (!sameRequest(await listDrafts(), other.sources)) await readAndSave(other.sources);
+        // A part already reviewed opens its saved review instead of making a second copy.
+        const saved = sameRequest(await listDrafts(), part.sources);
+        if (saved) {
+          linked.current = saved.id;
+          clearAttachments();
+          showReview(saved);
+        } else analyze(part.sources, undefined, part.label);
+        for (const other of all.filter((p) => p !== part)) if (!sameRequest(await listDrafts(), other.sources)) await readAndSave(other.sources, undefined, other.label);
         setDrafts(await listDrafts());
       })();
     },
-    [analyze, readAndSave],
+    [analyze, readAndSave, clearAttachments, showReview],
   );
 
   const submit = async (textOverride?: string) => {

@@ -40,7 +40,7 @@ export function RequestChooser({
           <li key={p.id} className="flex flex-col gap-3 rounded-3xl border border-line bg-white p-5">
             <h2 className="font-display text-xl font-bold tracking-tight">{p.label}</h2>
             <div className="flex flex-wrap gap-1.5 text-[13px]">
-              <span className="rounded-full bg-paper px-2.5 py-1 font-medium text-ink-2">{p.budget ? `Budget ${p.budget}` : "No budget given"}</span>
+              <span className="rounded-full bg-paper px-2.5 py-1 font-medium text-ink-2">{p.budget ? `Budget ${p.budget.replace(/^(About|Up to) /, (m) => m.toLowerCase())}` : "No budget given"}</span>
               <span className="rounded-full bg-paper px-2.5 py-1 font-medium text-ink-2">{p.deadline ? `Due ${p.deadline}` : "No date given"}</span>
               {p.sources.length > 0 && p.sources.every((s) => !s.id.includes("~")) && (
                 <span className="rounded-full bg-paper px-2.5 py-1 font-medium text-ink-2">{p.sources.map((s) => s.name).join(", ")}</span>
