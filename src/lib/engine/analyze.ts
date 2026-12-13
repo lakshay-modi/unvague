@@ -378,7 +378,11 @@ export function buildAnalysis(
     const old = [t.a, t.b].map((r) => aboutTheOld(r, sources));
     const business = [t.a, t.b].some((r) => aboutTheBusiness(r, sources) || describesBusiness(sources.find((d) => d.id === r.sourceId)?.text ?? "", r.end));
     const corrected = t.a.sourceId === t.b.sourceId && new RegExp(`\\b(?:${CORRECTION})\\b`, "i").test(sources.find((d) => d.id === t.a.sourceId)?.text.slice(Math.min(t.a.start, t.b.start), Math.max(t.a.end, t.b.end)) ?? "");
-    if (old[0] !== old[1] || business || corrected) tensions.splice(tensions.indexOf(t), 1);
+    // "simple" or "small" (how big the work is) set against a feature ("booking") is no clash.
+    const SIZE = /^(?:(?:a|an|the|very|keep it|nice and)\s+)?(?:simple|basic|small|minimal|clean|lightweight|sada|saadi)(?:\s+(?:website|site|app|design|page|one))?$/i;
+    const FEATURE = /\b(?:book\w*|payments?|pay|login|sign[- ]?up|orders?|ordering|cart|shop|store|gallery|blog|chat|whatsapp|menu|form|map|reviews?|notifications?|admin|dashboard|e-?commerce)\b/i;
+    const sizeVsFeature = (SIZE.test(t.a.quote.trim()) && FEATURE.test(t.b.quote)) || (SIZE.test(t.b.quote.trim()) && FEATURE.test(t.a.quote));
+    if (old[0] !== old[1] || business || corrected || sizeVsFeature) tensions.splice(tensions.indexOf(t), 1);
   }
 
   for (const d of decisions) {
