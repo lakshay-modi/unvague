@@ -63,6 +63,8 @@ export default function App() {
   const [pending, setPending] = useState<SourceDoc[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [drafts, setDrafts] = useState<Draft[]>([]);
+  // Until saved drafts are read, the home page shows neither them nor the sample-projects offer.
+  const [draftsRead, setDraftsRead] = useState(false);
   // An error about what was typed; it hides itself as soon as the text changes.
   const [error, setErrorState] = useState<{ message: string; text: string } | undefined>();
   const setError = (message?: string, forText: string = text) => setErrorState(message ? { message, text: forText } : undefined);
@@ -88,7 +90,10 @@ export default function App() {
   const run = useRef(0);
 
   useEffect(() => {
-    listDrafts().then(setDrafts);
+    listDrafts()
+      .then(setDrafts)
+      .catch(() => {})
+      .finally(() => setDraftsRead(true));
     // Fetch the review code in the background once the page is idle, so "Review request" feels instant.
     const warm = () => {
       loadEngine();
@@ -516,6 +521,7 @@ export default function App() {
             }
             onSubmit={submit}
             drafts={drafts}
+            draftsRead={draftsRead}
             onOpenDraft={openDraft}
             onLoadSamples={async () => {
               // Sample projects are read by the built-in rules only, so they never spend the free AI quota.

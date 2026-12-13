@@ -78,6 +78,8 @@ export function InputView(props: {
   onRemoveFile: (id: string) => void;
   onSubmit: (textOverride?: string) => void;
   drafts: Draft[];
+  /** False until saved drafts have been read: nothing shows in their place before then. */
+  draftsRead?: boolean;
   onOpenDraft: (d: Draft) => void;
   onDeleteDraft: (id: string) => void;
   onLoadSamples: () => Promise<void>;
@@ -522,7 +524,7 @@ export function InputView(props: {
 
       </section>
 
-      {props.drafts.length > 0 ? (
+      {props.draftsRead === false ? null : props.drafts.length > 0 ? (
         <Drafts
           drafts={props.drafts}
           onOpen={props.onOpenDraft}
