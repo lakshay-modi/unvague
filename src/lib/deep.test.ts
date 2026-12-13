@@ -162,3 +162,16 @@ describe("no questions that are the freelancer's call or odd for a small busines
     }
   });
 });
+
+describe("the brief keeps assumptions apart", () => {
+  it("its copy lists them under their own heading, never as extra checks found or asked", async () => {
+    const { briefToText, buildBrief } = await import("./engine/brief");
+    const a = buildAnalysis(src(GYM), null, {}, undefined, ref);
+    const deep = buildDeep(a, src(GYM), null, undefined, 0);
+    const text = briefToText(buildBrief(a, ref), src(GYM), true, {}, deep);
+    const [extra, assumed] = text.split("Assumed, check with the client:");
+    expect(assumed).toMatch(/- Devices: Most people will use phones/);
+    expect(assumed).toMatch(/- Languages: English only\./);
+    expect(extra).not.toMatch(/Devices|Languages/);
+  });
+});
