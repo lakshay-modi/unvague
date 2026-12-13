@@ -7,6 +7,8 @@ import { countsOf, pointsOf } from "./engine/points";
 import { confirmedLines, templateReply } from "./reply";
 import { SAMPLE_PROJECTS } from "./samples";
 import { nearSame } from "./similar";
+import { distinctTitle } from "./drafts";
+import { splitRequests } from "./engine/requests";
 import type { SourceDoc } from "./engine/types";
 
 const src = (text: string): SourceDoc[] => [{ id: "typed", name: "Typed message", kind: "text", text }];
@@ -155,5 +157,28 @@ describe("a near-duplicate upload is one request", () => {
     expect(nearSame(GYM, GYM.replace("25,000", "35,000"))).toBe(false);
     expect(nearSame(GYM, "Need a logo for my bakery Sweet Crumbs by 20 December, budget 8000.")).toBe(false);
     expect(nearSame("", "")).toBe(false);
+  });
+});
+
+describe("split drafts are named cleanly", () => {
+  const BOTH = `${GYM} Also, separately, my sister runs a small bakery and needs a logo. Budget about ₹8,000. Can you also suggest colours?`;
+
+  it("the logo is its own request, named for what it is", () => {
+    const parts = splitRequests(src(BOTH), ref);
+    expect(parts.map((p) => p.label)).toEqual(["Website for the gym", "Logo for the bakery"]);
+    expect(parts[0].budget).toBe("₹25,000");
+    expect(parts[1].budget).toBe("₹8,000");
+    expect(parts[1].sources[0].text.startsWith("Also, separately")).toBe(true);
+  });
+
+  it("one request with a logo beside the site is not split", () => {
+    expect(splitRequests(src("Need a website and a logo for my cafe by 20 December, budget 30000."), ref)).toHaveLength(1);
+  });
+
+  it("no two drafts share a title", () => {
+    const drafts = [{ id: "a", title: "Website for the gym" }, { id: "b", title: "Website for the gym (2)" }];
+    expect(distinctTitle("Website for the gym", drafts)).toBe("Website for the gym (3)");
+    expect(distinctTitle("Logo for the bakery", drafts)).toBe("Logo for the bakery");
+    expect(distinctTitle("Website for the gym", drafts, "a")).toBe("Website for the gym");
   });
 });
