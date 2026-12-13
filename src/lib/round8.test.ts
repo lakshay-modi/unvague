@@ -131,3 +131,59 @@ describe("business names from \"I run …\"", () => {
     expect(titleOf([{ id: "typed", name: "t", kind: "text", text: "Hi, I'm Kabir. I run Kabir Weddings, a photography studio. Need a website with couple galleries." }])).toBe("Website for Kabir Weddings");
   });
 });
+
+describe("splitting by client, and sharing what the whole message says", async () => {
+  const { splitRequests } = await import("./engine/requests");
+  const { stripChatStamps } = await import("./whatsapp");
+  const { buildAnalysis } = await import("./engine/analyze");
+  const ref = new Date(2026, 11, 14);
+
+  it("files from two clients are two requests, each with its own budget", () => {
+    const meera = { id: "a", name: "sattva.pdf", kind: "pdf" as const, text: "Hello, I'm Meera from Sattva Yoga. We need a new website for our yoga studio with class schedules and online booking. Our budget is ₹35,000.\n\nRegards,\nMeera" };
+    const neha = { id: "b", name: "chat.png", kind: "image" as const, text: "Hi this is Neha, I have a small florist shop Petal Story. Need a logo, pastel colours. Budget 8000." };
+    const parts = splitRequests([meera, neha], ref);
+    expect(parts.map((p) => [p.label, p.budget])).toEqual([
+      ["Website for Sattva Yoga", "₹35,000"],
+      ["Logo for Petal Story", "₹8,000"],
+    ]);
+  });
+
+  it("a shared total and date go to every part, marked shared; social posts get social checks", () => {
+    const chat = stripChatStamps(
+      "[12/12, 9:41 PM] Ananya: Sorry for the late reply!\n[12/12, 9:42 PM] Ananya: Need a website for Sattva Yoga, with class booking.\n[12/12, 9:42 PM] Ananya: Also 3 Instagram posts a week for our page.\n[12/12, 9:43 PM] Ananya: 15k total.\n[12/12, 9:44 PM] Ananya: Before Navratri.",
+    );
+    expect(chat).not.toMatch(/12\/12|Ananya|PM/);
+    const parts = splitRequests([{ id: "typed", name: "t", kind: "text", text: chat }], ref);
+    expect(parts.map((p) => p.label)).toEqual(["Website for Sattva Yoga", "Instagram posts for Sattva Yoga"]);
+    for (const p of parts) {
+      expect(p.budget).toBe("₹15,000");
+      expect(p.deadline).toBeTruthy();
+      expect(p.sharedKeys).toEqual(["budget", "deadline"]);
+    }
+    const social = buildAnalysis(parts[1].sources, null, {}, undefined, ref);
+    expect(social.variant).toBe("social");
+    const asked = social.questions.map((q) => q.text).join("\n");
+    expect(asked).toMatch(/photos and videos/);
+    expect(asked).not.toMatch(/logo|pages|file formats/i);
+  });
+
+  it("two jobs with budgets of their own share nothing", () => {
+    const text = "Hi, I need a website for my gym by 20 December. Budget Rs.25,000. Also, separately, my sister runs a small bakery and needs a logo. Budget about ₹8,000.";
+    const parts = splitRequests([{ id: "typed", name: "t", kind: "text", text }], ref);
+    expect(parts.map((p) => p.budget)).toEqual(["₹25,000", "About ₹8,000"]);
+    expect(parts.every((p) => !p.shared)).toBe(true);
+  });
+
+  it("a single copied WhatsApp line loses its timestamp and name, so it is never a deadline", () => {
+    const text = stripChatStamps("[12/12, 9:41 PM] Kabir: Need a logo for my studio.");
+    expect(text).toBe("Need a logo for my studio.");
+    const a = buildAnalysis([{ id: "typed", name: "t", kind: "text", text }], null, {}, undefined, ref);
+    expect(a.items.some((i) => i.decisionKey === "deadline" && i.status === "confirmed")).toBe(false);
+  });
+
+  it("design-only work asks no build or app store questions", () => {
+    const a = buildAnalysis([{ id: "typed", name: "t", kind: "text", text: "We need a redesign of our food delivery app. No development, only design. Budget 50,000 by 15 January." }], null, {}, undefined, ref);
+    expect(a.variant).toBe("design");
+    expect(a.questions.map((q) => q.text).join("\n")).not.toMatch(/app stores?|publish|build/i);
+  });
+});

@@ -136,7 +136,7 @@ describe("Hindi in Devanagari (voice notes set to Hindi)", () => {
     expect(by("budget")).toBe("बजट 15000");
     expect(a.items.find((i) => i.decisionKey === "budget")?.title).toBe("Budget: 15000");
     expect(by("content")).toBe("फोटो हम देंगे");
-    expect(a.items.find((i) => i.decisionKey === "deadline")?.title).toBe("Deadline: before Diwali (29 Oct 2027)");
+    expect(a.items.find((i) => i.decisionKey === "deadline")?.title).toBe("Deadline: by Thu, 28 Oct 2027 (Diwali is 29 Oct 2027)");
     expect(by("style", "unclear")).toBe("प्रीमियम");
     expect(by("scope", "unclear")).toBe("सिंपल");
     expect(a.tensions.map((t) => [t.a.quote, t.b.quote])).toEqual([["सिंपल", "ऑनलाइन ऑर्डर"]]);
