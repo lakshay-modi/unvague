@@ -1,9 +1,10 @@
 /** Round 6 fixes: no questions about whether the budget is enough, an honest brief, client questions, stable numbers. */
 import { describe, expect, it } from "vitest";
 import { buildAnalysis, type AiResult } from "./engine/analyze";
-import { buildBrief } from "./engine/brief";
+import { clientQuestions } from "./engine/asks";
+import { briefToText, buildBrief } from "./engine/brief";
 import { countsOf, pointsOf } from "./engine/points";
-import { confirmedLines } from "./reply";
+import { confirmedLines, templateReply } from "./reply";
 import { SAMPLE_PROJECTS } from "./samples";
 import type { SourceDoc } from "./engine/types";
 
@@ -116,6 +117,27 @@ describe("words about the business are context", () => {
       const open = pointsOf(a, ref).filter((p) => p.status !== "confirmed");
       expect(a.questions.map((q) => q.point).sort()).toEqual(open.map((p) => p.key).sort());
       for (const q of a.questions) expect(q.text.trim().length).toBeGreaterThan(10);
+    }
+  });
+});
+
+describe("the client's own questions are kept", () => {
+  const LOGO = "My sister runs a small bakery and needs a logo. Budget about ₹8,000. Can you also suggest colours?";
+
+  it("finds what the client asked, not the request itself", () => {
+    expect(clientQuestions(src(LOGO)).map((r) => r.quote)).toEqual(["Can you also suggest colours?"]);
+    expect(clientQuestions(src("Can you make a website for my gym? Budget 20k."))).toEqual([]);
+    expect(clientQuestions(src("Need an app. How much will hosting cost? Kya aap Hindi version bhi bana sakte ho"))).toHaveLength(2);
+  });
+
+  it("lists it in the brief, its copy and both replies", () => {
+    const a = buildAnalysis(src(LOGO), null, {}, undefined, ref);
+    const brief = buildBrief(a, ref);
+    expect(brief.clientAsks!.map((r) => r.quote)).toEqual(["Can you also suggest colours?"]);
+    expect(briefToText(brief, src(LOGO))).toContain("“Can you also suggest colours?”");
+    for (const style of ["email", "whatsapp"] as const) {
+      const r = templateReply({ style, lang: "english", confirmed: confirmedLines(brief), questions: a.questions.map((q) => q.text), clientAsks: ["Can you also suggest colours?"] });
+      expect(r.text).toContain("You also asked: “Can you also suggest colours?”");
     }
   });
 });
