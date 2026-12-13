@@ -169,7 +169,7 @@ export function replyPlan(questions: Question[], type: ProjectType, lang: ReplyL
   return questions.map((q, i) => ({
     topic: TOPIC_NAME[lang][TOPIC_OF[q.decisionKey] ?? "other"],
     blocker: blockers.includes(i),
-    fallback: blockers.includes(i) ? undefined : fallbackFor(q, type, lang),
+    fallback: fallbackFor(q, type, lang),
   }));
 }
 
