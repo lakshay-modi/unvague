@@ -3,6 +3,7 @@
 import { motion } from "motion/react";
 import { useMemo } from "react";
 import type { Draft } from "@/lib/drafts";
+import { questionNumber } from "@/lib/engine/points";
 import {
   buildPlan,
   defaultSettings,
@@ -209,7 +210,7 @@ export function PlanTab({
             <p className="rounded-2xl bg-[#3a2c10] px-4 py-3 text-[15px] text-[#ffe2a8]">
               <strong className="font-semibold text-white">Two deadlines in the request:</strong>{" "}
               {plan.deadlines.map((d) => fmtFar(d, first)).join(" and ")}. Checked against the earlier one until the client says which applies
-              {deadlineQ >= 0 ? ` (question ${deadlineQ + 1})` : ""}.
+              {deadlineQ >= 0 ? ` (question ${questionNumber(draft.questions[deadlineQ], deadlineQ)})` : ""}.
             </p>
           )}
           {plan.fit && plan.deadline ? (
@@ -246,7 +247,7 @@ export function PlanTab({
           ) : (
             <p className="rounded-2xl bg-[#2a2b2f] px-4 py-3 text-[15px] text-[#d4d6db]">
               The deadline isn’t confirmed, so there’s no fit check yet.
-              {deadlineQ >= 0 && ` Ask question ${deadlineQ + 1} first.`}
+              {deadlineQ >= 0 && ` Ask question ${questionNumber(draft.questions[deadlineQ], deadlineQ)} first.`}
             </p>
           )}
         </div>

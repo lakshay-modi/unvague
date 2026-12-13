@@ -214,10 +214,14 @@ export function openInOrder(points: Point[]): Point[] {
     .map(({ p }) => p);
 }
 
+/** The number a question goes by: its place in the review, which removing another doesn't change. */
+export const questionNumber = (q: Pick<Question, "n">, at: number) => q.n ?? at + 1;
+
 /** One question per open point, in openInOrder's order. */
 export function questionsOf(points: Point[], newId: (p: string) => string): Question[] {
-  return openInOrder(points).map((p) => ({
+  return openInOrder(points).map((p, k) => ({
     id: newId("q"),
+    n: k + 1,
     text: p.ask,
     original: p.ask,
     priority: p.priority,

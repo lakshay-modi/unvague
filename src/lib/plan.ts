@@ -124,7 +124,7 @@ export function buildPlan(brief: Brief, questions: Question[], type: ProjectType
     .filter((f) => f.status === "tbc" && f.key !== "deadline")
     .map((f) => {
       const i = questions.findIndex((q) => (q.point ?? q.decisionKey) === f.key || q.decisionKey === f.key);
-      return { label: f.label, question: i >= 0 ? i + 1 : null, ask: i >= 0 ? questions[i].text : "" };
+      return { label: f.label, question: i >= 0 ? (questions[i].n ?? i + 1) : null, ask: i >= 0 ? questions[i].text : "" };
     })
     .filter((b) => b.question !== null)
     .sort((a, b) => (a.question ?? 99) - (b.question ?? 99));

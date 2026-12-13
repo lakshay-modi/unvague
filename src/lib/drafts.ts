@@ -4,7 +4,7 @@ import type { PlanSettings } from "./plan";
 import type { AiReply, ReplyLang, ReplyStyle } from "./reply";
 import { createStore, del, entries, get, set } from "idb-keyval";
 import type { Brief } from "./engine/brief";
-import { countsOf, pointsOf, questionsOf } from "./engine/points";
+import { countsOf, openInOrder, pointsOf, questionsOf } from "./engine/points";
 import type { Analysis, Question, SourceDoc } from "./engine/types";
 
 export interface Draft {
@@ -74,6 +74,14 @@ export function upgrade(d: Draft): Draft {
     const points = pointsOf(d.analysis);
     const c = countsOf(points);
     d.analysis = { ...d.analysis, questions: fresh, clarity: { settled: c.settled, total: c.total } };
+  }
+  // Drafts from before stable numbers: each question takes its point's place in the review.
+  if (d.analysis && d.questions.some((q) => q.n == null)) {
+    const order = openInOrder(pointsOf(d.analysis)).map((p) => p.key);
+    d.questions = d.questions.map((q, i) => {
+      const at = q.point ? order.indexOf(q.point) : -1;
+      return q.n != null ? q : { ...q, n: at >= 0 ? at + 1 : i + 1 };
+    });
   }
   return d;
 }

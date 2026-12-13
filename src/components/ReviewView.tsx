@@ -15,7 +15,7 @@ import {
   type BriefField,
 } from "@/lib/engine/brief";
 import { decisionsFor, PROJECT_TYPE_LABEL } from "@/lib/engine/checklists";
-import { countsOf, openInOrder, pointsOf, type Point } from "@/lib/engine/points";
+import { countsOf, openInOrder, pointsOf, questionNumber, type Point } from "@/lib/engine/points";
 import type {
   Analysis,
   Item,
@@ -1516,11 +1516,11 @@ function QuestionsTab({
               <span
                 className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[13px] font-bold text-ink ${PRIORITY_STYLE[q.priority][1]}`}
               >
-                {i + 1}
+                {questionNumber(q, i)}
               </span>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <label htmlFor={`q-${q.id}`} className="sr-only">
-                  Question {i + 1}
+                  Question {questionNumber(q, i)}
                 </label>
                 <textarea
                   id={`q-${q.id}`}
@@ -1546,7 +1546,7 @@ function QuestionsTab({
               </div>
               <button
                 onClick={() => remove(q, i)}
-                aria-label={`Remove question ${i + 1}`}
+                aria-label={`Remove question ${questionNumber(q, i)}`}
                 className="flex h-10 w-10 items-center justify-center self-start rounded-lg text-[#b8bbc2] hover:bg-[#2a2b2f] hover:text-white"
               >
                 <XIcon className="h-4 w-4" />

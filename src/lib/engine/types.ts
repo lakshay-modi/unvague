@@ -82,6 +82,8 @@ export interface Question {
   decisionKey: DecisionKey;
   /** The point this question settles (see points.ts); older drafts may not have it. */
   point?: string;
+  /** Its number in the review ("numbered as in the review"): kept when other questions are removed. */
+  n?: number;
   /** The text as first written, to tell whether the user has edited it. */
   original?: string;
   kind?: AskKind;
