@@ -427,6 +427,20 @@ export function fitAiReply(input: ReplyInput, ai: AiReply): AiReply {
   const asks = input.clientAsks ?? [];
   if (ai.answers && ai.answers.length !== asks.length) out.answers = undefined;
   if (input.lang === "hinglish" && ai.questions.length === n) out.questions = ai.questions.map((q, i) => (isHinglish(q) ? q : input.questions[i]));
+  if (input.lang === "hinglish") {
+    // An English opening or closing in a Hinglish reply becomes code's own Hinglish line.
+    const own = EMAIL.hinglish;
+    const english = (t: string) => !isHinglish(t) && (t.match(/\b(?:the|a|an|to|of|and|just|few|things|you|your|please|we|will|for|with|this|that|is|are|once|send|clarify)\b/gi)?.length ?? 0) >= 2;
+    if (english(ai.opening)) out.opening = own.opening;
+    if (english(ai.nextStep)) out.nextStep = own.nextStep;
+    if (ai.goalLine && english(ai.goalLine)) out.goalLine = "";
+  }
+  // "raha/rahi", "karunga/karungi": one form, never both with a slash.
+  const one = (t: string) => t.replace(/\b(\p{L}+)\/(\p{L}+)\b/gu, (m, a: string, b: string) => (/^(?:rah|kar|chah|bhej|d|l|j|ga|gi)/i.test(a) && a.slice(0, 3).toLowerCase() === b.slice(0, 3).toLowerCase() ? a : m));
+  out.opening = one(out.opening);
+  out.nextStep = one(out.nextStep);
+  if (out.goalLine) out.goalLine = one(out.goalLine);
+  out.questions = out.questions.map(one);
   return out;
 }
 
