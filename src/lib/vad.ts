@@ -64,7 +64,7 @@ export function checkSpeech(samples: Float32Array, rate: number): SpeechCheck {
 }
 
 export const SPEECH_MESSAGES: Record<Exclude<SpeechCheck["verdict"], "speech">, string> = {
-  silent: "No speech was found in this recording, so nothing was written down. Record again closer to the microphone, or type the message.",
+  silent: "I couldn’t understand that clearly: no speech was found, so nothing was written down. Retry, record again closer to the microphone, or type the message.",
   tone: "This recording has a tone or noise but no speech, so nothing was written down. Record the client’s words, or type the message.",
   short: "This recording is too short to hold a request. Record a longer voice note, or type the message.",
 };
