@@ -189,8 +189,10 @@ html.dark .shadow-card { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 30px
 html.dark .shadow-pop { box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.8); }
 
 /* Smooth switch between themes (not on first paint). */
-html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *::after {
-  transition: background-color 0.35s ease, border-color 0.35s ease, color 0.25s ease, fill 0.25s ease !important;
+/* Theme switch: nothing fades. Elements with their own colour transitions (buttons, chips) would
+   each animate the change; holding transitions off for the switch keeps it to one restyle. */
+html.theme-switching, html.theme-switching *, html.theme-switching *::before, html.theme-switching *::after {
+  transition: none !important;
 }
 
 /* Endless strip of flagged words; pauses on hover, stops for reduced motion. */

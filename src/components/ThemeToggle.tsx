@@ -14,9 +14,12 @@ export function ThemeToggle() {
   const toggle = () => {
     const root = document.documentElement;
     const next = !root.classList.contains("dark");
-    root.classList.add("theme-anim");
+    // One instant switch: every colour is a CSS variable on <html>, so the browser restyles once and
+    // paints the new theme in the next frame. Transitions are held off for that change (a fade on
+    // every element at once cost ~0.5 s per frame on a mid-range phone), then allowed again.
+    root.classList.add("theme-switching");
     root.classList.toggle("dark", next);
-    setTimeout(() => root.classList.remove("theme-anim"), 400);
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("theme-switching")));
     try {
       localStorage.setItem(THEME_KEY, next ? "dark" : "light");
     } catch {
