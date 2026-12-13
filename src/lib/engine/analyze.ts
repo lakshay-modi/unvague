@@ -268,6 +268,10 @@ export function buildAnalysis(
       if (items.some((i) => i.status === "unclear" && overlaps(i.receipt, r.receipt))) continue;
       items.push(r);
     } else {
+      // Colours or a reference the client gave are settled, even where the AI called them unclear.
+      if (r.decisionKey === "style" && /^(?:Reference|Colours):/.test(r.title)) {
+        for (const i of items.filter((x) => x.status === "unclear" && x.decisionKey === "style" && overlaps(x.receipt, r.receipt))) items.splice(items.indexOf(i), 1);
+      }
       // Only skip a rule point that repeats one already made about the same decision.
       if (items.some((i) => i.decisionKey === r.decisionKey && overlaps(i.receipt, r.receipt))) continue;
       if (items.some((i) => i.status === "confirmed" && i.decisionKey === r.decisionKey && i.title.toLowerCase() === r.title.toLowerCase())) continue;
