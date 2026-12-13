@@ -781,8 +781,8 @@ test.describe("fixes from the live review", () => {
   });
 });
 
-test("the opening screen plays once per visit, lets clicks through, and is skipped with reduced motion", async ({ page, browser }) => {
-  // Note, at first paint, whether the opening screen is set to play (no timing race with its 1.5 s).
+test("the opening screen plays on every load, lets clicks through, and fades with reduced motion", async ({ page, browser }) => {
+  // Note, at first paint, whether the opening screen is set to play (no timing race with its 1.7 s).
   const watch = () => {
     const w = window as unknown as { introAtStart?: boolean };
     const obs = new MutationObserver(() => {
@@ -796,36 +796,36 @@ test("the opening screen plays once per visit, lets clicks through, and is skipp
   await page.addInitScript(watch);
   await page.goto("/");
   expect(await playedAtStart(page)).toBe(true);
-  // The logo, the name and the loading bar on a dark screen; shown whenever it isn't switched off.
+  // The logo, the name and the loading bar on a dark screen.
   const intro = page.locator(".intro");
   await expect(intro.locator(".intro-logo")).toBeAttached();
   await expect(intro.locator(".intro-bar")).toBeAttached();
-  expect(
-    await intro.evaluate((e) => {
-      const h = document.documentElement;
-      const had = h.classList.contains("no-intro");
-      h.classList.remove("no-intro");
-      const shown = getComputedStyle(e).display;
-      if (had) h.classList.add("no-intro");
-      return shown;
-    }),
-  ).toBe("flex");
   // The page underneath works straight away.
   await page.getByRole("button", { name: "Try a Hinglish example" }).click();
   await expect(page.getByLabel("Client request")).toHaveValue(/10 din me chahiye/, { timeout: 10_000 });
-  // Then it is gone, and a reload doesn't replay it.
   await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains("no-intro")), { timeout: 5_000 }).toBe(true);
   expect(await intro.evaluate((e) => getComputedStyle(e).display)).toBe("none");
+  // Every load plays it again: a reload, another tab, a direct link.
   await page.reload();
-  expect(await playedAtStart(page)).toBe(false);
-  expect(await intro.evaluate((e) => getComputedStyle(e).display)).toBe("none");
+  expect(await playedAtStart(page)).toBe(true);
+  const tab = await page.context().newPage();
+  await tab.addInitScript(watch);
+  await tab.goto("/#req");
+  expect(await playedAtStart(tab)).toBe(true);
+  await tab.close();
+  // Other pages don't have it.
+  await page.goto("/how");
+  expect(await page.evaluate(() => document.documentElement.classList.contains("no-intro"))).toBe(true);
 
+  // Motion turned off: still shown, as a short fade with nothing moving.
   const calm = await browser.newContext({ reducedMotion: "reduce" });
   const still = await calm.newPage();
   await still.addInitScript(watch);
   await still.goto("/");
-  expect(await playedAtStart(still)).toBe(false);
-  expect(await still.locator(".intro").evaluate((e) => getComputedStyle(e).display)).toBe("none");
+  expect(await playedAtStart(still)).toBe(true);
+  const style = await still.locator(".intro").evaluate((e) => ({ name: getComputedStyle(e).animationName, duration: getComputedStyle(e).animationDuration, logo: getComputedStyle(e.querySelector(".intro-logo")!).animationName }));
+  expect(style).toEqual({ name: "intro-out", duration: "0.3s", logo: "none" });
+  await expect.poll(() => still.evaluate(() => document.documentElement.classList.contains("no-intro")), { timeout: 2_000 }).toBe(true);
   await calm.close();
 });
 
@@ -1170,7 +1170,7 @@ test.describe("round 5 fixes", () => {
     for (const h of hints) expect(questions).toContain(h.replace(/^Ask: /, "").trim());
   });
 
-  test("the opening screen never covers the request box, skips direct links and plays once per visit", async ({ browser, isMobile }) => {
+  test("the opening screen plays on every screen size, ends within 2 seconds, and a key ends it at once", async ({ browser, isMobile }) => {
     test.skip(isMobile, "screen sizes are set one by one below");
     const playedAtStart = () => {
       const w = window as unknown as { introAtStart?: boolean };
@@ -1181,40 +1181,28 @@ test.describe("round 5 fixes", () => {
       });
       obs.observe(document, { childList: true, subtree: true });
     };
-    const visit = async (size: { width: number; height: number }, url = "/") => {
+    const visit = async (size: { width: number; height: number }) => {
       const context = await browser.newContext({ viewport: size });
       const page = await context.newPage();
       await page.addInitScript(playedAtStart);
-      await page.goto(url);
-      await page.locator(".glow-ring").waitFor({ state: "attached" });
+      const start = Date.now();
+      await page.goto("/");
       const played = await page.evaluate(() => (window as unknown as { introAtStart?: boolean }).introAtStart);
-      const boxTop = await page.evaluate(() => document.querySelector(".glow-ring")!.getBoundingClientRect().top);
-      return { context, page, played, boxOnFirstScreen: boxTop < size.height };
+      return { context, page, played, start };
     };
-    // Laptop, big monitor, tablet, phone: wherever the box is on the first screen, it doesn't play.
-    let playedSomewhere = false;
+    // Laptop, big monitor (returning visitors on a PC), tablet, phone: it plays on all of them.
     for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1000 }, { width: 1024, height: 1250 }, { width: 390, height: 664 }, { width: 768, height: 1400 }]) {
-      const { context, played, boxOnFirstScreen } = await visit(size);
-      expect(played && boxOnFirstScreen, `${size.width}x${size.height}`).toBe(false);
-      playedSomewhere ||= !!played;
+      const { context, page, played, start } = await visit(size);
+      expect(played, `${size.width}x${size.height}`).toBe(true);
+      await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains("no-intro")), { timeout: 3_000 }).toBe(true);
+      expect(Date.now() - start).toBeLessThan(2_600); // 1.7 s on screen, plus the page load
       await context.close();
     }
-    expect(playedSomewhere).toBe(true);
-
-    // A direct link to the request box: no opening screen.
-    const direct = await visit({ width: 1280, height: 720 }, "/#req");
-    expect(direct.played).toBe(false);
-    await direct.context.close();
-
-    // Once per visit: a second tab doesn't replay it; a key press ends it at once.
-    const first = await visit({ width: 1280, height: 720 });
+    // A key press ends it at once.
+    const first = await visit({ width: 1920, height: 1000 });
     expect(first.played).toBe(true);
     await first.page.keyboard.press("Shift");
     expect(await first.page.evaluate(() => document.documentElement.classList.contains("no-intro"))).toBe(true);
-    const tab = await first.context.newPage();
-    await tab.addInitScript(playedAtStart);
-    await tab.goto("/");
-    expect(await tab.evaluate(() => (window as unknown as { introAtStart?: boolean }).introAtStart)).toBe(false);
     await first.context.close();
   });
 
