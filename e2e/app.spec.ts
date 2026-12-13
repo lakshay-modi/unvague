@@ -987,4 +987,17 @@ test.describe("round 5 fixes", () => {
     const [r, g, b] = first.bg.match(/\d+/g)!.map(Number);
     expect(r + g + b).toBeLessThan(120);
   });
+
+  test("the theme button says what it will do, in both themes", async ({ page }) => {
+    await page.goto("/");
+    const toLight = page.getByRole("button", { name: "Switch to light theme" });
+    await expect(toLight).toBeVisible();
+    await toLight.click();
+    await expect(page.locator("html")).not.toHaveClass(/dark/);
+    const toDark = page.getByRole("button", { name: "Switch to dark theme" });
+    await expect(toDark).toBeVisible();
+    await toDark.click();
+    await expect(page.locator("html")).toHaveClass(/dark/);
+    await expect(toLight).toBeVisible();
+  });
 });
