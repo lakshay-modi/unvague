@@ -270,6 +270,10 @@ export function buildAnalysis(
       if (items.some((i) => i.status === "unclear" && overlaps(i.receipt, r.receipt))) continue;
       items.push(r);
     } else {
+      // A date the client corrected keeps the rule's "updated by client", over the AI's plain title.
+      if (r.decisionKey === "deadline" && /updated by client/i.test(r.title)) {
+        for (const i of items.filter((x) => x.decisionKey === "deadline" && overlaps(x.receipt, r.receipt))) items.splice(items.indexOf(i), 1);
+      }
       // Colours or a reference the client gave are settled, even where the AI called them unclear.
       if (r.decisionKey === "style" && /^(?:Reference|Colours):/.test(r.title)) {
         for (const i of items.filter((x) => x.status === "unclear" && x.decisionKey === "style" && overlaps(x.receipt, r.receipt))) items.splice(items.indexOf(i), 1);
