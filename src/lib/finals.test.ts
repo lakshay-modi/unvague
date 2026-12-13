@@ -5,7 +5,7 @@ import { notARequest } from "./engine/intent";
 import { countsOf, openInOrder, pointsOf } from "./engine/points";
 import { formatBudget, resolveDeadline, toISODate } from "./engine/values";
 import type { AiResult } from "./engine/analyze";
-import { mailtoLink, MAILTO_MAX, sendable, whatsappLink } from "./reply";
+import { mailtoFits, mailtoLink, MAILTO_MAX, sendable, whatsappLink } from "./reply";
 import { upgrade, type Draft } from "./drafts";
 
 const ref = new Date(2026, 11, 12); // Saturday 12 Dec 2026
@@ -134,13 +134,18 @@ describe("WhatsApp and email links", () => {
     expect(url).toContain("%0D%0A");
   });
 
-  it("never throws on a broken emoji, and shortens a body too long for a link", () => {
+  it("never throws on a broken emoji, and never cuts a body too long for a link", () => {
     expect(() => whatsappLink("Hi \uD83D")).not.toThrow();
     expect(sendable("Hi \uD83D there")).toBe("Hi  there");
     const long = Array.from({ length: 80 }, (_, i) => `${i + 1}. Kya aap is point ko confirm kar sakte hain?`).join("\n");
-    const url = mailtoLink({ subject: "Long", text: long });
-    expect(url.length).toBeLessThanOrEqual(MAILTO_MAX);
-    expect(decodeURIComponent(url.split("&body=")[1])).toContain("[The full message is copied: paste it here]");
+    // Too long: it doesn't fit, and the link for pasting into carries no half body.
+    expect(mailtoFits({ subject: "Long", text: long })).toBe(false);
+    expect(mailtoLink({ subject: "Long", text: long }, "a@b.in", true)).toBe("mailto:a@b.in?subject=Long");
+    // Whatever fits goes in whole, never with a "paste here" note.
+    const short = "Hi,\n\n1. Which pages do you need?\n\nBest regards,";
+    expect(mailtoFits({ subject: "Q", text: short })).toBe(true);
+    expect(decodeURIComponent(mailtoLink({ subject: "Q", text: short }).split("&body=")[1])).toBe(short.split("\n").join("\r\n"));
+    expect(MAILTO_MAX).toBeGreaterThan(1000);
   });
 });
 
