@@ -414,6 +414,23 @@ export function cleanAiReply(ai: AiReply): AiReply {
 }
 
 /**
+ * Fits the AI's draft to what code gave it, only ever by taking things out: a default under a
+ * question code offered none for is dropped, extra or missing answers are trimmed or left to the
+ * template's line, and in a Hinglish reply a question the AI left in English is replaced by code's
+ * own Hinglish wording. Nothing is added that code didn't write.
+ */
+export function fitAiReply(input: ReplyInput, ai: AiReply): AiReply {
+  const fallbacks = (input.plan ?? []).map((p) => p.fallback ?? "");
+  const n = input.questions.length;
+  const out: AiReply = { ...ai };
+  if (ai.defaults) out.defaults = Array.from({ length: n }, (_, i) => (fallbacks[i] ? (ai.defaults![i] ?? "").trim() : ""));
+  const asks = input.clientAsks ?? [];
+  if (ai.answers && ai.answers.length !== asks.length) out.answers = undefined;
+  if (input.lang === "hinglish" && ai.questions.length === n) out.questions = ai.questions.map((q, i) => (isHinglish(q) ? q : input.questions[i]));
+  return out;
+}
+
+/**
  * Things the client never said: that they "confirmed" or "agreed" to anything (they only wrote
  * a message), or work they never asked for (a logo in a website reply).
  */

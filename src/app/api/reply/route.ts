@@ -2,7 +2,7 @@ import { createGroq } from "@ai-sdk/groq";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { generateText, Output, type LanguageModel } from "ai";
 import { z } from "zod";
-import { checkAiReply, cleanAiReply, type AiReply, type ReplyInput } from "@/lib/reply";
+import { checkAiReply, cleanAiReply, fitAiReply, type AiReply, type ReplyInput } from "@/lib/reply";
 import { clientIp, cloudflareOn, groqKey, rateLimited } from "@/lib/server/ratelimit";
 
 export const maxDuration = 60;
@@ -120,7 +120,7 @@ export async function POST(req: Request) {
         maxRetries: 1,
         providerOptions: a.options,
       });
-      const reply: AiReply = cleanAiReply(aiSchema.parse(output));
+      const reply: AiReply = fitAiReply(input, cleanAiReply(aiSchema.parse(output)));
       // "Write it again" must really differ from the version before.
       if (d.avoid && flat([reply.goalLine, reply.opening, reply.nextStep].join(" ")) && d.avoid.includes([reply.goalLine, reply.opening].join(" ").trim())) {
         console.error("Rewrite repeated the previous version", a.name);
@@ -130,7 +130,8 @@ export async function POST(req: Request) {
       const problems = checkAiReply(input, reply);
       if (problems.length === 0) return Response.json({ reply, provider: a.name });
       // Log only how many problems, never the words: they come from the client's brief.
-      console.error("Reply draft failed the check", a.name, `${problems.length} problem(s)`);
+      // The kind of each problem only ("invented", "question count changed"), never the quoted words.
+      console.error("Reply draft failed the check", a.name, problems.map((p) => p.split(":")[0]).join("; "));
     } catch (e) {
       console.error("Reply attempt failed", a.name, (e instanceof Error ? e.message : String(e)).slice(0, 200));
     }
