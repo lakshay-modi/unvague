@@ -10,6 +10,7 @@ import {
   cleanAiReply,
   confirmedLines,
   detectLang,
+  mailtoFits,
   mailtoLink,
   templateReply,
   whatsappLink,
@@ -43,7 +44,7 @@ export function ReplyPanel({
 }: {
   draft: Draft;
   onReply: (r: ReplyState) => void;
-  copy: (t: string, label: string) => void;
+  copy: (t: string, label: string) => Promise<boolean> | void;
   copied: string | null;
 }) {
   const state = draft.reply ?? {};
@@ -275,6 +276,12 @@ export function ReplyPanel({
         {stale && saved?.by === "edited" && " The questions changed after you edited this."}
       </p>
 
+      {style === "email" && !mailtoFits(reply, email) && (
+        <p data-mail-too-long className="rounded-xl bg-warn-bg px-3 py-2 text-[13px] font-medium leading-snug text-warn">
+          This email is too long to hand to a mail app in one link. “Copy email, then open mail app” copies it first, then opens a new email with the subject filled in: paste the email into it (Ctrl+V, or press and hold, then Paste).
+        </p>
+      )}
+
       <div className="flex flex-wrap gap-2">
         <button
           onClick={writeWithAi}
@@ -301,6 +308,20 @@ export function ReplyPanel({
           {copied === copyLabel ? <CheckIcon className="h-4 w-4" /> : <CopyIcon className="h-4 w-4" />}
           {copied === copyLabel ? "Copied" : style === "whatsapp" ? "Copy message" : "Copy email"}
         </button>
+        {style === "email" && !mailtoFits(reply, email) ? (
+          // Too long for a mail link: copy first, and open the mail app only once the copy worked,
+          // so the client never gets a cut-off email.
+          <button
+            type="button"
+            onClick={async () => {
+              if (await copy(reply.text, "Email copied. Paste it into the new email (Ctrl+V).")) window.location.assign(mailtoLink(reply, email, true));
+            }}
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-line px-5 font-medium hover:border-ink sm:w-auto"
+          >
+            <MailIcon className="h-4 w-4" /> Copy email, then open mail app
+            {email && <span className="font-mono text-xs text-ink-3">to {email}</span>}
+          </button>
+        ) : (
         <a
           href={style === "whatsapp" ? whatsappLink(reply.text, phone) : mailtoLink(reply, email)}
           target={style === "whatsapp" ? "_blank" : undefined}
@@ -321,6 +342,7 @@ export function ReplyPanel({
             </>
           )}
         </a>
+        )}
       </div>
     </section>
   );

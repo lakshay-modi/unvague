@@ -111,8 +111,12 @@ export function ReviewView({
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), ms);
   };
-  const copy = async (text: string, label: string) =>
-    notify((await copyText(text)) ? label : "Couldn’t reach the clipboard. Select the text and press Ctrl+C.");
+  /** Copies and says so; true when the text really reached the clipboard. */
+  const copy = async (text: string, label: string) => {
+    const ok = await copyText(text);
+    notify(ok ? label : "Couldn’t reach the clipboard. Select the text and press Ctrl+C.");
+    return ok;
+  };
   // A toast belongs to the step it came from: moving to another step clears it.
   const [toastTab, setToastTab] = useState(tab);
   if (toastTab !== tab) {

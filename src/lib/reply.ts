@@ -296,23 +296,25 @@ export function whatsappLink(text: string, phone?: string | null): string {
   return `https://wa.me/${to ?? ""}?text=${encodeURIComponent(sendable(text))}`;
 }
 
-/** Some mail apps and Windows refuse very long mailto links; past this the body is shortened. */
+/** Some mail apps and Windows refuse very long mailto links; past this the body can't go in the link. */
 export const MAILTO_MAX = 1800;
 
 /**
  * mailto with an encoded subject and body. Line breaks are CRLF (%0D%0A), as RFC 6068 asks and
- * Outlook needs. A body too long for a link is cut at a line, with a note to paste the full
- * text, which the button copies at the same time.
+ * Outlook needs. A body too long for a link is never cut short (the client would get half an
+ * email): with `bodyless` the link carries the address and subject only, for the user to paste
+ * the copied email into; see mailtoFits.
  */
-export function mailtoLink(reply: Pick<Reply, "subject" | "text">, to?: string | null): string {
+export function mailtoLink(reply: Pick<Reply, "subject" | "text">, to?: string | null, bodyless = false): string {
   const subject = encodeURIComponent(sendable(reply.subject ?? "").replace(/\s*\n\s*/g, " "));
-  const lines = sendable(reply.text).split("\n");
   const addr = to && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to.trim()) ? encodeURIComponent(to.trim()).replace(/%40/g, "@") : "";
-  const build = (ls: string[], cut: boolean) =>
-    `mailto:${addr}?subject=${subject}&body=${encodeURIComponent((cut ? [...ls, "", "[The full message is copied: paste it here]"] : ls).join("\r\n"))}`;
-  let url = build(lines, false);
-  for (let n = lines.length - 1; url.length > MAILTO_MAX && n > 0; n--) url = build(lines.slice(0, n), true);
-  return url;
+  const head = `mailto:${addr}?subject=${subject}`;
+  return bodyless ? head : `${head}&body=${encodeURIComponent(sendable(reply.text).split("\n").join("\r\n"))}`;
+}
+
+/** Whether the whole email fits in a mailto link. When it doesn't, the user copies it and pastes it in. */
+export function mailtoFits(reply: Pick<Reply, "subject" | "text">, to?: string | null): boolean {
+  return mailtoLink(reply, to).length <= MAILTO_MAX;
 }
 
 /** A short fingerprint of what a draft was written from, so the screen can say when it is out of date. */
