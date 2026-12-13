@@ -56,7 +56,16 @@ const stripPrefix = (t: string) => t.replace(/^(Deliverable|Feature|Size|Budget|
  */
 export function deliverableName(d: Pick<BriefDeliverable, "text" | "summary" | "key">): string {
   const name = (d.summary ?? d.text).trim();
-  return d.key === "features" ? name.replace(/^features?\s*:?\s+|\s+features?$/gi, "").trim() || name : name;
+  return sentenceCase(d.key === "features" ? name.replace(/^features?\s*:?\s+|\s+features?$/gi, "").trim() || name : name);
+}
+
+const COMMON = /^(?:a|an|the|and|or|for|with|of|to|in|on|website|site|web|page|pages|landing|feature|features|online|store|shop|booking|bookings|form|forms|gallery|menu|app|mobile|logo|design|designs|payment|payments|contact|blog|social|media|posts?|reels?|order|orders|ordering|login|accounts?|user|admin|panel|dashboard|section|redesign|new|simple|map|location|reviews?|chat|search|filters?|newsletter|signup|portfolio|catalogue|catalog|delivery|appointment|appointments|reservations?|table)$/i;
+
+/** "Online Store Feature" → "Online store feature"; names stay as written ("Website for Sweet Crumbs"). */
+export function sentenceCase(t: string): string {
+  const words = t.trim().split(/(\s+)/);
+  const out = words.map((w, k) => (k > 0 && COMMON.test(w) && /^[A-Z][a-z]+$/.test(w) ? w.toLowerCase() : w)).join("");
+  return out.charAt(0).toUpperCase() + out.slice(1);
 }
 
 function summaryOf(i: Item): string | undefined {

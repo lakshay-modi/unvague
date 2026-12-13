@@ -1,4 +1,4 @@
-import { deliverableName, type Brief } from "./engine/brief";
+import { deliverableName, sentenceCase, type Brief } from "./engine/brief";
 import { resolveDeadline } from "./engine/values";
 import type { ProjectType, Question, Variant } from "./engine/types";
 
@@ -97,7 +97,7 @@ export function buildPlan(brief: Brief, questions: Question[], type: ProjectType
   const made = brief.deliverables
     .map((d) => {
       const name = deliverableName(d).trim();
-      return { d, name: name.charAt(0).toUpperCase() + name.slice(1).toLowerCase().replace(/\bi\b/g, "I") };
+      return { d, name: sentenceCase(name) };
     })
     .filter(({ name }) => {
       const k = name.toLowerCase();
