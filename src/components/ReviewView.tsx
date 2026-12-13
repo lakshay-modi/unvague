@@ -256,12 +256,7 @@ export function ReviewView({
               openCount={questions.length}
               brief={brief}
               sources={sources}
-              asks={Object.fromEntries(
-                decisionsFor(analysis.projectType).map((d) => [
-                  d.key,
-                  d.question,
-                ]),
-              )}
+              asks={briefAsks(analysis.projectType, questions)}
               onBrief={(b) => onChange({ ...draft, brief: b })}
               copy={copy}
               copied={toast}
@@ -448,6 +443,22 @@ function Meter({
       </span>
     </div>
   );
+}
+
+/**
+ * The hint under an open brief field: the question the client will actually get about it (as
+ * worded in Questions, edits included), so the brief and the questions never ask different
+ * things. The checklist's general question only covers a field no question is about.
+ */
+function briefAsks(type: Analysis["projectType"], questions: Question[]): Record<string, string> {
+  const asks: Record<string, string> = Object.fromEntries(decisionsFor(type).map((d) => [d.key, d.question]));
+  const done = new Set<string>();
+  for (const q of questions) {
+    if (!q.decisionKey || done.has(q.decisionKey) || !q.text.trim()) continue;
+    done.add(q.decisionKey);
+    asks[q.decisionKey] = q.text.trim();
+  }
+  return asks;
 }
 
 /** Where a draft opens: the step it was left on, else the furthest step opened, else Review. */
