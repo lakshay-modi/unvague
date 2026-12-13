@@ -349,7 +349,12 @@ export function buildDeep(analysis: Pick<Analysis, "projectType"> & Partial<Pick
   const text = sources.map((s) => s.text).join("\n");
   const ctx: Ctx = { type: analysis.projectType, text, thing: THING[analysis.projectType], business: businessOf(text) };
   const theirQuestions = clientQuestions(sources);
-  const checks = deepChecksFor(analysis.projectType, sources).map((def): DeepCheck => {
+  // With no feature confirmed, the Quick check already asks which features are needed: the features
+  // check is only shown when it can say what was found, so the reply never asks about features twice.
+  const quickAsksFeatures = !!analysis.items && !analysis.items.some((i) => i.status === "confirmed" && i.decisionKey === "features");
+  const checks = deepChecksFor(analysis.projectType, sources)
+    .filter((def) => !(def.id === "features-list" && quickAsksFeatures))
+    .map((def): DeepCheck => {
     const base = { id: def.id, label: def.label };
     // A feature the Quick check confirmed is found in the client's own words, as the review quotes it.
     const quick = def.id === "features-list" ? analysis.items?.find((i) => i.status === "confirmed" && i.decisionKey === "features" && i.receipt)?.receipt : undefined;
