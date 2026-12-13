@@ -668,8 +668,8 @@ function Steps() {
             <span className="mark-unclear rounded bg-warn-mark px-1">
               quickly
             </span>
-            .
-            <span className="ml-1 rounded border border-dashed border-[#b9bcc2] dark:border-[#3d3f46] px-1.5 text-[13px] text-ink-3">
+            .{" "}
+            <span className="rounded border border-dashed border-[#b9bcc2] dark:border-[#3d3f46] px-1.5 text-[13px] text-ink-3">
               budget?
             </span>
           </p>
