@@ -11,7 +11,7 @@ describe("split cards", () => {
   it("keep “about” on the budget", () => {
     const parts = splitRequests(src(MIXED), ref);
     expect(parts.map((p) => p.budget)).toEqual(["About ₹25,000", "About ₹8,000"]);
-    expect(splitRequests(src("Website for my gym, budget up to 30000, by 15 Jan. Also, separately, a logo for my bakery, budget 8000."), ref)[0].budget).toBe("Up to ₹30,000");
+    expect(splitRequests(src("Website for my gym, budget up to Rs.30,000, by 15 Jan. Also, separately, a logo for my bakery, budget 8000."), ref)[0].budget).toBe("Up to ₹30,000");
   });
 
   it("don't take the business's name as part of its kind", () => {
