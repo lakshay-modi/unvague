@@ -128,7 +128,8 @@ function runsBusiness(text: string): string | undefined {
 
 function budgetOf(text: string): string | undefined {
   const m = new RegExp(BUDGET_PATTERN.source, BUDGET_PATTERN.flags.replace("g", "")).exec(text);
-  if (m) return formatBudget(m[0]) || undefined;
+  // "budget about Rs.25,000": the words just before the amount say it is approximate.
+  if (m) return formatBudget(`${/\b(?:about|around|approx\w*|roughly|lagbhag|max(?:imum)?|up\s?to|upto|under|within)\s*$/i.exec(text.slice(Math.max(0, m.index - 16), m.index))?.[0] ?? ""}${m[0]}`) || undefined;
   // "Bakery logo - 8000 - due 20 Dec": a bare amount beside a job, not a year, count or date.
   const bare = /(?<![\d.,/-])(\d{1,3}(?:,\d{2,3})+|\d{4,7})(?![\d,/-]|\s*(?:pages?|screens?|sq|ft|followers|users|people|km|am|pm|st|nd|rd|th)\b)/i.exec(text);
   if (!bare || !typeOf(text)) return undefined;
