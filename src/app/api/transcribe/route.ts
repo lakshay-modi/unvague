@@ -12,8 +12,7 @@ type Attempt = { name: string; run: (file: File, lang: Lang) => Promise<Transcri
 
 /*
  * No prompt is ever sent with the audio. An example sentence used to steer Whisper's spelling, and
- * on unclear Hinglish it wrote that example back ("I need a website for my shop, before Diwali")
- * instead of what was said. Whatever comes back is also checked against every demo line.
+ * on unclear Hinglish it wrote that example back instead of what was said. Whatever comes back is also checked against every demo line.
  */
 
 function attempts(): Attempt[] {
