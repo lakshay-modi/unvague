@@ -218,9 +218,10 @@ export function buildAnalysis(
     // Selling words ("the best", "world-class") aren't requirements to question.
     if (a.status === "unclear" && MARKETING.test(receipt.quote.trim())) continue;
     const asked = a.question ? unmaskText(a.question, maskMap) : undefined;
-    // A clear sentence ("We require a one-page landing page") is never questioned with "what do you
-    // mean by…": an unclear point the AI can't ask about properly about a long quote is dropped.
-    if (a.status === "unclear" && a.decisionKey !== "style" && !(asked && fitsProject(asked, projectType, sources)) && (receipt.quote.match(/[\p{L}\p{N}]+/gu)?.length ?? 0) > 3) continue;
+    // Never "What exactly do you mean by …?": a clear sentence ("We require a one-page landing
+    // page") or a plain feature ("menu") isn't questioned. An unclear point the AI can't ask a
+    // real question about is dropped (taste words still get the examples question below).
+    if (a.status === "unclear" && a.decisionKey !== "style" && !(asked && fitsProject(asked, projectType, sources))) continue;
     const question =
       asked && fitsProject(asked, projectType, sources)
         ? asked
@@ -304,7 +305,7 @@ export function buildAnalysis(
   // "Can you also suggest colours?" hands a choice to the freelancer: it is listed as the client's
   // question (and answered in the reply), not scored as a point or asked back ("Any colours in mind?").
   const clientAsks = clientQuestions(sources);
-  const handedOver = clientAsks.filter((q) => /\b(?:suggest\w*|recommend\w*|advi[sc]e|propose|help (?:me |us )?(?:choose|pick|decide))\b/i.test(q.quote));
+  const handedOver = clientAsks.filter((q) => /\b(?:suggest\w*|recommend\w*|advi[sc]e|propose|help (?:me |us )?(?:choose|pick|decide)|you decide|your call|up to you|aapki marzi|(?:aap|you) (?:hi )?(?:decide|choose|pick|dekh))\b/i.test(q.quote));
   for (const i of [...items]) {
     const r = i.receipt;
     if (r && handedOver.some((q) => q.sourceId === r.sourceId && q.start <= r.start && q.end >= r.end)) items.splice(items.indexOf(i), 1);
