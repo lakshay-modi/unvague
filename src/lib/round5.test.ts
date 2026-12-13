@@ -1,6 +1,9 @@
-/** Round 5 fixes: telling an edited request from a different one; spotting a cut-off OCR model. */
+/** Round 5 fixes: edited vs new requests, cut-off OCR models, English names for Hinglish deliverables. */
 import { describe, expect, it } from "vitest";
 import { likeness } from "./drafts";
+import { buildAnalysis, type AiResult } from "./engine/analyze";
+import { briefToText, buildBrief, deliverableName } from "./engine/brief";
+import { buildPlan } from "./plan";
 import { modelLooksWhole } from "./ocr-cache";
 
 describe("an edited request vs a new one", () => {
@@ -37,5 +40,33 @@ describe("a cached language model cut short is spotted", () => {
     expect(modelLooksWhole(new Uint8Array(8))).toBe(false);
     expect(modelLooksWhole("eng.traineddata")).toBe(false);
     expect(modelLooksWhole(undefined)).toBe(false);
+  });
+});
+
+describe("a Hinglish request's deliverables go by their English name", () => {
+  const text = "Bhai mujhe apni dukaan ke liye ek website chahiye. Online order wala feature bhi ho. Budget 15000 hai.";
+  const ai: AiResult = {
+    projectType: "website",
+    tensions: [],
+    items: [
+      { status: "confirmed", decisionKey: "deliverable", title: "Website", quote: "website", why: "", question: "" },
+      { status: "confirmed", decisionKey: "features", title: "Online ordering feature", quote: "Online order wala feature", why: "", question: "" },
+    ],
+  };
+  const ref = new Date(2026, 11, 12);
+  const analysis = buildAnalysis([{ id: "s", name: "s", kind: "text", text }], ai, {}, undefined, ref);
+  const brief = buildBrief(analysis, ref);
+  const feature = brief.deliverables.find((d) => d.key === "features")!;
+
+  it("in the brief: “Online ordering”, with the quote kept as its receipt", () => {
+    expect(deliverableName(feature)).toBe("Online ordering");
+    expect(feature.receipt?.quote).toBe("Online order wala feature");
+  });
+
+  it("in Copy brief and in the plan", () => {
+    expect(briefToText(brief, [])).toContain("- Online ordering");
+    expect(briefToText(brief, [])).not.toMatch(/^- Online order wala feature/m);
+    const plan = buildPlan(brief, analysis.questions, "website", { start: "2026-12-14", hoursPerWeek: 30, hours: {} }, ref);
+    expect(plan.rows.map((r) => r.label)).toContain("Build: Online ordering");
   });
 });
