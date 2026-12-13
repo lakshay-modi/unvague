@@ -9,6 +9,7 @@ import { SAMPLE_PROJECTS } from "./samples";
 import { nearSame } from "./similar";
 import { distinctTitle } from "./drafts";
 import { splitRequests } from "./engine/requests";
+import { notARequest } from "./engine/intent";
 import type { SourceDoc } from "./engine/types";
 
 const src = (text: string): SourceDoc[] => [{ id: "typed", name: "Typed message", kind: "text", text }];
@@ -180,5 +181,16 @@ describe("split drafts are named cleanly", () => {
     expect(distinctTitle("Website for the gym", drafts)).toBe("Website for the gym (3)");
     expect(distinctTitle("Logo for the bakery", drafts)).toBe("Logo for the bakery");
     expect(distinctTitle("Website for the gym", drafts, "a")).toBe("Website for the gym");
+  });
+});
+
+describe("near-gibberish is not reviewed", () => {
+  it("warns when most words can't be read", () => {
+    expect(notARequest("hjkl bnmq website wxyz plz asap kthx")).toMatch(/most of it isn’t real words/);
+  });
+
+  it("real requests with acronyms, brand names or texting shorthand still go through", () => {
+    for (const t of [GYM, "pls mjhe wbsite chhiye jldi", "SEO, PPC, CRO and GMB for my gym", "Need CRM + ERP sync for my shop", "Logo for Sweet Crumbs bakery, 8000", ...SAMPLE_PROJECTS.map((p) => p.text)])
+      expect(notARequest(t)).toBeNull();
   });
 });
