@@ -147,3 +147,18 @@ describe("Go deeper reuses the Quick check", () => {
     expect(by("audience").question).not.toMatch(/pay/);
   });
 });
+
+describe("no questions that are the freelancer's call or odd for a small business", () => {
+  it("no GST, rounds of changes or success measures, in the Quick check or the Full brief", () => {
+    for (const [type, text] of [
+      ["website", GYM],
+      ["branding", LOGO],
+      ["content", "Need 10 blog posts for my bakery's website by 20 December, budget 8000."],
+    ] as const) {
+      const a = buildAnalysis(src(text), null, {}, undefined, ref);
+      expect(a.projectType).toBe(type);
+      const all = [...a.questions.map((q) => q.text), ...buildDeep(a, src(text), null, undefined, 0).checks.map((c) => c.question ?? "")].join("\n");
+      expect(all).not.toMatch(/GST|rounds of (?:changes|edits)|measure|success/i);
+    }
+  });
+});
