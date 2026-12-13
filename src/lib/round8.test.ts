@@ -464,3 +464,31 @@ describe("live-found: fresh requests from the hackathon check", async () => {
     expect(fitted.defaults![1]).toBe("");
   });
 });
+
+describe("live-found, second pass", async () => {
+  const { buildAnalysis } = await import("./engine/analyze");
+  const { splitRequests } = await import("./engine/requests");
+  const { resolveDeadline } = await import("./engine/values");
+  const ref = new Date(2026, 11, 14);
+  const src = (text: string) => [{ id: "typed", name: "t", kind: "text" as const, text }];
+
+  it("one sentence with a website and Instagram posts splits, both named for the studio, sharing the total and date", () => {
+    const parts = splitRequests(src("Hi, Meera here from Sattva Yoga. I need a website for the studio and also Instagram posts, 3 posts a week. Total budget 60k for both. Before Navratri. Calm earthy colours."), ref);
+    expect(parts.map((p) => p.label)).toEqual(["Website for Sattva Yoga", "Instagram posts for Sattva Yoga"]);
+    for (const p of parts) expect(p.sharedKeys).toEqual(expect.arrayContaining(["budget", "deadline"]));
+    expect(parts.every((p) => p.deadline === "29 Sept 2027" || /29 Sep/.test(p.deadline ?? ""))).toBe(true);
+  });
+
+  it("“3 posts a week” is never a deadline", () => {
+    expect(resolveDeadline("Instagram posts, 3 posts a week.", ref)).toBeNull();
+  });
+
+  it("a chat stamp is never a deadline, even unstripped; the AI can't hide “updated by client”", () => {
+    const chat = "[12/12/26, 9:41 PM] Ananya Rao: Need a website.\n[12/12/26, 9:44 PM] Ananya Rao: Budget around 35k. Need it before 9 January.";
+    const a = buildAnalysis(src(chat), null, {}, undefined, ref);
+    expect(a.items.filter((i) => i.decisionKey === "deadline").map((i) => i.receipt?.quote)).toEqual(["before 9 January"]);
+    const text = "Website for my flower shop. Before Diwali, actually make it before Navratri.";
+    const b = buildAnalysis(src(text), { projectType: "website", items: [{ status: "confirmed", decisionKey: "deadline", title: "Deadline: before Navratri", quote: "before Navratri", why: "", question: "" }], tensions: [] }, {}, undefined, ref);
+    expect(b.items.filter((i) => i.decisionKey === "deadline").map((i) => i.title)).toEqual([expect.stringMatching(/updated by client/i)]);
+  });
+});
