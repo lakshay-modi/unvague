@@ -78,11 +78,18 @@ const DESIGN_ONLY: Template = {
   ],
 };
 
-/** Below this share of settled points there is too little to plan: ask first. */
+/** Below this share of points the client said something about, there is too little to plan: ask first. */
 export const PLAN_MIN_CLARITY = 0.25;
 
-export function canPlan(clarity: { settled: number; total: number }): boolean {
-  return clarity.total > 0 && clarity.settled / clarity.total >= PLAN_MIN_CLARITY;
+/**
+ * Enough to plan: the client named what to make, and said something about at least a quarter of
+ * the points. Two clashing budgets still count as said (the plan flags the clash); "something nice
+ * for my business" does not.
+ */
+export function canPlan(analysis: { clarity: { total: number }; items: { status: string; decisionKey: string }[] }): boolean {
+  const said = new Set(analysis.items.filter((i) => i.status === "confirmed").map((i) => i.decisionKey));
+  const total = Math.max(analysis.clarity.total, 1);
+  return said.has("deliverable") && said.size / total >= PLAN_MIN_CLARITY;
 }
 
 export function defaultSettings(today = new Date()): PlanSettings {

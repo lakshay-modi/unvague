@@ -99,7 +99,7 @@ export function PlanTab({
   };
 
   // Too little is clear to plan honestly: no dated plan, only what is needed first.
-  if (!canPlan(draft.analysis.clarity)) {
+  if (!canPlan(draft.analysis)) {
     const first = draft.questions.filter((q) => q.priority === "blocker").slice(0, 4);
     const need = first.length ? first : draft.questions.slice(0, 4);
     return (
