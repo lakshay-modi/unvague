@@ -20,7 +20,7 @@ describe("only the extra checks that fit the request", () => {
 
   it("a gym site gets class timings and membership plans", () => {
     const gym = ids("website", GYM);
-    expect(gym).toEqual(expect.arrayContaining(["goal", "audience", "features-list", "logo-assets", "brand-style", "languages", "integrations", "maintenance", "legal", "gym-timings", "gym-plans"]));
+    expect(gym).toEqual(expect.arrayContaining(["goal", "audience", "devices", "features-list", "logo-assets", "brand-style", "languages", "integrations", "maintenance", "legal", "gym-timings", "gym-plans"]));
     expect(gym).not.toContain("food-menu");
   });
 
@@ -45,11 +45,14 @@ describe("each check is found, assumed or asked", () => {
     const logo = buildDeep(buildAnalysis(src(LOGO), null, {}, undefined, ref), src(LOGO), null, undefined, 0);
     const colours = logo.checks.find((c) => c.id === "brand-style")!;
     expect(colours.status).toBe("found");
-    expect(colours.receipt!.quote).toBe("colours");
+    // Asked inside the client's question, so the whole question is shown.
+    expect(colours.receipt!.quote).toBe("Can you also suggest colours?");
   });
 
   it("a safe default is assumed and said; the rest is asked", () => {
     expect(by("languages")).toMatchObject({ status: "assumed", note: "English only." });
+    expect(by("devices").status).toBe("assumed");
+    expect(by("audience").status).toBe("ask");
     expect(by("gym-timings").status).toBe("ask");
     expect(by("gym-timings").question).toMatch(/class timings/);
     // Booking is named, so the legal check is asked rather than assumed away.
@@ -101,7 +104,7 @@ describe("Go deeper reuses the Quick check", () => {
     expect(by("gym-timings").status).toBe("ask");
     expect(by("goal")).toMatchObject({ status: "found", origin: "ai" });
     expect(by("goal").receipt!.quote).toBe("membership booking online");
-    // Rules settle audience with a safe default for a site, so the AI's question isn't needed.
-    expect(by("audience").status).toBe("assumed");
+    // The AI's question, worded for this client, is used when it is a real question.
+    expect(by("audience")).toMatchObject({ status: "ask", origin: "ai", question: "Is the site mainly for new members or for regulars?" });
   });
 });
