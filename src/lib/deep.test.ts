@@ -1,7 +1,7 @@
 /** Quick check / Full brief: which extra checks fit, how each is marked, and that Go deeper reuses the Quick check. */
 import { describe, expect, it } from "vitest";
 import { withDeepQuestions } from "../components/FullBrief";
-import { buildAnalysis } from "./engine/analyze";
+import { buildAnalysis, type AiResult } from "./engine/analyze";
 import { buildDeep, deeperContext, deepChecksFor, type AiDeepCheck } from "./engine/deep";
 import type { SourceDoc } from "./engine/types";
 import { templateReply } from "./reply";
@@ -61,8 +61,21 @@ describe("each check is found, assumed or asked", () => {
     expect(by("gym-timings").question).toMatch(/class timings/);
     // Booking is named, so the legal check is asked rather than assumed away.
     expect(by("legal").status).toBe("ask");
-    // Features already named aren't asked about again.
-    expect(by("features-list").question).not.toMatch(/online booking/);
+  });
+
+  it("a named feature is found in the message, as the Quick check quotes it", () => {
+    // Rules alone quote the feature word…
+    expect(by("features-list")).toMatchObject({ status: "found" });
+    expect(by("features-list").receipt!.quote).toMatch(/booking/);
+    // …and when the AI confirmed "membership booking online", that is the quote.
+    const ai: AiResult = {
+      projectType: "website",
+      items: [{ status: "confirmed", decisionKey: "features", title: "Membership booking online", quote: "membership booking online", why: "", question: "" }],
+      tensions: [],
+    };
+    const withAi = buildAnalysis(src(GYM), ai, {}, undefined, ref);
+    const features = buildDeep(withAi, src(GYM), null, undefined, 0).checks.find((c) => c.id === "features-list")!;
+    expect(features.receipt!.quote).toBe("membership booking online");
   });
 
   it("every Ask the client item reaches the reply, numbered after the Quick check", () => {
