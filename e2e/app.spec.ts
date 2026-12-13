@@ -1438,4 +1438,19 @@ test.describe("Quick check and Full brief", () => {
     await expect(full).not.toContainText(/measure/i);
     await expect(full).not.toContainText(/hosting|privacy|GST/i);
   });
+
+  test("after Go deeper the brief keeps assumptions in their own block and says so", async ({ page }) => {
+    await page.route("**/api/deeper", (route) => route.fulfill({ status: 503, json: { error: "no_ai" } }));
+    await review(page, "Hi, I need a website for my gym by 20 December. Budget Rs.25,000. Need membership booking online.");
+    await page.getByRole("button", { name: "Go deeper" }).click();
+    await expect(page.locator("[data-full-brief]")).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: "Go to Brief", exact: true }).click();
+    const assumed = page.locator("[data-brief-assumed]");
+    await expect(assumed.getByRole("heading", { name: "Assumed, check with the client" })).toBeVisible();
+    await expect(assumed).toContainText("Devices:");
+    await expect(assumed).toContainText("Languages: English only.");
+    await expect(page.locator("[data-brief-extra]")).not.toContainText(/Assumed|English only/);
+    await expect(page.getByText("Built only from confirmed points")).toHaveCount(0);
+    await expect(page.getByText("Nothing here was added by guessing.")).toHaveCount(0);
+  });
 });
