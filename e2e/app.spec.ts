@@ -1348,4 +1348,21 @@ test.describe("round 6 fixes", () => {
     await note.getByRole("button", { name: "OK" }).click();
     await expect(note).toHaveCount(0);
   });
+
+  test("jumping straight to Questions marks Brief as skipped, with a link to it", async ({ page }) => {
+    await page.route("**/api/analyze", (route) => route.fulfill({ status: 503, json: { error: "no_ai", message: "Read by rules only." } }));
+    await page.goto("/");
+    await page.getByLabel("Client request").fill("Need a logo for my bakery Sweet Crumbs by 20 December, budget 8000.");
+    await page.getByRole("button", { name: "Review request" }).click();
+    await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Go to Questions", exact: true }).click();
+    const brief = page.getByRole("button", { name: "Go to Brief", exact: true });
+    await expect(brief).toHaveAttribute("data-skipped", "true");
+    await expect(brief).not.toHaveAttribute("data-done", "true");
+    await page.getByRole("button", { name: "Check the brief" }).click();
+    await expect(brief).toHaveAttribute("aria-current", "step");
+    await page.getByRole("button", { name: "Go to Questions", exact: true }).click();
+    await expect(brief).toHaveAttribute("data-done", "true");
+    await expect(page.getByText("You skipped the brief.")).toHaveCount(0);
+  });
 });
