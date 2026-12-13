@@ -63,7 +63,6 @@ body { background: transparent; }
 @media print {
   .no-print { display: none !important; }
   body { background: white; }
-  html.dark { --color-paper: #fff; --color-white: #fff; --color-ink: #121212; --color-ink-2: #4a4d54; --color-ink-3: #6b6e75; --color-line: #e3e3de; --color-line-2: #efefea; --color-ok: #0f6b39; --color-ok-bg: #dcf5e5; --color-ok-mark: #c8f0d6; --color-warn: #8a5000; --color-warn-bg: #ffedb8; --color-warn-mark: #fff4d1; --fog-bg: #fafaf8; --fog-dot: #d6d7d1; }
   .print-card { border: none !important; box-shadow: none !important; padding: 0 !important; }
 }
 
@@ -180,6 +179,13 @@ html.dark .bg-lime {
   --color-ink-2: #3a3d44;
   --color-white: #ffffff;
   color: #121212;
+}
+
+/* Printed and saved as PDF on white paper, in either theme. After the dark theme above, which it
+   overrides: before it, the dark values won and the brief printed dark. */
+@media print {
+  @page { margin: 14mm; }
+  html.dark { color-scheme: light; --color-paper: #fff; --color-white: #fff; --color-ink: #121212; --color-ink-2: #4a4d54; --color-ink-3: #6b6e75; --color-line: #e3e3de; --color-line-2: #efefea; --color-ok: #0f6b39; --color-ok-bg: #dcf5e5; --color-ok-mark: #c8f0d6; --color-warn: #8a5000; --color-warn-bg: #ffedb8; --color-warn-mark: #fff4d1; --color-warn-line: #e3a008; --fog-bg: #fafaf8; --fog-dot: #d6d7d1; }
 }
 
 html.dark .bg-grid { background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1.2px); }
