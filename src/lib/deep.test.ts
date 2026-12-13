@@ -15,12 +15,12 @@ const ids = (type: Parameters<typeof deepChecksFor>[0], text: string) => deepChe
 describe("only the extra checks that fit the request", () => {
   it("a logo is never asked about hosting, pages, integrations, upkeep or legal pages", () => {
     const logo = ids("branding", LOGO);
-    expect(logo).toEqual(["goal", "audience", "brand-style"]);
+    expect(logo).toEqual(["goal", "audience", "brand-colours", "brand-fonts"]);
   });
 
   it("a gym site gets class timings and membership plans", () => {
     const gym = ids("website", GYM);
-    expect(gym).toEqual(expect.arrayContaining(["goal", "audience", "devices", "features-list", "logo-assets", "brand-style", "languages", "integrations", "maintenance", "legal", "gym-timings", "gym-plans"]));
+    expect(gym).toEqual(expect.arrayContaining(["goal", "audience", "devices", "features-list", "logo", "brand-colours", "brand-fonts", "languages", "integrations", "maintenance", "legal", "gym-timings", "gym-plans"]));
     expect(gym).not.toContain("food-menu");
   });
 
@@ -43,10 +43,14 @@ describe("each check is found, assumed or asked", () => {
 
   it("found carries the client's own words", () => {
     const logo = buildDeep(buildAnalysis(src(LOGO), null, {}, undefined, ref), src(LOGO), null, undefined, 0);
-    const colours = logo.checks.find((c) => c.id === "brand-style")!;
+    const colours = logo.checks.find((c) => c.id === "brand-colours")!;
     expect(colours.status).toBe("found");
     // Asked inside the client's question, so the whole question is shown.
     expect(colours.receipt!.quote).toBe("Can you also suggest colours?");
+    // Fonts were never mentioned: they're asked about, not swept in with the colours.
+    const fonts = logo.checks.find((c) => c.id === "brand-fonts")!;
+    expect(fonts.status).toBe("ask");
+    expect(fonts.question).toMatch(/lettering style/);
   });
 
   it("a safe default is assumed and said; the rest is asked", () => {
