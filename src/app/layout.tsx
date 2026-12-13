@@ -38,7 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         {/* Applies the saved theme before first paint, so the page never flashes the wrong colours. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
-        {/* Decides before first paint whether the opening screen plays (once per visit, plain home loads only). */}
+        {/* Before first paint: the opening screen plays on every load of the home page. */}
         <script dangerouslySetInnerHTML={{ __html: INTRO_SCRIPT }} />
       </head>
       <body className="min-h-full">

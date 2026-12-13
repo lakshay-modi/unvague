@@ -413,7 +413,9 @@ html.no-intro .intro { display: none; }
 @keyframes intro-logo { from { opacity: 0; transform: scale(0.6) rotate(-12deg); } to { opacity: 1; transform: none; } }
 @keyframes intro-letter { from { transform: translateY(110%); } to { transform: none; } }
 @keyframes intro-bar { from { transform: scaleX(0); } to { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .intro { display: none; } }
+/* Motion turned off: no rising letters or drawing bar, just the finished screen fading out. */
+/* (The global reduced-motion rule cuts animations to 0.01 ms; the fade keeps its own length.) */
+@media (prefers-reduced-motion: reduce) { .intro { animation: intro-out 0.3s 0.5s ease forwards !important; } .intro-logo, .intro-word > span, .intro-bar { animation: none !important; } }
 
 /* ================= Hero scene (CSS, so it plays from first paint) ================= */
 .hl-sweep { transform-origin: left center; animation: hl-sweep 0.5s 0.1s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
