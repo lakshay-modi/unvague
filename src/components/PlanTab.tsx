@@ -7,6 +7,7 @@ import { questionNumber } from "@/lib/engine/points";
 import {
   isHoliday,
   buildPlan,
+  canPlan,
   defaultSettings,
   planToIcs,
   planToText,
@@ -89,11 +90,38 @@ export function PlanTab({
     );
     const a = document.createElement("a");
     a.href = url;
-    a.download = "unvague-work-plan.ics";
+    // Named after the project, so several plans don't overwrite each other.
+    const file = `${draft.title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 50) || "work"}-plan.ics`;
+    a.download = file;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    notify?.("Calendar file downloaded: unvague-work-plan.ics. Open it to add the phases to your calendar.", 5000);
+    notify?.(`Calendar file downloaded: ${file}. Open it to add the phases to your calendar.`, 5000);
   };
+
+  // Too little is clear to plan honestly: no dated plan, only what is needed first.
+  if (!canPlan(draft.analysis.clarity)) {
+    const first = draft.questions.filter((q) => q.priority === "blocker").slice(0, 4);
+    const need = first.length ? first : draft.questions.slice(0, 4);
+    return (
+      <section className="mx-auto flex max-w-4xl flex-col gap-5">
+        <div data-plan-gate className="rounded-[28px] border border-line bg-white p-6 sm:p-8">
+          <h2 className="font-display text-3xl font-bold tracking-tight">Work plan</h2>
+          <p className="mt-2 max-w-xl text-[15px] text-ink-2">
+            The request is too unclear to plan yet: any dates or hours now would be guesses. Once the client answers, the plan builds itself.
+          </p>
+          <h3 className="mt-5 font-semibold">Need these first:</h3>
+          <ol className="mt-2 flex list-decimal flex-col gap-1.5 pl-5 text-[15px]">
+            {need.map((q) => (
+              <li key={q.id}>{q.text}</li>
+            ))}
+          </ol>
+          <button type="button" onClick={onAsk} className="mt-5 flex min-h-11 items-center rounded-2xl bg-ink px-5 font-semibold text-white">
+            Ask the client
+          </button>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="mx-auto flex max-w-4xl flex-col gap-5">
