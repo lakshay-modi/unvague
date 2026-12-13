@@ -300,6 +300,11 @@ export default function App() {
     return d;
   }, []);
 
+  const clearAttachments = useCallback(() => {
+    setFiles([]);
+    setPending([]);
+  }, []);
+
   const analyze = useCallback(
     async (sources: SourceDoc[], replace?: Draft) => {
       setAnalyzingText(
@@ -320,9 +325,11 @@ export default function App() {
       setDrafts(await listDrafts());
       // The user went elsewhere while we were reading: keep the draft, don't jump.
       if (myRun !== run.current) return;
+      // The files are read into the review now: they don't stay attached for the next request.
+      clearAttachments();
       showReview(d);
     },
-    [showReview, readAndSave],
+    [showReview, readAndSave, clearAttachments],
   );
 
   /** One of several requests picked: review it now, and save the others as drafts for later. */
@@ -380,6 +387,7 @@ export default function App() {
     const same = sameRequest(await listDrafts(), sources);
     if (same) {
       linked.current = same.id;
+      clearAttachments();
       await openDraft(same);
       return true;
     }
