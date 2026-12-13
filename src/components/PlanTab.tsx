@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import type { Draft } from "@/lib/drafts";
 import { questionNumber } from "@/lib/engine/points";
 import {
+  isHoliday,
   buildPlan,
   defaultSettings,
   planToIcs,
@@ -130,7 +131,11 @@ export function PlanTab({
             />
             {startsLater && (
               <span className="text-xs font-normal text-ink-3">
-                A weekend, so work starts{" "}
+                {(() => {
+                  const [y, m, d] = settings.start.split("-").map(Number);
+                  return isHoliday(new Date(y, m - 1, d)) ? "A public holiday" : "A weekend";
+                })()}
+                , so work starts{" "}
                 {first.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}
               </span>
             )}

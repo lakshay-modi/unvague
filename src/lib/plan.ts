@@ -172,11 +172,22 @@ function fromISO(s: string): Date | null {
   return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
 }
 
-function isWeekend(d: Date) {
-  return d.getDay() === 0 || d.getDay() === 6;
+/**
+ * Fixed-date public holidays no work is planned on: Republic Day, Independence Day, Gandhi
+ * Jayanti and Christmas. (Festivals whose date moves each year, like Diwali, aren't guessed.)
+ */
+const HOLIDAYS = ["01-26", "08-15", "10-02", "12-25"];
+
+export function isHoliday(d: Date): boolean {
+  return HOLIDAYS.includes(`${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
 }
 
-/** The n-th working day counting the start day as day 0 (a weekend start rolls to Monday). */
+/** A day off: a weekend or a public holiday. */
+function isWeekend(d: Date) {
+  return d.getDay() === 0 || d.getDay() === 6 || isHoliday(d);
+}
+
+/** The n-th working day counting the start day as day 0 (a start on a day off rolls to the next working day). */
 function addWorkingDays(start: Date, n: number): Date {
   const d = new Date(start.getFullYear(), start.getMonth(), start.getDate());
   while (isWeekend(d)) d.setDate(d.getDate() + 1);
