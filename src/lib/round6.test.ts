@@ -4,6 +4,7 @@ import { buildAnalysis, type AiResult } from "./engine/analyze";
 import { buildBrief } from "./engine/brief";
 import { countsOf, pointsOf } from "./engine/points";
 import { confirmedLines } from "./reply";
+import { SAMPLE_PROJECTS } from "./samples";
 import type { SourceDoc } from "./engine/types";
 
 const src = (text: string): SourceDoc[] => [{ id: "typed", name: "Typed message", kind: "text", text }];
@@ -80,5 +81,41 @@ describe("the brief holds only what the review shows as confirmed", () => {
   it("confirmed points still fill the brief", () => {
     expect(brief.deliverables.map((d) => d.text)).toContain("website");
     expect(brief.fields.find((f) => f.key === "deadline")!.status).toBe("confirmed");
+  });
+});
+
+describe("words about the business are context", () => {
+  const LOGO = "My sister runs a small bakery and needs a logo. Budget about ₹8,000. Can you also suggest colours?";
+
+  it("“small bakery” is not a size question, and where the logo is used is asked", () => {
+    const a = buildAnalysis(src(LOGO), null, {}, undefined, ref);
+    const asked = a.questions.map((q) => q.text).join("\n");
+    expect(asked).not.toMatch(/“small”|number of pages/);
+    expect(pointsOf(a, ref).find((p) => p.key === "scope")!.status).toBe("missing");
+    expect(asked).toMatch(/Where will the brand be used/);
+  });
+
+  it("an AI quote of “small bakery” is dropped too", () => {
+    const ai: AiResult = {
+      projectType: "branding",
+      items: [{ status: "unclear", decisionKey: "scope", title: "Size of the project", quote: "small bakery", why: "Small could mean anything.", question: "How small?" }],
+      tensions: [],
+    };
+    const a = buildAnalysis(src(LOGO), ai, {}, undefined, ref);
+    expect(a.items.some((i) => i.receipt?.quote.includes("small"))).toBe(false);
+  });
+
+  it("a small website is still asked about", () => {
+    const a = buildAnalysis(src("Need a small website for my bakery by 20 December."), null, {}, undefined, ref);
+    expect(a.questions.map((q) => q.text).join(" ")).toMatch(/“small”/);
+  });
+
+  it("every Unclear or Missing check has its own question about it", () => {
+    for (const text of [GYM, LOGO, ...SAMPLE_PROJECTS.map((p) => p.text)]) {
+      const a = buildAnalysis(src(text), null, {}, undefined, ref);
+      const open = pointsOf(a, ref).filter((p) => p.status !== "confirmed");
+      expect(a.questions.map((q) => q.point).sort()).toEqual(open.map((p) => p.key).sort());
+      for (const q of a.questions) expect(q.text.trim().length).toBeGreaterThan(10);
+    }
   });
 });
