@@ -435,9 +435,14 @@ test("refreshing on a review keeps you on that review", async ({ page }) => {
 
 test("sample projects load into the drafts and open", async ({ page }) => {
   await page.goto("/");
+  // A busy test machine can still be hydrating after "load": a click on the server-rendered button
+  // then does nothing. The app marks <html data-view> from an effect, once React has taken over.
+  await page.locator("html[data-view]").waitFor({ state: "attached", timeout: 30_000 });
   await page.getByRole("button", { name: "Load sample projects" }).click();
+  // Eight requests are read and saved one by one: allow for a busy machine.
   await expect(page.getByRole("button", { name: /Delete draft/ })).toHaveCount(
     8,
+    { timeout: 20_000 },
   );
   await page.getByText("Dukaan ki website (Hinglish)").click();
   await expect(page.getByText("in the request").first()).toBeVisible();
