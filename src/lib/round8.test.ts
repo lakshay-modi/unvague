@@ -311,3 +311,28 @@ describe("fresh Hinglish and email requests", async () => {
     });
   });
 });
+
+describe("plans that fit the request", async () => {
+  const { buildAnalysis } = await import("./engine/analyze");
+  const { buildBrief } = await import("./engine/brief");
+  const { buildPlan, canPlan, defaultSettings } = await import("./plan");
+  const ref = new Date(2026, 11, 14);
+  const read = (text: string) => buildAnalysis([{ id: "typed", name: "t", kind: "text", text }], null, {}, undefined, ref);
+
+  it("design-only work gets design phases only: no build, no store release", () => {
+    const a = read("We need a redesign of our fitness app, only UI/UX design in Figma, no development. Budget 60000, by 15 February.");
+    expect(a.variant).toBe("design");
+    const plan = buildPlan(buildBrief(a, ref), a.questions, a.projectType, defaultSettings(ref), ref, a.variant);
+    const labels = plan.rows.map((r) => r.label).join(" | ");
+    expect(labels).toMatch(/Research/);
+    expect(labels).toMatch(/Wireframes/);
+    expect(labels).toMatch(/Design handoff/);
+    expect(labels).not.toMatch(/Build:|Store release|Tech stack/);
+    expect(new Set(plan.rows.map((r) => r.label.toLowerCase())).size).toBe(plan.rows.length);
+  });
+
+  it("a request with almost nothing clear gets no plan", () => {
+    expect(canPlan(read("can u make something nice for my business").clarity)).toBe(false);
+    expect(canPlan(read("Website for my bakery Sweet Crumbs with a menu page and online orders. Budget 25000, by 20 January. We will give photos.").clarity)).toBe(true);
+  });
+});
