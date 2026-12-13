@@ -60,3 +60,67 @@ describe("short titles from the job and the business", () => {
     expect(t("can u make something nice for my business, something that really works for us and looks good").length).toBeLessThanOrEqual(49);
   });
 });
+
+describe("the AI reply is more than the template reworded", async () => {
+  const { assemble, changedLines, checkAiReply, clientNameOf, detectStyle, detectTone, replyPlan, templateReply } = await import("./reply");
+  const { buildAnalysis } = await import("./engine/analyze");
+  const KABIR = "Hi, I'm Kabir. I run Kabir Weddings, a photography studio. Need a website with couple galleries and online booking. Budget 40,000, needed by 20 January. Can you send a quotation?";
+  const a = buildAnalysis([{ id: "typed", name: "t", kind: "text", text: KABIR }], null, {}, undefined, new Date(2026, 11, 14));
+  const plan = replyPlan(a.questions, a.projectType, "english");
+  const input = {
+    style: "whatsapp" as const,
+    lang: "english" as const,
+    tone: "friendly" as const,
+    confirmed: ["Deliverable: Website", "Budget: ₹40,000"],
+    questions: a.questions.map((q) => q.text),
+    plan,
+    clientAsks: ["Can you send a quotation?"],
+    goal: "Website for Kabir Weddings",
+    clientBusiness: "Kabir Weddings",
+    clientName: "Kabir",
+  };
+  const ai = {
+    subject: "",
+    goalLine: "You'd like a website for Kabir Weddings where couples can see galleries and book you online.",
+    opening: "A few things to pin down first.",
+    questions: a.questions.map((q) => q.text.replace(/\?$/, ", please?")),
+    defaults: plan.map((p) => (p.fallback ? p.fallback.replace("If you’re not sure", "Not sure? No problem") : "")),
+    answers: ["Yes, I'll send a quotation along with the final brief."],
+    nextStep: "Once you reply, I'll share the final brief.",
+  };
+
+  it("takes the client's name, channel and tone from how they wrote", () => {
+    const doc = (text: string) => [{ text }];
+    expect(clientNameOf(doc(KABIR))).toBe("Kabir");
+    expect(clientNameOf(doc("Please help with our logo.\n\nRegards,\nNeha Sharma"))).toBe("Neha");
+    expect(detectStyle(doc("Dear Sir,\nWe require a landing page.\nRegards,\nCA Mehta"))).toBe("email");
+    expect(detectTone(doc("Dear Sir,\nWe require a landing page.\nRegards,\nCA Mehta"))).toBe("formal");
+    expect(detectTone(doc("need logo, 8k, 10 days"))).toBe("short");
+    expect(detectStyle(doc(KABIR))).toBe("whatsapp");
+  });
+
+  it("opens with the name and the goal, puts what blocks the start first, groups the rest, offers defaults and answers the ask", () => {
+    expect(checkAiReply(input, ai)).toEqual([]);
+    const text = assemble(input, ai).text;
+    const lines = text.split("\n");
+    expect(lines[0]).toBe("Hi Kabir!");
+    expect(lines[2]).toMatch(/^You'd like a website for Kabir Weddings/);
+    expect(text).toMatch(/Before I can start, I need th(is|ese) answers?:\n1\./);
+    expect(text).toMatch(/You asked: “Can you send a quotation\?”\nYes, I'll send a quotation/);
+    expect(text).toMatch(/Not sure\? No problem, I’ll plan for 5 pages/);
+    // Most lines differ from the template, and they are marked.
+    const marks = changedLines(text, templateReply(input).text);
+    expect(marks.filter(Boolean).length).toBeGreaterThan(lines.filter((l) => l.trim()).length / 2);
+  });
+
+  it("still refuses a made-up default, price or date", () => {
+    expect(checkAiReply(input, { ...ai, defaults: ai.defaults.map(() => "I'll plan for 3 rounds of changes.") })).not.toEqual([]);
+    expect(checkAiReply(input, { ...ai, answers: ["The quotation will be ₹35,000."] })).not.toEqual([]);
+    expect(checkAiReply(input, { ...ai, goalLine: "You'd like the website live before Diwali." })).not.toEqual([]);
+  });
+
+  it("a formal or short tone changes the greeting and layout", () => {
+    expect(assemble({ ...input, tone: "formal" }, ai).text.split("\n")[0]).toBe("Dear Kabir,");
+    expect(assemble({ ...input, tone: "short" }, ai).text).not.toMatch(/Look and feel:/);
+  });
+});
