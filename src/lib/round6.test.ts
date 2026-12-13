@@ -239,3 +239,13 @@ describe("no work is planned on 25 December", () => {
     }
   });
 });
+
+describe("a logo client is asked only what's theirs to answer", () => {
+  it("no question about concepts, revisions or an existing logo", () => {
+    const a = buildAnalysis(src("Need a new logo for my bakery Sweet Crumbs by 20 December, budget 8000."), null, {}, undefined, ref);
+    const asked = a.questions.map((q) => q.text).join("\n");
+    expect(asked).not.toMatch(/concepts|rounds of changes|existing logo/i);
+    expect(asked).toMatch(/Who will give the final approval/);
+    expect(asked).toMatch(/What name, and tagline if any, should the logo show/);
+  });
+});
