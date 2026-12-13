@@ -3,7 +3,6 @@ import "./globals.css";
 import { Ambient } from "@/components/Ambient";
 import { Spotlight } from "@/components/Spotlight";
 import { THEME_SCRIPT } from "@/components/ThemeToggle";
-import { PAPER } from "@/lib/theme";
 import { INTRO_SCRIPT } from "@/components/Intro";
 
 const SITE_URL = "https://unvague.vercel.app";
@@ -27,9 +26,9 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  // The site opens dark by default, so the browser bar matches it; THEME_SCRIPT and the theme
-  // button switch it to the light page colour for the light theme.
-  themeColor: PAPER.dark,
+  // No themeColor here: THEME_SCRIPT adds the browser-bar colour before first paint, in the
+  // visitor's theme, and the theme button updates it. A tag rendered here would be matched by its
+  // content when React hydrates, so after the script changed it React added a second, dark one.
   colorScheme: "dark light",
 };
 
