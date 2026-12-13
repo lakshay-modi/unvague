@@ -71,11 +71,13 @@ export function Recorder({
   disabled?: boolean;
   onError: (message: string) => void;
 }) {
-  // False on the server and on browsers without recording, true once the browser can record.
+  // Drawn in the server HTML (every current browser can record), so it's there with the other
+  // buttons from the first paint, not only once the page's script has loaded: on a slow first visit
+  // it was missing for a while. A browser that can't record (or a page not on https) drops it then.
   const supported = useSyncExternalStore(
     () => () => {},
     () => typeof MediaRecorder !== "undefined" && !!navigator.mediaDevices?.getUserMedia,
-    () => false,
+    () => true,
   );
   const [secs, setSecs] = useState<number | null>(null);
   const rec = useRef<MediaRecorder | null>(null);
