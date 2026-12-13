@@ -1144,4 +1144,23 @@ test.describe("round 5 fixes", () => {
       expect(lineX).toBeLessThanOrEqual(label.x + label.width + 2);
     }
   });
+
+  test("each open field in the brief asks the same thing as its question", async ({ page }) => {
+    await page.route("**/api/analyze", (route) => route.fulfill({ status: 503, json: { error: "no_ai", message: "Read by rules only." } }));
+    await page.goto("/");
+    await page.getByLabel("Client request").fill("Can you design a nice logo for my bakery Sweet Crumbs? Something clean and fresh, I need it by 20 December.");
+    await page.getByRole("button", { name: "Review request" }).click();
+    await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Go to Questions", exact: true }).click();
+    const questions = await page.locator("textarea[id^=q-]").evaluateAll((els) => els.map((e) => (e as HTMLTextAreaElement).value.trim()));
+    const style = questions.find((q) => q.includes("“nice”"))!;
+    expect(style).toBeTruthy();
+    await page.getByRole("button", { name: "Go to Brief", exact: true }).click();
+    // The look-and-feel hint is that very question, word for word…
+    await expect(page.getByText(`Ask: ${style}`, { exact: true })).toBeVisible();
+    // …and every hint is one of the questions.
+    const hints = await page.getByText(/^Ask: /).allTextContents();
+    expect(hints.length).toBeGreaterThan(0);
+    for (const h of hints) expect(questions).toContain(h.replace(/^Ask: /, "").trim());
+  });
 });
