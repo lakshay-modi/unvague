@@ -1,6 +1,6 @@
 /** Round 6 fixes: no questions about whether the budget is enough, an honest brief, client questions, stable numbers. */
 import { describe, expect, it } from "vitest";
-import { buildAnalysis, type AiResult } from "./engine/analyze";
+import { buildAnalysis, labelCase, type AiResult } from "./engine/analyze";
 import { clientQuestions } from "./engine/asks";
 import { briefToText, buildBrief } from "./engine/brief";
 import { countsOf, pointsOf } from "./engine/points";
@@ -206,5 +206,14 @@ describe("question numbers stay as in the review", () => {
     const kept = a.questions.filter((_, k) => k !== 1).map((q) => ({ ...q, n: undefined }));
     const old = { id: "d", title: "t", createdAt: 0, updatedAt: 0, sources: src(GYM), analysis: a, brief: buildBrief(a, ref), questions: kept } as unknown as Draft;
     expect(upgrade(old).questions.map((q) => q.n)).toEqual(a.questions.map((_, k) => k + 1).filter((k) => k !== 2));
+  });
+});
+
+describe("months keep their capital in labels", () => {
+  it("“30 december” reads “30 December”, and “may” stays a verb unless it's a date", () => {
+    expect(labelCase("Delivery by 30 december")).toBe("Delivery by 30 December");
+    expect(labelCase("launch on monday, 4 jan")).toBe("Launch on Monday, 4 Jan");
+    expect(labelCase("Delivery may slip")).toBe("Delivery may slip");
+    expect(labelCase("Launch in may")).toBe("Launch in May");
   });
 });
