@@ -59,7 +59,8 @@ export function ReplyPanel({
   const style: ReplyStyle = state.style ?? detectStyle(draft.sources);
   const detected = useMemo(() => detectLang(draft.sources), [draft.sources]);
   const toneWritten = useMemo(() => detectTone(draft.sources), [draft.sources]);
-  const tone: ReplyTone = state.tone ?? toneWritten;
+  // An email is formal unless the user picks otherwise; WhatsApp mirrors how the client wrote.
+  const tone: ReplyTone = state.tone ?? (style === "email" ? "formal" : toneWritten);
   const namedIn = useMemo(() => clientNameOf(draft.sources), [draft.sources]);
   const clientName = state.clientName ?? namedIn;
   const clientBusiness = useMemo(() => brandOf(draft.sources.map((x) => x.text).join("\n")), [draft.sources]);
@@ -167,9 +168,9 @@ export function ReplyPanel({
         opening: unmaskText(raw.opening, map),
         nextStep: unmaskText(raw.nextStep, map),
         questions: raw.questions.map((q) => unmaskText(q, map)),
-        goalLine: unmaskText(raw.goalLine ?? "", map),
-        defaults: (raw.defaults ?? []).map((q) => unmaskText(q, map)),
-        answers: (raw.answers ?? []).map((q) => unmaskText(q, map)),
+        ...(raw.goalLine !== undefined ? { goalLine: unmaskText(raw.goalLine, map) } : {}),
+        ...(raw.defaults ? { defaults: raw.defaults.map((q) => unmaskText(q, map)) } : {}),
+        ...(raw.answers ? { answers: raw.answers.map((q) => unmaskText(q, map)) } : {}),
       });
       // Checked again here, against the real brief, before it is shown.
       if (checkAiReply(input, parts).length) {
