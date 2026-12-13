@@ -776,7 +776,7 @@ test.describe("fixes from the live review", () => {
   });
 });
 
-test("the opening screen plays once per tab, lets clicks through, and is skipped with reduced motion", async ({ page, browser }) => {
+test("the opening screen plays once per visit, lets clicks through, and is skipped with reduced motion", async ({ page, browser }) => {
   // Note, at first paint, whether the opening screen is set to play (no timing race with its 1.5 s).
   const watch = () => {
     const w = window as unknown as { introAtStart?: boolean };
@@ -808,7 +808,7 @@ test("the opening screen plays once per tab, lets clicks through, and is skipped
   // The page underneath works straight away.
   await page.getByRole("button", { name: "Try a Hinglish example" }).click();
   await expect(page.getByLabel("Client request")).toHaveValue(/10 din me chahiye/, { timeout: 10_000 });
-  // Then it is gone, and a reload in the same tab doesn't replay it.
+  // Then it is gone, and a reload doesn't replay it.
   await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains("no-intro")), { timeout: 5_000 }).toBe(true);
   expect(await intro.evaluate((e) => getComputedStyle(e).display)).toBe("none");
   await page.reload();
