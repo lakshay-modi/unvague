@@ -515,3 +515,13 @@ describe("rule-read dates win", async () => {
     expect(b.questions.some((q) => /exact date/i.test(q.text))).toBe(false);
   });
 });
+
+describe("Hindi on Auto", () => {
+  it("the route re-reads Hindi heard in Latin letters as Hindi, never with a prompt", async () => {
+    const { readFileSync } = await import("node:fs");
+    const route = readFileSync("src/app/api/transcribe/route.ts", "utf8");
+    expect(route).toMatch(/isHinglish\(result\.text\)/);
+    expect(route).toMatch(/a\.run\(file, "hi"\)/);
+    expect(route).not.toMatch(/form\.append\("prompt"|initial_prompt:/);
+  });
+});
