@@ -249,3 +249,26 @@ describe("a logo client is asked only what's theirs to answer", () => {
     expect(asked).toMatch(/What name, and tagline if any, should the logo show/);
   });
 });
+
+describe("a choice the client hands over isn't asked back", () => {
+  const LOGO = "My sister runs a small bakery and needs a logo. Budget about ₹8,000. Can you also suggest colours?";
+
+  it("“Can you also suggest colours?” is listed, not scored or asked back", () => {
+    for (const status of ["unclear", "confirmed"] as const) {
+      const ai: AiResult = {
+        projectType: "branding",
+        items: [{ status, decisionKey: "style", title: "Colour preferences", quote: "colours", why: "No colours given.", question: "Do you have any preferred colours in mind?" }],
+        tensions: [],
+      };
+      const a = buildAnalysis(src(LOGO), ai, {}, undefined, ref);
+      expect(a.questions.map((q) => q.text).join(" ")).not.toMatch(/preferred colours/);
+      expect(pointsOf(a, ref).find((p) => p.key === "style")!.status).toBe("missing");
+      expect(a.clientAsks!.map((q) => q.quote)).toEqual(["Can you also suggest colours?"]);
+    }
+  });
+
+  it("a vague word in a question that asks for the work is still asked about", () => {
+    const a = buildAnalysis(src("Need a website for my salon. Can you make it look modern?"), null, {}, undefined, ref);
+    expect(a.questions.map((q) => q.text).join(" ")).toMatch(/“modern”/);
+  });
+});
