@@ -18,3 +18,25 @@ describe("split cards", () => {
     expect(splitRequests(src(MIXED), ref).map((p) => p.label)).toEqual(["Website for the gym", "Logo for the bakery"]);
   });
 });
+
+describe("the plan's content line", () => {
+  it("is never the business's name", async () => {
+    const { buildAnalysis } = await import("./engine/analyze");
+    const { buildBrief } = await import("./engine/brief");
+    const text = "Need a website for my bakery Sweet Crumbs by 20 December, budget 20000. We will send the photos.";
+    const ai = {
+      projectType: "website" as const,
+      items: [
+        { status: "confirmed" as const, decisionKey: "content", title: "Business name: Sweet Crumbs", quote: "Sweet Crumbs", why: "", question: "" },
+        { status: "confirmed" as const, decisionKey: "content", title: "Client sends the photos", quote: "We will send the photos", why: "", question: "" },
+      ],
+      tensions: [],
+    };
+    const a = buildAnalysis(src(text), ai, {}, undefined, ref);
+    const content = buildBrief(a, ref).fields.find((f) => f.key === "content")!;
+    expect(content.value).not.toMatch(/Sweet Crumbs/);
+    expect(content.value).toMatch(/photos/i);
+    // The name is still kept, as an other detail.
+    expect(a.items.find((i) => i.receipt?.quote === "Sweet Crumbs")?.decisionKey).toBe("other");
+  });
+});
