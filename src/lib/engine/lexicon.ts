@@ -50,6 +50,22 @@ export const VAGUE_TERMS: VagueTerm[] = [
   { pattern: w("seo[- ]friendly|seo optimi[sz]ed|rank on google"), decisionKey: "features", title: "Search visibility", why: "Which search results or keywords matter is not stated.", question: () => "Which keywords or searches should people find you for?" },
 ];
 
+/** Kinds of business: "small bakery", "new gym", "fresh juice bar". */
+const BUSINESS_NOUN =
+  /^(?:business|businesses|company|firm|shop|store|stores|outlet|brand|startup|start-up|bakery|bakeries|boutique|studio|agency|hotel|kirana|coaching|academy|restaurant|cafe|café|dhaba|salon|parlour|parlor|spa|gym|clinic|school|institute|team|town|city|village|family|venture|chain|NGO|nonprofit|charity|juice|bar|kitchen|cloud|catering|dukaan|dukan|practice|firm|office|workshop|factory|showroom|franchise)$/i;
+const BUSINESS_LEAD = /^(?:local|family|home|home-based|online|neighbourhood|neighborhood|town|corner|tea|coffee|cake|sweet|sweets|ice-cream|pet|dental|yoga|dance|music|art|tuition|photo|photography|beauty|hair|nail|tailoring|print|printing)$/i;
+
+/**
+ * Whether a word describes the client's business rather than the work: "small" in "my sister runs a
+ * small bakery" is context, not a size for the project. True when a kind of business follows
+ * (a word like "local" or "cake" may stand between).
+ */
+export function describesBusiness(text: string, end: number): boolean {
+  const next = text.slice(end, end + 40).match(/^[\s-]+([\p{L}-]+)(?:\s+([\p{L}-]+))?/u);
+  if (!next) return false;
+  return BUSINESS_NOUN.test(next[1]) || (BUSINESS_LEAD.test(next[1]) && !!next[2] && BUSINESS_NOUN.test(next[2]));
+}
+
 export interface FeatureTerm {
   pattern: RegExp;
   title: string;

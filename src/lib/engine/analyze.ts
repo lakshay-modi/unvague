@@ -1,5 +1,5 @@
 import { decisionsFor } from "./checklists";
-import { EXAMPLES_OF } from "./lexicon";
+import { describesBusiness, EXAMPLES_OF } from "./lexicon";
 import { contactSpans, unmaskText } from "./mask";
 import { findQuote } from "./normalize";
 import { countsOf, pointsOf, questionsOf } from "./points";
@@ -137,6 +137,14 @@ function fitsProject(question: string, type: ProjectType, sources: SourceDoc[]):
   return Object.entries(KIND_NOUNS).every(([t, re]) => t === type || !re!.test(question) || re!.test(all));
 }
 
+/** A one- or two-word quote that only describes the client's business: "small", "small bakery". */
+function aboutTheBusiness(r: Receipt, sources: SourceDoc[]): boolean {
+  const doc = sources.find((d) => d.id === r.sourceId);
+  const words = r.quote.trim().split(/\s+/);
+  if (!doc || words.length > 3) return false;
+  return (words.length === 1 && describesBusiness(doc.text, r.end)) || (words.length > 1 && describesBusiness(r.quote, words[0].length));
+}
+
 /**
  * Whether the client's budget or time is enough is the freelancer's judgment, never a question for
  * the client ("Is Rs.25,000 sufficient for membership booking?"). An AI point or clash that weighs
@@ -182,6 +190,8 @@ export function buildAnalysis(
     }
     const receipt = tidy(found, sources);
     if (!receipt || onlyContact(receipt, contacts)) continue;
+    // "small" in "a small bakery" (or the quote "small bakery") describes the business, not the work.
+    if (a.status === "unclear" && aboutTheBusiness(receipt, sources)) continue;
     const asked = a.question ? unmaskText(a.question, maskMap) : undefined;
     const question =
       asked && fitsProject(asked, projectType, sources)

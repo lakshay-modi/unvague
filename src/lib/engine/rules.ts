@@ -12,6 +12,7 @@ import {
   TENSIONS,
   TYPE_TERMS,
   VAGUE_TERMS,
+  describesBusiness,
 } from "./lexicon";
 import { FESTIVAL_DEADLINE, festivalDate, formatFestival } from "./festivals";
 import type { DecisionKey, Item, ProjectType, Receipt, SourceDoc, Tension } from "./types";
@@ -37,6 +38,8 @@ function firstMatch(sources: SourceDoc[], re: RegExp): Receipt | null {
   }
   return null;
 }
+
+const textOf = (sources: SourceDoc[], r: Receipt) => sources.find((d) => d.id === r.sourceId)?.text ?? "";
 
 function allMatches(sources: SourceDoc[], re: RegExp): Receipt[] {
   const out: Receipt[] = [];
@@ -182,15 +185,19 @@ export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate =
       if (seenVague.has(key)) continue;
       // A concrete reference ("like Swiggy", a link) settles the look, so taste words beside it aren't flagged.
       if (v.decisionKey === "style" && styleRef) continue;
+      // "a small bakery", "a modern gym": words about the client's business are context, not a wish for the work.
+      if (describesBusiness(textOf(sources, r), r.end)) continue;
       seenVague.add(key);
-      items.push(item("unclear", v.decisionKey, v.title, r, { why: v.why, question: v.question(r.quote, type), term: v.title }));
+      // For a logo, "simple" or "minimal" is about the look: a logo has no pages to count.
+      const look = type === "branding" && v.title === "Size of the project" ? VAGUE_TERMS.find((t) => t.decisionKey === "style")! : v;
+      items.push(item("unclear", look.decisionKey, look.title, r, { why: look.why, question: look.question(r.quote, type), term: look.title }));
     }
   }
   mergeJoined(items, sources, type);
 
   const tensions: Tension[] = [];
   for (const t of TENSIONS) {
-    const a = firstMatch(sources, t.a);
+    const a = allMatches(sources, t.a).find((r) => !describesBusiness(textOf(sources, r), r.end)) ?? null;
     const b = firstMatch(sources, t.b);
     if (a && b && a.start !== b.start) {
       tensions.push({ id: newId("t"), a, b, why: t.why, question: t.question });
