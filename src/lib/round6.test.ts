@@ -7,6 +7,7 @@ import { countsOf, pointsOf } from "./engine/points";
 import { confirmedLines, templateReply } from "./reply";
 import { SAMPLE_PROJECTS } from "./samples";
 import { nearSame } from "./similar";
+import { buildPlan, isHoliday } from "./plan";
 import { distinctTitle, upgrade, type Draft } from "./drafts";
 import { splitRequests } from "./engine/requests";
 import { notARequest } from "./engine/intent";
@@ -215,5 +216,26 @@ describe("months keep their capital in labels", () => {
     expect(labelCase("launch on monday, 4 jan")).toBe("Launch on Monday, 4 Jan");
     expect(labelCase("Delivery may slip")).toBe("Delivery may slip");
     expect(labelCase("Launch in may")).toBe("Launch in May");
+  });
+});
+
+describe("no work is planned on 25 December", () => {
+  it("Christmas and the fixed national holidays are days off", () => {
+    expect(isHoliday(new Date(2026, 11, 25))).toBe(true);
+    expect(isHoliday(new Date(2027, 0, 26))).toBe(true);
+    expect(isHoliday(new Date(2026, 11, 24))).toBe(false);
+  });
+
+  it("no phase starts or ends on 25 Dec, and a start on it moves to the next working day", () => {
+    const a = buildAnalysis(src(GYM), null, {}, undefined, ref);
+    const brief = buildBrief(a, ref);
+    for (const start of ["2026-12-14", "2026-12-21", "2026-12-25"]) {
+      const plan = buildPlan(brief, a.questions, a.projectType, { start, hoursPerWeek: 30, hours: {} }, ref);
+      for (const r of plan.rows) {
+        expect(isHoliday(r.start)).toBe(false);
+        expect(isHoliday(r.end)).toBe(false);
+      }
+      if (start === "2026-12-25") expect(plan.rows[0].start.getDate()).toBe(28);
+    }
   });
 });
