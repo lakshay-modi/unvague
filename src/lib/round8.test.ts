@@ -187,3 +187,31 @@ describe("splitting by client, and sharing what the whole message says", async (
     expect(a.questions.map((q) => q.text).join("\n")).not.toMatch(/app stores?|publish|build/i);
   });
 });
+
+describe("dates the client really meant", async () => {
+  const { resolveDeadline } = await import("./engine/values");
+  const { buildAnalysis } = await import("./engine/analyze");
+  const { buildBrief } = await import("./engine/brief");
+  const ref = new Date(2026, 11, 14);
+  const deadlineOf = (text: string) => {
+    const a = buildAnalysis([{ id: "typed", name: "t", kind: "text", text }], null, {}, undefined, ref);
+    return { a, field: buildBrief(a, ref).fields.find((f) => f.key === "deadline")! };
+  };
+
+  it("“Couples” and a chat time are never deadlines", () => {
+    expect(deadlineOf("Couples should be able to see their photos online. Message sent 9:41 PM.").field.status).toBe("tbc");
+  });
+
+  it("“before” is the day before; festivals show their date", () => {
+    expect(resolveDeadline("before 9 January", ref)?.label).toBe("By Fri, 8 Jan 2027");
+    expect(resolveDeadline("before November", ref)?.label).toBe("By Sun, 31 Oct 2027");
+    expect(resolveDeadline("before Lohri", ref)?.label).toMatch(/^By Tue, 12 Jan 2027 \(Lohri is 13 Jan 2027\)$/);
+    expect(resolveDeadline("by Holi", ref)?.label).toMatch(/Holi is 22 Mar 2027/);
+  });
+
+  it("a client correcting their own date uses the latest, marked updated, never a clash", () => {
+    const { a, field } = deadlineOf("Need a website for my yoga studio. Before Diwali, actually Navratri. Budget 20000.");
+    expect(field.value).toMatch(/^Updated by client: By Wed, 29 Sept? 2027 \(Navratri is 30 Sept? 2027\)$/);
+    expect(a.questions.some((q) => /Diwali/.test(q.text))).toBe(false);
+  });
+});
