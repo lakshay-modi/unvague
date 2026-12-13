@@ -8,7 +8,7 @@ import type { Receipt, SourceDoc } from "./types";
  */
 // Also requests aimed at the freelancer: "send me a quotation", "Kindly share your quote",
 // "Aap hi colours suggest kar do", "you decide".
-const ASKING = /\b(?:send|share|give|mail)\s+(?:me\s+|us\s+)?(?:a\s+|the\s+|your\s+)?(?:quote|quotation|estimate|rate card|pricing|price list)\b|\b(?:quote|quotation|estimate)\s+(?:bhejo|bhej do|bhejiye|bhej dijiye|share karo|share kijiye|de do|dijiye)\b|\b(?:aap|tum|you)\s+(?:hi\s+|yourself\s+)?(?:suggest|recommend|decide|choose|pick|dekh)\w*|\b(?:suggest|recommend)\s+(?:kar|karo|kar do|kijiye|karein|karna)\b|\b(?:your call|you decide|up to you|aapki marzi)\b|\?\s*$|^(?:can|could|will|would|do|does|did|is|are|should|shall)\s+(?:you|it|there|we|i)\b[^.!]*$|^(?:how much|what(?:'s| is| will)|when can|kya aap|aap\b[^.!]*\b(?:sakte|sakti|sakenge|karoge|karenge)\b)/i;
+const ASKING = /\b(?:send|share|give|mail)\s+(?:me\s+|us\s+)?(?:a\s+|the\s+|your\s+)?(?:quote|quotation|estimate|rate card|pricing|price list)\b|\b(?:quote|quotation|estimate)\s+(?:bhejo|bhej do|bhejiye|bhej dijiye|share karo|share kijiye|de do|dijiye)\b|\b(?:aap|tum|you)\s+(?:hi\s+|yourself\s+)?(?:suggest|recommend|decide|choose|pick|dekh|bata(?:o|do|dijiye|iye|ye|na)?)\w*|\b(?:suggest|recommend)\s+(?:kar|karo|kar do|kijiye|karein|karna)\b|\b(?:your call|you decide|up to you|aapki marzi)\b|\?\s*$|^(?:can|could|will|would|do|does|did|is|are|should|shall)\s+(?:you|it|there|we|i)\b[^.!]*$|^(?:how much|what(?:'s| is| will)|when can|kya aap|aap\b[^.!]*\b(?:sakte|sakti|sakenge|karoge|karenge)\b)/i;
 const ASKS_FOR_THE_WORK = /\b(?:make|build|create|design|develop|need|want|bana\w*)\b/i;
 
 export function clientQuestions(sources: SourceDoc[]): Receipt[] {
