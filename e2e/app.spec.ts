@@ -1538,4 +1538,24 @@ test.describe("Quick check and Full brief", () => {
     await expect(page.getByRole("button", { name: "Record a voice note" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Attach files" })).toBeVisible();
   });
+
+  test("in the dark theme the brief still prints on white paper, with page margins", async ({ page }) => {
+    await page.route("**/api/deeper", (route) => route.fulfill({ status: 503, json: { error: "no_ai" } }));
+    await review(page, "Hi, I need a website for my gym by 20 December. Budget Rs.25,000. Need membership booking online.");
+    await page.getByRole("button", { name: "Go deeper" }).click();
+    await expect(page.locator("[data-full-brief]")).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: "Go to Brief", exact: true }).click();
+    expect(await page.evaluate(() => document.documentElement.classList.contains("dark"))).toBe(true);
+    await page.emulateMedia({ media: "print" });
+    const look = await page.locator(".print-card").evaluate((card) => {
+      const assumed = card.querySelector("[data-brief-assumed]")!;
+      return [getComputedStyle(card).backgroundColor, getComputedStyle(card).color, getComputedStyle(document.documentElement).backgroundColor, getComputedStyle(assumed).color];
+    });
+    expect(look[0]).toBe("rgb(255, 255, 255)");
+    expect(look[1]).toBe("rgb(18, 18, 18)");
+    expect(look[2]).toBe("rgb(255, 255, 255)");
+    expect(look[3]).not.toBe("rgb(241, 241, 236)");
+    const pdf = await page.pdf({ format: "A4", printBackground: true, preferCSSPageSize: true });
+    expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+  });
 });
