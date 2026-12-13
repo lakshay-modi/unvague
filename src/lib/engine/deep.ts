@@ -1,3 +1,4 @@
+import { clientQuestions } from "./asks";
 import { findQuote } from "./normalize";
 import type { Analysis, ProjectType, Question, Receipt, SourceDoc } from "./types";
 
@@ -98,13 +99,21 @@ export const DEEP_CHECKS: DeepDef[] = [
   },
   {
     id: "audience",
-    label: "Audience and devices",
-    hint: "who it is for, and whether they mostly use phones or computers",
+    label: "Audience",
+    hint: "who it is for",
     types: ALL,
-    find: /\b(?:for (?:young|working|college|local|new|existing|regular)\b[^.!?\n]{0,30}|(?:students|parents|women|men|kids|tourists|professionals|families|seniors|members|customers|patients|clients) (?:who|in|from|near|aged)\b|target(?:ing)? (?:audience|customers)|audience is)\b/i,
-    assume: ({ type }) => (WEB.includes(type) ? "Most visitors use phones, so it’s designed for phones first and checked on computers too." : undefined),
+    find: /\b(?:for (?:young|working|college|local|new|existing|regular) [\p{L}]+|(?:students|parents|women|men|kids|tourists|professionals|families|seniors|members|customers|patients|clients) (?:who|in|from|near|aged)|target(?:ing)? (?:audience|customers)|audience is [^.!?\n]{1,40})/iu,
     ask: ({ thing, type }) =>
       type === "branding" ? "Who are your main customers: who should the logo appeal to?" : `Who is the ${thing} mainly for: new customers, regulars, or someone else?`,
+  },
+  {
+    id: "devices",
+    label: "Devices",
+    hint: "whether people will use it on phones, computers or both",
+    types: WEB,
+    find: /\b(?:mobile[- ]friendly|responsive|on (?:phones?|mobiles?|desktops?|laptops?|tablets?)|android|iphone|ios)\b/i,
+    assume: () => "Most people will use phones, so it’s designed for phones first and checked on computers too.",
+    ask: ({ thing }) => `Will people use the ${thing} mostly on phones, computers, or both?`,
   },
   {
     id: "features-list",
@@ -293,9 +302,13 @@ export interface AiDeepCheck {
 export function buildDeep(analysis: Pick<Analysis, "projectType">, sources: SourceDoc[], ai: AiDeepCheck[] | null, aiNote?: string, at = Date.now()): Deep {
   const text = sources.map((s) => s.text).join("\n");
   const ctx: Ctx = { type: analysis.projectType, text, thing: THING[analysis.projectType], business: businessOf(text) };
+  const theirQuestions = clientQuestions(sources);
   const checks = deepChecksFor(analysis.projectType, sources).map((def): DeepCheck => {
     const base = { id: def.id, label: def.label };
-    const r = found(def, sources);
+    const hit = found(def, sources);
+    // Words inside a question the client asked ("Can you also suggest colours?") are shown as that
+    // whole question: they asked for help with it, which the bare word "colours" would hide.
+    const r = hit && (theirQuestions.find((q) => q.sourceId === hit.sourceId && q.start <= hit.start && q.end >= hit.end) ?? hit);
     if (r) return { ...base, status: "found", note: r.quote, receipt: r, origin: "rules" };
     const a = ai?.find((x) => x.id === def.id);
     const q = a?.status === "found" && a.quote ? findQuote(sources, a.quote) : null;

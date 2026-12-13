@@ -114,7 +114,7 @@ export function FullBrief({ draft, onChange, onQuestions }: { draft: Draft; onCh
       <ul className="flex flex-col gap-2">
         {deep.checks.map((c) => (
           <li key={c.id} data-check={c.id} data-status={c.status} className="flex flex-col gap-1 rounded-2xl border border-line-2 px-4 py-3 sm:flex-row sm:items-start sm:gap-3">
-            <span className={`shrink-0 self-start rounded-lg px-2 py-0.5 text-xs font-semibold ${STATUS[c.status][1]}`}>{STATUS[c.status][0]}</span>
+            <span className={`shrink-0 self-start rounded-lg px-2 py-0.5 text-xs font-semibold sm:w-[9.5rem] sm:text-center ${STATUS[c.status][1]}`}>{STATUS[c.status][0]}</span>
             <span className="min-w-0">
               <span className="block font-semibold">{c.label}</span>
               <span className="block text-sm text-ink-2">
