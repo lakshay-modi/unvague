@@ -1321,7 +1321,9 @@ test.describe("round 6 fixes", () => {
     await page.getByRole("button", { name: "Review request" }).click();
     await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
     await page.getByRole("button", { name: "Go to Questions", exact: true }).click();
-    const labels = () => page.locator("textarea[id^=q-]").evaluateAll((els) => els.map((e) => document.querySelector(`label[for="${e.id}"]`)!.textContent!.trim()));
+    const labels = () => page.locator("textarea[id^=q-]").evaluateAll((els) => els.map((e) => document.querySelector(`label[for="${e.id}"]`)?.textContent?.trim() ?? ""));
+    // Read once the list has settled: every question has its label.
+    await expect.poll(async () => (await labels()).every(Boolean)).toBe(true);
     const before = await labels();
     expect(before.length).toBeGreaterThan(2);
     await page.getByRole("button", { name: "Remove question 2", exact: true }).click();
