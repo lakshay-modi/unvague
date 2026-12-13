@@ -492,3 +492,15 @@ describe("live-found, second pass", async () => {
     expect(b.items.filter((i) => i.decisionKey === "deadline").map((i) => i.title)).toEqual([expect.stringMatching(/updated by client/i)]);
   });
 });
+
+describe("Hinglish AI drafts stay Hinglish", async () => {
+  const { fitAiReply, checkAiReply } = await import("./reply");
+  it("an English opening becomes code's Hinglish one; raha/rahi becomes one form", () => {
+    const input = { style: "whatsapp" as const, lang: "hinglish" as const, confirmed: [], questions: ["Text aur photos aap denge?"], plan: [{ topic: "", blocker: false }], clientAsks: [], goal: "Website for Rang Mahal" };
+    const ai = { subject: "", opening: "Hey, just to clarify a few things", nextStep: "Jawab milte hi main brief bhej raha/rahi hoon.", goalLine: "", questions: ["Text aur photos aap denge?"], defaults: [""], answers: [] };
+    const fitted = fitAiReply(input, ai);
+    expect(fitted.opening).toMatch(/dhanyavaad/);
+    expect(fitted.nextStep).toBe("Jawab milte hi main brief bhej raha hoon.");
+    expect(checkAiReply(input, fitted)).toEqual([]);
+  });
+});
