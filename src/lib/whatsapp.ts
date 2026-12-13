@@ -3,7 +3,8 @@
  * ("Messages and calls are end-to-end encrypted", "<Media omitted>"), keeps the messages.
  * Handles Android ("12/05/26, 10:42 am - Ravi: hi") and iPhone ("[12/05/26, 10:42:13 AM] Ravi: hi") exports.
  */
-const STAMP = String.raw`\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4},?\s+\d{1,2}[:.]\d{2}(?:[:.]\d{2})?(?:[\s ]?[ap]\.?\s?m\.?)?`;
+// The year is optional: a copied message reads "[12/12, 9:41 PM] Ananya: …".
+const STAMP = String.raw`\d{1,2}[/.-]\d{1,2}(?:[/.-]\d{2,4})?,?\s+\d{1,2}[:.]\d{2}(?:[:.]\d{2})?(?:[\s\u202f]?[ap]\.?\s?m\.?)?`;
 const ANDROID = new RegExp(`^${STAMP}\\s+-\\s+(.*)$`, "i");
 const IOS = new RegExp(`^\\[${STAMP}\\]\\s+(.*)$`, "i");
 const SENDER = /^([^:]{1,40}):\s([\s\S]*)$/;
@@ -37,4 +38,29 @@ export function cleanWhatsApp(raw: string): CleanedChat | null {
     }
   }
   return out.length ? { text: out.join("\n"), messages: out.length } : null;
+}
+
+const LINE_STAMP = new RegExp(`^\\s*(?:\\[${STAMP}\\]|${STAMP}\\s+-)\\s*`, "i");
+
+/**
+ * Before a request is read: WhatsApp timestamps and sender names come off every line that starts
+ * with one, even a single copied message, so "[12/12, 9:41 PM]" never becomes a deadline and
+ * "Ananya:" never becomes part of the request. Text without them is returned as it is.
+ */
+export function stripChatStamps(raw: string): string {
+  const chat = cleanWhatsApp(raw);
+  if (chat) return chat.text;
+  if (!raw.split(/\r?\n/).some((l) => LINE_STAMP.test(l))) return raw;
+  return raw
+    .split(/\r?\n/)
+    .map((l) => {
+      const m = LINE_STAMP.exec(l);
+      if (!m) return l;
+      const rest = l.slice(m[0].length);
+      const s = rest.match(SENDER);
+      return (s ? s[2] : rest).trim();
+    })
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
