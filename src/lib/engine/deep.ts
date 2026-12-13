@@ -317,6 +317,12 @@ export function deepChecksFor(type: ProjectType, sources: Pick<SourceDoc, "text"
   return DEEP_CHECKS.filter((d) => d.types.includes(type) && (!d.business || (!!business && d.business.includes(business))));
 }
 
+/** The checks Go deeper would add that the client's words don't already settle: what the blurb lists. */
+export function newChecksFor(analysis: Pick<Analysis, "projectType"> & Partial<Pick<Analysis, "items">>, sources: SourceDoc[]): DeepDef[] {
+  const quickAsksFeatures = !!analysis.items && !analysis.items.some((i) => i.status === "confirmed" && i.decisionKey === "features");
+  return deepChecksFor(analysis.projectType, sources).filter((def) => def.id !== "features-list" && !(quickAsksFeatures && def.id === "features-list") && !found(def, sources));
+}
+
 /** The client's words that settle a check, as a receipt on the source. */
 function found(def: DeepDef, sources: SourceDoc[]): Receipt | null {
   if (!def.find) return null;

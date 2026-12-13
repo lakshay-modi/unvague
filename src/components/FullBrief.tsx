@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { PROJECT_TYPE_LABEL } from "@/lib/engine/checklists";
-import { businessOf, buildDeep, deeperContext, deepChecksFor, deepQuestions, type AiDeepCheck, type Deep, type DeepCheck } from "@/lib/engine/deep";
+import { businessOf, buildDeep, deeperContext, deepChecksFor,
+  newChecksFor, deepQuestions, type AiDeepCheck, type Deep, type DeepCheck } from "@/lib/engine/deep";
 import { maskText, unmaskText } from "@/lib/engine/mask";
 import { openInOrder, pointsOf } from "@/lib/engine/points";
 import type { Draft } from "@/lib/drafts";
@@ -70,6 +71,13 @@ export function FullBrief({ draft, onChange, onQuestions }: { draft: Draft; onCh
   if (!defs.length) return null;
   const deep = draft.deep;
   const business = businessOf(draft.sources.map((s) => s.text).join("\n"));
+  // What is being made, as the title says it ("Website for Chai Adda", "App design for FitPro"), and
+  // only the checks the client's words don't already answer.
+  const variant = draft.analysis.variant;
+  const made = variant === "design" ? "design work" : variant === "social" ? "social media posts" : PROJECT_TYPE_LABEL[type].toLowerCase();
+  const name = / for (.+)$/.exec(draft.title)?.[1];
+  const thing = name ? `the ${made} for ${name}` : `this ${made}${business ? ` (${business === "food" ? "food business" : business})` : ""}`;
+  const fresh = newChecksFor(draft.analysis, draft.sources);
 
   if (!deep)
     return (
@@ -77,9 +85,9 @@ export function FullBrief({ draft, onChange, onQuestions }: { draft: Draft; onCh
         <h2 id="deeper-title" className="font-display text-xl font-bold tracking-tight">
           Quick check done. Want the full brief?
         </h2>
-        <p className="text-[15px] leading-relaxed text-ink-2">
-          Go deeper adds {defs.length} more checks that fit {business ? `a ${business === "food" ? "food business" : business}` : `this ${PROJECT_TYPE_LABEL[type].toLowerCase()}`}{" "}
-          {type === "branding" ? "logo" : type === "website" ? "site" : type === "mobile_app" ? "app" : "request"}: {defs.map((d) => d.label.toLowerCase()).join(", ")}. The Quick check above stays as it is.
+        <p data-deeper-blurb className="text-[15px] leading-relaxed text-ink-2">
+          Go deeper checks {fresh.length ? `${fresh.length} more thing${fresh.length === 1 ? "" : "s"}` : "the rest"} for {thing}
+          {fresh.length ? `: ${fresh.map((d) => d.label.toLowerCase()).join(", ")}` : ""}. The Quick check above stays as it is.
         </p>
         <button
           type="button"
