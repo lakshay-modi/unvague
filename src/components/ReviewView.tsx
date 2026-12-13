@@ -1090,7 +1090,9 @@ function SourceCard({
         (i) =>
           i.receipt &&
           i.receipt.sourceId === source.id &&
-          i.status !== "missing",
+          i.status !== "missing" &&
+          // A lone "," or "-" is nothing to point at.
+          /[\p{L}\p{N}]/u.test(i.receipt.quote),
       )
       .map((i) => ({
         start: i.receipt!.start,

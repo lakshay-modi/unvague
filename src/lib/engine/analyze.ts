@@ -213,6 +213,8 @@ export function buildAnalysis(
     }
     const receipt = tidy(found, sources);
     if (!receipt || onlyContact(receipt, contacts)) continue;
+    // A quote of only punctuation (",") points at nothing.
+    if (!/[\p{L}\p{N}]/u.test(receipt.quote)) continue;
     // "small" in "a small bakery" (or the quote "small bakery") describes the business, not the work.
     if (a.status === "unclear" && aboutTheBusiness(receipt, sources)) continue;
     // Selling words ("the best", "world-class") aren't requirements to question.
