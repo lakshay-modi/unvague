@@ -134,6 +134,8 @@ const TOPIC_NAME: Record<ReplyLang, Record<Topic, string>> = {
  * text, so the AI never makes one up; it may only reword it.
  */
 function fallbackFor(q: Question, type: ProjectType, lang: ReplyLang): string | undefined {
+  // Only for the checklist's own questions: never under "what do you mean by simple".
+  if (q.kind && q.kind !== "missing") return undefined;
   const t = `${q.original ?? q.text} ${q.point ?? ""}`.toLowerCase();
   const en = (() => {
     if (/domain|hosting/.test(t)) return "If you don’t have them yet, I can set them up for you.";
