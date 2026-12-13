@@ -51,7 +51,8 @@ export function ReviewView({
   onChange: (d: Draft) => void;
   onNew?: () => void;
 }) {
-  const [tab, setTab] = useState<Tab>("review");
+  // A draft reopens on the step it was left on (a finished one on its plan), not back at Review.
+  const [tab, setTab] = useState<Tab>(() => startTab(draft));
   const [toast, setToast] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const { analysis, sources, brief, questions } = draft;
@@ -61,9 +62,13 @@ export function ReviewView({
 
   // A step gets its tick only once it has been opened: jumping from Review to Plan doesn't
   // tick Brief and Questions.
+  // The step is also remembered, so the draft reopens where it was left.
   useEffect(() => {
-    if (!(draft.seen ?? []).includes(tab)) onChange({ ...draft, seen: [...(draft.seen ?? []), tab] });
+    const opened = (draft.seen ?? []).includes(tab);
+    if (!opened || draft.lastTab !== tab) onChange({ ...draft, seen: opened ? draft.seen : [...(draft.seen ?? []), tab], lastTab: tab });
   }, [tab, draft, onChange]);
+  // Once a plan exists, every step offers a way straight back to it.
+  const viewPlan = FEATURES.plan && ((draft.seen ?? []).includes("plan") || draft.plan) ? () => setTab("plan") : undefined;
   const seen = (["review", "brief", "questions", "plan"] as const)
     .map((t, k) => (t === tab || (draft.seen ?? []).includes(t) ? k : -1))
     .filter((k) => k >= 0);
@@ -236,6 +241,7 @@ export function ReviewView({
               onNext={() => setTab("brief")}
               onGoStep={onGoStep}
               seen={seen}
+              onViewPlan={viewPlan}
             />
           </div>
         )}
@@ -245,6 +251,7 @@ export function ReviewView({
               onNext={() => setTab("questions")}
               onGoStep={onGoStep}
               seen={seen}
+              onViewPlan={viewPlan}
               openCount={questions.length}
               brief={brief}
               sources={sources}
@@ -442,6 +449,13 @@ function Meter({
   );
 }
 
+/** Where a draft opens: the step it was left on, else the furthest step opened, else Review. */
+function startTab(draft: Draft): Tab {
+  const ok = (t: Tab) => t !== "plan" || FEATURES.plan;
+  if (draft.lastTab && ok(draft.lastTab)) return draft.lastTab;
+  return (["plan", "questions", "brief"] as const).find((t) => ok(t) && (draft.seen ?? []).includes(t)) ?? "review";
+}
+
 /* ---------------- Review tab ---------------- */
 
 function ReviewTab({
@@ -455,7 +469,9 @@ function ReviewTab({
   onNext,
   onGoStep,
   seen,
+  onViewPlan,
 }: {
+  onViewPlan?: () => void;
   analysis: Analysis;
   points: Point[];
   refDate: Date;
@@ -594,6 +610,7 @@ function ReviewTab({
           body="Next, turn the confirmed points into a brief you can edit, print or share."
           action="Build the brief"
           onAction={onNext}
+          secondary={onViewPlan ? { label: "View plan", onClick: onViewPlan } : undefined}
         />
       </section>
     </div>
@@ -634,8 +651,8 @@ function NextStep({
         aria-label="Progress"
       >
         {STEPS.map((label, k) => {
-          // Ticked: opened and left. The last step, when you're on it, is ticked once every step was opened.
-          const done = k === step ? step === STEPS.length - 1 && STEPS.every((_, j) => seen.includes(j)) : seen.includes(k);
+          // Ticked: opened and left. The step you're on is ticked too once every step has been opened.
+          const done = k === step ? STEPS.every((_, j) => seen.includes(j)) : seen.includes(k);
           return (
           <li key={label} className="flex min-w-0 items-center gap-2">
             <button
@@ -1179,6 +1196,7 @@ function BriefTab({
   onNext,
   onGoStep,
   seen,
+  onViewPlan,
   openCount,
   brief,
   sources,
@@ -1187,6 +1205,7 @@ function BriefTab({
   copy,
   copied,
 }: {
+  onViewPlan?: () => void;
   onNext: () => void;
   onGoStep: (k: number) => void;
   seen: number[];
@@ -1392,6 +1411,7 @@ function BriefTab({
         }
         action="Go to questions"
         onAction={onNext}
+        secondary={onViewPlan ? { label: "View plan", onClick: onViewPlan } : undefined}
       />
     </div>
   );

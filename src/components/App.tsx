@@ -128,6 +128,11 @@ export default function App() {
       }
       setView("input");
       setDraft(null);
+      // Back to the home page: save what was just done, then show the drafts as they are now.
+      const left = unsaved.current;
+      unsaved.current = null;
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      (left ? saveDraft(left) : Promise.resolve()).then(() => listDrafts().then(setDrafts));
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -388,6 +393,18 @@ export default function App() {
     };
   }, [flushSave]);
 
+  /**
+   * Opens a draft as it is stored now. The home page's list can be older than the draft (after
+   * the Back button), and opening that copy would save it over the newer progress.
+   */
+  const openDraft = useCallback(
+    async (d: Draft) => {
+      await flushSave();
+      showReview((await loadDraft(d.id)) ?? d);
+    },
+    [flushSave, showReview],
+  );
+
   const goHome = () => {
     run.current++;
     flushSave().then(() => listDrafts().then(setDrafts));
@@ -434,7 +451,7 @@ export default function App() {
             }
             onSubmit={submit}
             drafts={drafts}
-            onOpenDraft={showReview}
+            onOpenDraft={openDraft}
             onLoadSamples={async () => {
               // Sample projects are read by the built-in rules only, so they never spend the free AI quota.
               const [[{ buildAnalysis }, { buildBrief }], { SAMPLE_PROJECTS }] =
@@ -542,7 +559,7 @@ export default function App() {
         )}
         {view === "review" && draft && (
           <div className="step-in">
-            <ReviewView draft={draft} onChange={updateDraft} onNew={startNew} />
+            <ReviewView key={draft.id} draft={draft} onChange={updateDraft} onNew={startNew} />
           </div>
         )}
       </div>

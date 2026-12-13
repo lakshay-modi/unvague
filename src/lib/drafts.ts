@@ -22,6 +22,8 @@ export interface Draft {
   reply?: ReplyState;
   /** Steps the user has opened (review, brief, questions, plan): only these get a tick. */
   seen?: string[];
+  /** The step the user was on last: a draft reopens there. */
+  lastTab?: "review" | "brief" | "questions" | "plan";
 }
 
 export interface ReplyState {
