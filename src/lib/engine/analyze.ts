@@ -276,6 +276,15 @@ export function buildAnalysis(
     else c.status = "unclear";
   }
 
+  // "Can you also suggest colours?" hands a choice to the freelancer: it is listed as the client's
+  // question (and answered in the reply), not scored as a point or asked back ("Any colours in mind?").
+  const clientAsks = clientQuestions(sources);
+  const handedOver = clientAsks.filter((q) => /\b(?:suggest\w*|recommend\w*|advi[sc]e|propose|help (?:me |us )?(?:choose|pick|decide))\b/i.test(q.quote));
+  for (const i of [...items]) {
+    const r = i.receipt;
+    if (r && handedOver.some((q) => q.sourceId === r.sourceId && q.start <= r.start && q.end >= r.end)) items.splice(items.indexOf(i), 1);
+  }
+
   const tensions: Tension[] = [...rules.tensions];
   for (const t of ai?.tensions ?? []) {
     if (judgesEnough(t.why, t.question)) continue;
@@ -309,7 +318,7 @@ export function buildAnalysis(
     aiNote,
     droppedQuotes,
     contacts,
-    clientAsks: clientQuestions(sources),
+    clientAsks,
   };
 }
 
