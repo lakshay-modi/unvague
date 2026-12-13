@@ -169,7 +169,7 @@ describe("split drafts are named cleanly", () => {
     const parts = splitRequests(src(BOTH), ref);
     expect(parts.map((p) => p.label)).toEqual(["Website for the gym", "Logo for the bakery"]);
     expect(parts[0].budget).toBe("₹25,000");
-    expect(parts[1].budget).toBe("₹8,000");
+    expect(parts[1].budget).toBe("About ₹8,000");
     expect(parts[1].sources[0].text.startsWith("Also, separately")).toBe(true);
   });
 
