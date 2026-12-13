@@ -100,7 +100,13 @@ export function FullBrief({ draft, onChange, onQuestions }: { draft: Draft; onCh
       </section>
     );
 
-  const asks = deep.checks.filter((c) => c.status === "ask").length;
+  const asks = deep.checks.filter((c) => c.status === "ask");
+  const inReply = asks.filter((c) => c.inReply !== false).length;
+  /** Adds an optional question to the reply, or takes one out. */
+  const toggle = (id: string, on: boolean) => {
+    const next = { ...deep, checks: deep.checks.map((c) => (c.id === id ? { ...c, inReply: on } : c)) };
+    onChange({ ...draft, deep: next, questions: withDeepQuestions(draft, next) });
+  };
   return (
     <section aria-labelledby="full-title" data-full-brief className="flex flex-col gap-3 rounded-[26px] border border-line bg-white p-6">
       <div>
@@ -120,13 +126,21 @@ export function FullBrief({ draft, onChange, onQuestions }: { draft: Draft; onCh
               <span className="block text-sm text-ink-2">
                 {c.status === "found" ? (c.receipt ? <span className="receipt-chip">“{c.receipt.quote}”</span> : c.note) : c.status === "assumed" ? c.note : `Ask: ${c.question}`}
               </span>
+              {c.status === "ask" && (
+                <label className="mt-1.5 flex min-h-9 w-fit items-center gap-2 text-sm font-medium">
+                  <input type="checkbox" checked={c.inReply !== false} onChange={(e) => toggle(c.id, e.target.checked)} className="h-4 w-4 accent-ink" />
+                  {c.inReply !== false ? "In the reply" : "Optional: tick to add to the reply"}
+                </label>
+              )}
             </span>
           </li>
         ))}
       </ul>
-      {asks > 0 && (
+      {asks.length > 0 && (
         <p className="text-sm text-ink-2">
-          {asks} {asks === 1 ? "question was" : "questions were"} added after the Quick check’s, and go in the reply.{" "}
+          {inReply === 0
+            ? "None of these is in the reply; tick one to add it."
+            : `The ${inReply === 1 ? "most important one goes" : `${inReply} most important go`} in the reply, after the Quick check’s questions${asks.length > inReply ? `; the other ${asks.length - inReply} ${asks.length - inReply === 1 ? "is" : "are"} optional` : ""}.`}{" "}
           <button type="button" onClick={onQuestions} className="font-semibold text-ink underline underline-offset-2">
             See the questions
           </button>

@@ -20,6 +20,8 @@ export interface DeepCheck {
   question?: string;
   receipt?: Receipt;
   origin: "rules" | "ai";
+  /** For "ask": whether its question goes in the reply. Only the most important few do by default; the rest are optional. */
+  inReply?: boolean;
 }
 
 export interface Deep {
@@ -35,6 +37,8 @@ export interface DeepDef {
   label: string;
   /** What the check looks for, in a line: also tells the AI what to look for. */
   hint: string;
+  /** How much it matters (1 = most): only the most important open checks go in the reply. */
+  rank: number;
   types: ProjectType[];
   /** Only for these businesses (gym, food…); all when absent. */
   business?: Business[];
@@ -90,6 +94,7 @@ export const DEEP_CHECKS: DeepDef[] = [
     id: "goal",
     label: "Main goal",
     hint: "what the work should mainly achieve (more bookings, enquiries, sales)",
+    rank: 4,
     types: ALL,
     find: /\b(?:so that|to get more|more (?:customers|members|clients|bookings|orders|sales|leads|enquiries|footfall)|increase \w+|grow (?:my|our|the)|generate leads|goal is)\b/i,
     // Plain words a small business can answer: no "success measures" (a bakery doesn't measure a logo).
@@ -104,6 +109,7 @@ export const DEEP_CHECKS: DeepDef[] = [
     id: "audience",
     label: "Audience",
     hint: "who it is for",
+    rank: 5,
     types: ALL,
     find: /\b(?:for (?:young|working|college|local|new|existing|regular) [\p{L}]+|(?:students|parents|women|men|kids|tourists|professionals|families|seniors|members|customers|patients|clients) (?:who|in|from|near|aged)|target(?:ing)? (?:audience|customers)|audience is [^.!?\n]{1,40})/iu,
     ask: ({ thing, type }) =>
@@ -113,6 +119,7 @@ export const DEEP_CHECKS: DeepDef[] = [
     id: "devices",
     label: "Devices",
     hint: "whether people will use it on phones, computers or both",
+    rank: 12,
     types: WEB,
     find: /\b(?:mobile[- ]friendly|responsive|on (?:phones?|mobiles?|desktops?|laptops?|tablets?)|android|iphone|ios)\b/i,
     assume: () => "Most people will use phones, so it’s designed for phones first and checked on computers too.",
@@ -122,27 +129,33 @@ export const DEEP_CHECKS: DeepDef[] = [
     id: "features-list",
     label: "Features",
     hint: "which of these are needed: booking, payments, login, forms, WhatsApp, blog, gallery",
+    rank: 3,
     types: WEB,
     // Any of them named in the request ("membership booking online") is found there.
     find: new RegExp(FEATURES.map(([, re]) => re.source).join("|"), "i"),
-    ask: ({ text, thing }) => {
-      const open = FEATURES.filter(([, re]) => !re.test(text)).map(([name]) => name);
+    ask: ({ text, thing, business }) => {
+      // A gym's payments are asked about with its membership plans, so they're asked once.
+      const open = FEATURES.filter(([name, re]) => !re.test(text) && !(business === "gym" && name === "online payments")).map(([name]) => name);
       return `Which of these should the ${thing} have: ${open.join(", ")}?`;
     },
   },
   {
-    id: "logo-assets",
-    label: "Logo and photos",
-    hint: "whether a logo and good photos exist already",
+    id: "logo",
+    label: "Logo",
+    // Photos are the Quick check's "text and photos" question: only the logo is asked here.
+    hint: "whether a logo exists already",
+    rank: 6,
     types: WEB,
-    find: /\b(?:(?:our|my|existing|have a|have the)\s+logo|logo (?:is ready|already)|(?:our|my|own|existing) (?:photos|pictures|images))\b/i,
-    ask: ({ thing }) => `Do you already have a logo and good photos for the ${thing}, or should they be arranged?`,
+    find: /\b(?:(?:our|my|existing|have a|have the)\s+logo|logo (?:is ready|already))\b/i,
+    ask: ({ thing }) => `Do you already have a logo to use on the ${thing}?`,
   },
+  // Reference sites are the Quick check's look-and-feel question: these ask only about colours and fonts.
   // Colours and fonts are two checks: a client who mentions colours hasn't said anything about fonts.
   {
     id: "brand-colours",
     label: "Brand colours",
     hint: "brand colours to use or avoid",
+    rank: 10,
     types: ["website", "mobile_app", "branding", "content"],
     find: /\b(?:colou?rs?|palette|red|blue|green|pink|brown|gold|black|white|pastel|brand guide\w*)\b/i,
     ask: ({ type }) => (type === "branding" ? "Any colours you’d like the logo to use, or to avoid?" : "Do you have brand colours the design should use?"),
@@ -151,6 +164,7 @@ export const DEEP_CHECKS: DeepDef[] = [
     id: "brand-fonts",
     label: "Fonts",
     hint: "fonts or lettering style",
+    rank: 11,
     types: ["website", "mobile_app", "branding", "content"],
     find: /\b(?:fonts?|typefaces?|typography|lettering|handwritten|script style|serif|sans[- ]serif)\b/i,
     ask: ({ type }) => (type === "branding" ? "Any lettering style you like for the name, for example classic, handwritten or modern?" : "Do you have brand fonts the design should use?"),
@@ -159,6 +173,7 @@ export const DEEP_CHECKS: DeepDef[] = [
     id: "languages",
     label: "Languages",
     hint: "which languages the work must be in",
+    rank: 13,
     types: ["website", "mobile_app", "content", "other"],
     find: /\b(?:english|hindi|hinglish|marathi|tamil|telugu|kannada|malayalam|bengali|bangla|gujarati|punjabi|urdu|odia|bilingual|two languages|multi-?lingual)\b/i,
     assume: () => "English only.",
@@ -167,15 +182,18 @@ export const DEEP_CHECKS: DeepDef[] = [
   {
     id: "integrations",
     label: "Links to other services",
-    hint: "Google Maps, Instagram, a payment gateway, email sign-ups",
+    hint: "Google Maps, Instagram, email sign-ups",
+    rank: 7,
     types: WEB,
     find: /\b(?:google maps?|maps?|instagram|facebook|youtube|razorpay|paytm|stripe|payment gateway|newsletter|mailchimp|email (?:sign ?ups?|list)|google (?:reviews|business))\b/i,
-    ask: ({ thing }) => `Should the ${thing} connect to anything: Google Maps, Instagram, a payment gateway like Razorpay, or an email sign-up?`,
+    // Payments are asked about once, with the features (or a gym's plans), not again here.
+    ask: ({ thing }) => `Should the ${thing} link to Google Maps, Instagram or an email sign-up?`,
   },
   {
     id: "maintenance",
     label: "Updates after launch",
     hint: "who updates it after launch, and whether ongoing maintenance is wanted",
+    rank: 8,
     types: ["website", "mobile_app", "other"],
     find: /\b(?:maintenance|maintain|after launch|support|updates?|amc|annual)\b/i,
     ask: ({ thing }) => `After launch, who will keep the ${thing} updated, and would you like a monthly maintenance plan?`,
@@ -184,6 +202,7 @@ export const DEEP_CHECKS: DeepDef[] = [
     id: "legal",
     label: "Privacy policy and terms",
     hint: "privacy policy and terms of use",
+    rank: 9,
     types: WEB,
     find: /\b(?:privacy|terms|gst|gstin|policy|refund policy)\b/i,
     assume: ({ text }) =>
@@ -196,6 +215,7 @@ export const DEEP_CHECKS: DeepDef[] = [
     id: "gym-timings",
     label: "Class timings",
     hint: "class or batch timings to show",
+    rank: 2,
     types: WEB,
     business: ["gym"],
     find: /\b(?:timings?|schedule|batch(?:es)?|classes? at|opening hours|morning|evening)\b/i,
@@ -205,15 +225,20 @@ export const DEEP_CHECKS: DeepDef[] = [
     id: "gym-plans",
     label: "Membership plans and prices",
     hint: "membership plans, prices and whether members pay online",
+    rank: 1,
     types: WEB,
     business: ["gym"],
     find: /\b(?:(?:monthly|quarterly|yearly|annual) (?:plan|membership)|plans? and prices?|membership (?:fees?|plans?|prices?)|₹\s?\d[\d,]*\s?(?:\/|per)\s?month)\b/i,
-    ask: () => "Which membership plans and prices should be listed, and can members pay for them online?",
+    ask: ({ text }) =>
+      /\b(?:pay\w*|upi|razorpay|paytm|checkout)\b/i.test(text)
+        ? "Which membership plans and prices should the site list?"
+        : "Which membership plans and prices should the site list, and should members pay online when they join?",
   },
   {
     id: "food-menu",
     label: "Menu and prices",
     hint: "the menu, prices and how often they change",
+    rank: 1,
     types: WEB,
     business: ["food"],
     find: /\b(?:menu|price list|rate list)\b/i,
@@ -223,6 +248,7 @@ export const DEEP_CHECKS: DeepDef[] = [
     id: "food-orders",
     label: "Orders and delivery",
     hint: "online orders, delivery area, Swiggy/Zomato",
+    rank: 2,
     types: WEB,
     business: ["food"],
     find: /\b(?:delivery|deliver|swiggy|zomato|takeaway|pickup|pick-up|online orders?|order online)\b/i,
@@ -232,6 +258,7 @@ export const DEEP_CHECKS: DeepDef[] = [
     id: "service-list",
     label: "Services and prices",
     hint: "the list of services with prices",
+    rank: 1,
     types: WEB,
     business: ["salon", "clinic"],
     find: /\b(?:services? (?:list|menu)|price list|rate card|treatments?)\b/i,
@@ -241,6 +268,7 @@ export const DEEP_CHECKS: DeepDef[] = [
     id: "courses",
     label: "Courses, fees and batches",
     hint: "courses, fees, batch timings and admissions",
+    rank: 1,
     types: WEB,
     business: ["school"],
     find: /\b(?:fees?|batch(?:es)?|admissions?|syllabus|courses? (?:list|offered))\b/i,
@@ -250,6 +278,7 @@ export const DEEP_CHECKS: DeepDef[] = [
     id: "rooms",
     label: "Rooms and rates",
     hint: "room types, rates and booking",
+    rank: 1,
     types: WEB,
     business: ["hotel"],
     find: /\b(?:rooms?|tariff|rates?|check-?in)\b/i,
@@ -259,6 +288,7 @@ export const DEEP_CHECKS: DeepDef[] = [
     id: "listings",
     label: "Property listings",
     hint: "how many listings and who adds them",
+    rank: 1,
     types: WEB,
     business: ["property"],
     find: /\b(?:\d+\s+(?:listings|properties|projects)|listings? (?:added|updated) by)\b/i,
@@ -268,6 +298,7 @@ export const DEEP_CHECKS: DeepDef[] = [
     id: "catalogue",
     label: "Products and shipping",
     hint: "how many products, and shipping areas and charges",
+    rank: 1,
     types: WEB,
     business: ["shop"],
     find: /\b(?:\d+\s+products|shipping|ship to|pan[- ]india|cod|cash on delivery)\b/i,
@@ -311,8 +342,8 @@ export interface AiDeepCheck {
 
 /**
  * The extra checks for this request. Rules first: the client's words, else a safe assumption,
- * else a question. The AI (when it answered) may find words the rules missed, or word a question
- * for this client; a quote the checker can't find in the request is not used.
+ * else a question. The AI (when it answered) may find words the rules missed; a quote the checker
+ * can't find in the request is not used.
  */
 export function buildDeep(analysis: Pick<Analysis, "projectType"> & Partial<Pick<Analysis, "items">>, sources: SourceDoc[], ai: AiDeepCheck[] | null, aiNote?: string, at = Date.now()): Deep {
   const text = sources.map((s) => s.text).join("\n");
@@ -332,16 +363,29 @@ export function buildDeep(analysis: Pick<Analysis, "projectType"> & Partial<Pick
     if (q) return { ...base, status: "found", note: a!.note.trim() || q.quote, receipt: q, origin: "ai" };
     const assumed = def.assume?.(ctx);
     if (assumed) return { ...base, status: "assumed", note: assumed, origin: "rules" };
-    const asked = a?.status === "ask" && a.question.trim().endsWith("?") && a.question.length <= 240 ? a.question.trim() : undefined;
-    return { ...base, status: "ask", note: def.hint, question: asked ?? def.ask(ctx), origin: asked ? "ai" : "rules" };
+    // Questions are always ours: the AI's rewording repeated points other checks already ask (payments three times).
+    return { ...base, status: "ask", note: def.hint, question: def.ask(ctx), origin: "rules" };
   });
+  // Only the most important few open checks go in the reply; the rest stay optional, one tick away.
+  const rank = new Map(deepChecksFor(analysis.projectType, sources).map((d) => [d.id, d.rank]));
+  const top = new Set(
+    checks
+      .filter((c) => c.status === "ask")
+      .sort((x, y) => rank.get(x.id)! - rank.get(y.id)!)
+      .slice(0, IN_REPLY)
+      .map((c) => c.id),
+  );
+  for (const c of checks) if (c.status === "ask") c.inReply = top.has(c.id);
   return { checks, usedAI: !!ai, ...(aiNote ? { aiNote } : {}), at };
 }
 
-/** The extra checks to ask about, as questions numbered on from the Quick check's. */
+/** How many extra questions go in the reply unless the user adds more. */
+export const IN_REPLY = 4;
+
+/** The extra checks to ask about that go in the reply, as questions numbered on from the Quick check's. */
 export function deepQuestions(deep: Deep | undefined, after: number): Question[] {
   return (deep?.checks ?? [])
-    .filter((c) => c.status === "ask" && c.question)
+    .filter((c) => c.status === "ask" && c.question && c.inReply !== false)
     .map((c, k) => ({
       id: `deep_${c.id}`,
       n: after + k + 1,
