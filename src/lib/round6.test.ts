@@ -7,7 +7,7 @@ import { countsOf, pointsOf } from "./engine/points";
 import { confirmedLines, templateReply } from "./reply";
 import { SAMPLE_PROJECTS } from "./samples";
 import { nearSame } from "./similar";
-import { distinctTitle } from "./drafts";
+import { distinctTitle, upgrade, type Draft } from "./drafts";
 import { splitRequests } from "./engine/requests";
 import { notARequest } from "./engine/intent";
 import type { SourceDoc } from "./engine/types";
@@ -192,5 +192,19 @@ describe("near-gibberish is not reviewed", () => {
   it("real requests with acronyms, brand names or texting shorthand still go through", () => {
     for (const t of [GYM, "pls mjhe wbsite chhiye jldi", "SEO, PPC, CRO and GMB for my gym", "Need CRM + ERP sync for my shop", "Logo for Sweet Crumbs bakery, 8000", ...SAMPLE_PROJECTS.map((p) => p.text)])
       expect(notARequest(t)).toBeNull();
+  });
+});
+
+describe("question numbers stay as in the review", () => {
+  const a = buildAnalysis(src(GYM), null, {}, undefined, ref);
+
+  it("each question carries its review number", () => {
+    expect(a.questions.map((q) => q.n)).toEqual(a.questions.map((_, k) => k + 1));
+  });
+
+  it("an older draft with a question removed keeps the others' review numbers", () => {
+    const kept = a.questions.filter((_, k) => k !== 1).map(({ n: _n, ...q }) => q);
+    const old = { id: "d", title: "t", createdAt: 0, updatedAt: 0, sources: src(GYM), analysis: a, brief: buildBrief(a, ref), questions: kept } as unknown as Draft;
+    expect(upgrade(old).questions.map((q) => q.n)).toEqual(a.questions.map((_, k) => k + 1).filter((k) => k !== 2));
   });
 });
