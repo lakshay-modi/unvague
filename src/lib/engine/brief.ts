@@ -1,4 +1,5 @@
 import { decisionsFor, PROJECT_TYPE_LABEL } from "./checklists";
+import { pointsOf } from "./points";
 import type { Item, Analysis, Contact, Question, Receipt, SourceDoc } from "./types";
 import { distinctValues, formatBudget, resolveDeadline, toISODate } from "./values";
 import { isHinglish } from "../phrasing";
@@ -96,15 +97,14 @@ export function resolvedValue(key: string, words: string[], ref: Date): { value:
 
 /** `ref` is when the request was read: "10 din me" counts from then. */
 export function buildBrief(analysis: Analysis, ref: Date = new Date()): Brief {
-  const confirmed = analysis.items.filter((i) => i.status === "confirmed");
+  // Settled means what the review shows as Confirmed: a point that is Unclear there (a vague word,
+  // or a clash such as "simple" vs "online booking") is open here too, whatever its parts say.
+  const open = new Set(pointsOf(analysis, ref).filter((p) => p.status !== "confirmed").map((p) => p.key));
+  const confirmed = analysis.items.filter((i) => i.status === "confirmed" && !open.has(i.decisionKey));
   const fields: BriefField[] = decisionsFor(analysis.projectType).map((d) => {
-    const hits = confirmed.filter((i) => i.decisionKey === d.key);
-    const unclear = analysis.items.some((i) => i.decisionKey === d.key && i.status === "unclear");
-    if (hits.length === 0 || unclear) {
-      return { key: d.key, label: d.label, value: "", receipts: [], status: "tbc", original: "", sourceReceipts: [] };
-    }
     // Two budgets or two deadlines: show both, keep neither until the client says which.
     if (d.key === "budget" || d.key === "deadline") {
+      const hits = analysis.items.filter((i) => i.status === "confirmed" && i.decisionKey === d.key);
       const values = distinctValues(d.key, hits.map((h) => ({ quote: h.receipt?.quote, title: h.title })), ref);
       if (values.length > 1) {
         const receipts = hits.map((h) => h.receipt!).filter(Boolean);
@@ -120,6 +120,10 @@ export function buildBrief(analysis: Analysis, ref: Date = new Date()): Brief {
           ...(d.key === "deadline" ? { conflictDates: values.map((v) => v.date!).filter(Boolean) } : {}),
         };
       }
+    }
+    const hits = confirmed.filter((i) => i.decisionKey === d.key);
+    if (hits.length === 0 || open.has(d.key)) {
+      return { key: d.key, label: d.label, value: "", receipts: [], status: "tbc", original: "", sourceReceipts: [] };
     }
     const words = hits.flatMap((h) => [h.receipt?.quote ?? "", stripPrefix(h.title)]).filter(Boolean);
     const real = resolvedValue(d.key, words, ref);
