@@ -1,6 +1,7 @@
 import { clientIp, cloudflareOn, groqKey, rateLimited } from "@/lib/server/ratelimit";
 import { DEMO_LINES } from "@/lib/demo-lines";
 import { DEVANAGARI } from "@/lib/romanize";
+import { isHinglish } from "@/lib/phrasing";
 import { romanise } from "@/lib/server/romanize";
 import { ARABIC_SCRIPT, isAudio, keepHeard, MAX_AUDIO_BYTES, readSegments, segmentsToText, unclearSpeech, type Transcript } from "@/lib/transcript";
 
@@ -104,10 +105,20 @@ export async function POST(req: Request) {
   for (const a of list) {
     try {
       let result = await a.run(file, lang);
+      // Auto's own Latin reading, kept in case the Hindi one can't be put in English letters.
+      let rough: typeof result | null = null;
       // Whisper often hears Hindi as Urdu and writes it in Arabic script. Spoken Hindi and Urdu
       // are nearly the same, and Unvague's clients write Hindi, so read it again as Hindi.
       if (lang === "auto" && (result.language === "ur" || ARABIC_SCRIPT.test(result.text))) {
         result = await a.run(file, "hi");
+      } else if (lang === "auto" && !DEVANAGARI.test(result.text) && (/^(?:hi|hindi)$/i.test(result.language ?? "") || isHinglish(result.text))) {
+        // Hindi heard on Auto comes back in rough Latin spelling ("Website Chai" for "website
+        // chahiye"). Read as Hindi it is exact, and is then put in English letters below.
+        const asHindi = await a.run(file, "hi").catch(() => null);
+        if (asHindi && DEVANAGARI.test(asHindi.text)) {
+          rough = result;
+          result = asHindi;
+        }
       }
       // Never pass on words nobody said: Whisper fills silence and beeps with invented lines, and
       // a transcript it isn't sure of is not shown as if it were.
@@ -123,6 +134,8 @@ export async function POST(req: Request) {
         if (latin) {
           const segs = heard.segments.map((x, i) => ({ ...x, text: latin[i] }));
           out = { ...heard, text: segs.length ? segmentsToText(segs) : latin[0], segments: segs, words: [], language: "hi-en" };
+        } else if (rough) {
+          out = keepHeard(rough, DEMO_LINES) ?? heard;
         }
       }
       const { segments, ...rest } = out;
