@@ -151,7 +151,7 @@ export function brandOf(text: string): string | undefined {
   const NAME = "(\\p{Lu}[\\p{L}'’&.-]*(?:\\s+(?:&\\s+)?\\p{Lu}[\\p{L}'’&.-]*){0,3})";
   const patterns = [
     // "a small florist shop Petal Story", "our studio Sattva Yoga"
-    new RegExp(`\\b(?:shop|store|studio|salon|caf[eé]|bakery|boutique|clinic|firm|company|business|brand|restaurant|gym|academy|agency|tapri|dukaan|dukan|dhaba|parlour|parlor)\\s+(?:hai\\s+|is\\s+)?(?:called\\s+|named\\s+)?${NAME}`, "u"),
+    new RegExp(`\\b(?:shop|store|studio|salon|caf[eé]|bakery|boutique|clinic|firm|company|business|brand|restaurant|gym|academy|agency|tapri|dukaan|dukan|dhaba|parlour|parlor)\\s*,?\\s+(?:hai\\s+|is\\s+)?(?:called\\s+|named\\s+)?${NAME}`, "u"),
     new RegExp(`\\bfor\\s+(?:my|our|the)\\s+(?:[a-z]+\\s+){1,2}${NAME}`, "u"),
     new RegExp(`\\b(?:called|named)\\s+${NAME}`, "u"),
     new RegExp(`\\b(?:from|at|for)\\s+${NAME}`, "u"),
@@ -195,6 +195,9 @@ export function titleOf(sources: SourceDoc[]): string {
   const first = sources.find((s) => s.text.trim())?.text.trim().replace(/\s+/g, " ");
   if (!first) return "Untitled request";
   if (part && part.label !== "Request") return part.label;
+  // No job named yet: who it is from, never the message's first words.
+  const brand = brandOf(sources.map((s) => s.text).join("\n"));
+  if (brand) return `Request from ${brand}`;
   if (first.length <= 48) return first;
   const cut = first.slice(0, 48);
   return `${cut.slice(0, cut.lastIndexOf(" ") > 20 ? cut.lastIndexOf(" ") : 48)}…`;
