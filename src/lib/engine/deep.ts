@@ -1,0 +1,337 @@
+import { findQuote } from "./normalize";
+import type { Analysis, ProjectType, Question, Receipt, SourceDoc } from "./types";
+
+/**
+ * The Full brief: the Quick check's points, kept exactly as they are, plus extra checks that only
+ * fit some requests (a gym site is asked about class timings, a logo never about hosting). Each
+ * extra check is found in the message (with the client's words), assumed (a safe default, said
+ * out loud), or to ask the client (it goes into the reply).
+ */
+export type DeepStatus = "found" | "assumed" | "ask";
+
+export interface DeepCheck {
+  id: string;
+  label: string;
+  status: DeepStatus;
+  /** Found: what the client said, in a few words. Assumed: the assumption. Ask: why it matters. */
+  note: string;
+  /** For "ask": the question for the client. */
+  question?: string;
+  receipt?: Receipt;
+  origin: "rules" | "ai";
+}
+
+export interface Deep {
+  checks: DeepCheck[];
+  usedAI: boolean;
+  /** Why the AI wasn't used, when it wasn't. */
+  aiNote?: string;
+  at: number;
+}
+
+export interface DeepDef {
+  id: string;
+  label: string;
+  /** What the check looks for, in a line: also tells the AI what to look for. */
+  hint: string;
+  types: ProjectType[];
+  /** Only for these businesses (gym, food…); all when absent. */
+  business?: Business[];
+  /** Words in the request that settle it. */
+  find?: RegExp;
+  /** A safe default when the request says nothing. */
+  assume?: (ctx: Ctx) => string | undefined;
+  ask: (ctx: Ctx) => string;
+}
+
+type Business = "gym" | "food" | "salon" | "clinic" | "school" | "shop" | "hotel" | "property";
+
+interface Ctx {
+  type: ProjectType;
+  text: string;
+  thing: string;
+  business?: Business;
+}
+
+const THING: Record<ProjectType, string> = { website: "site", mobile_app: "app", branding: "logo", content: "content", other: "work" };
+
+const BUSINESS: [Business, RegExp][] = [
+  ["gym", /\b(?:gym|fitness|crossfit|yoga studio|zumba|workout)\b/i],
+  ["food", /\b(?:restaurant|cafe|café|bakery|cloud kitchen|dhaba|food|catering|sweets? shop|juice bar|pizza|biryani)\b/i],
+  ["salon", /\b(?:salon|spa|parlou?r|barber|nail studio|makeup artist)\b/i],
+  ["clinic", /\b(?:clinic|dentist|dental|doctor|hospital|physio\w*|diagnostic|lab)\b/i],
+  ["school", /\b(?:school|coaching|academy|institute|tuition|classes for|course|training centre)\b/i],
+  ["hotel", /\b(?:hotel|homestay|resort|guest ?house|hostel|villa)\b/i],
+  ["property", /\b(?:real estate|property|properties|builder|realtor|flats?|plots?)\b/i],
+  ["shop", /\b(?:shop|store|boutique|kirana|ecommerce|e-commerce|online store|products?|catalogue|catalog)\b/i],
+];
+
+export function businessOf(text: string): Business | undefined {
+  return BUSINESS.find(([, re]) => re.test(text))?.[0];
+}
+
+const WEB: ProjectType[] = ["website", "mobile_app"];
+const ALL: ProjectType[] = ["website", "mobile_app", "branding", "content", "other"];
+
+/** Features a site or app may need, by name: the ones the request doesn't mention are asked about. */
+const FEATURES: [string, RegExp][] = [
+  ["online booking", /\b(?:book\w*|reservations?|appointments?|slots?)\b/i],
+  ["online payments", /\b(?:pay\w*|upi|razorpay|paytm|stripe|checkout|gateway)\b/i],
+  ["member or customer login", /\b(?:log ?in|sign ?in|sign ?up|accounts?|members? area|dashboard)\b/i],
+  ["contact or enquiry form", /\b(?:forms?|enquir\w*|inquir\w*|contact us)\b/i],
+  ["WhatsApp button", /\bwhats ?app\b/i],
+  ["blog", /\b(?:blog|articles?|news)\b/i],
+  ["photo gallery", /\b(?:gallery|photos?|pictures|portfolio)\b/i],
+];
+
+export const DEEP_CHECKS: DeepDef[] = [
+  {
+    id: "goal",
+    label: "Goal and success measure",
+    hint: "what the work should achieve and how success is measured (more bookings, enquiries, sales)",
+    types: ALL,
+    find: /\b(?:so that|to get more|more (?:customers|members|clients|bookings|orders|sales|leads|enquiries|footfall)|increase \w+|grow (?:my|our|the)|generate leads|goal is)\b/i,
+    ask: ({ thing, type }) =>
+      type === "branding"
+        ? "What should people think or feel when they see the logo, and how will you know it works?"
+        : `What should the ${thing} achieve for you, and how will you measure it (for example more bookings, enquiries or sales a month)?`,
+  },
+  {
+    id: "audience",
+    label: "Audience and devices",
+    hint: "who it is for, and whether they mostly use phones or computers",
+    types: ALL,
+    find: /\b(?:for (?:young|working|college|local|new|existing|regular)\b[^.!?\n]{0,30}|(?:students|parents|women|men|kids|tourists|professionals|families|seniors|members|customers|patients|clients) (?:who|in|from|near|aged)\b|target(?:ing)? (?:audience|customers)|audience is)\b/i,
+    assume: ({ type }) => (WEB.includes(type) ? "Most visitors use phones, so it’s designed for phones first and checked on computers too." : undefined),
+    ask: ({ thing, type }) =>
+      type === "branding" ? "Who are your main customers: who should the logo appeal to?" : `Who is the ${thing} mainly for: new customers, regulars, or someone else?`,
+  },
+  {
+    id: "features-list",
+    label: "Features",
+    hint: "which of these are needed: booking, payments, login, forms, WhatsApp, blog, gallery",
+    types: WEB,
+    ask: ({ text, thing }) => {
+      const open = FEATURES.filter(([, re]) => !re.test(text)).map(([name]) => name);
+      return `Which of these should the ${thing} have: ${open.join(", ")}?`;
+    },
+  },
+  {
+    id: "logo-assets",
+    label: "Logo and photos",
+    hint: "whether a logo and good photos exist already",
+    types: WEB,
+    find: /\b(?:(?:our|my|existing|have a|have the)\s+logo|logo (?:is ready|already)|(?:our|my|own|existing) (?:photos|pictures|images))\b/i,
+    ask: ({ thing }) => `Do you already have a logo and good photos for the ${thing}, or should they be arranged?`,
+  },
+  {
+    id: "brand-style",
+    label: "Brand colours and fonts",
+    hint: "brand colours, fonts or reference sites to follow",
+    types: ["website", "mobile_app", "branding", "content"],
+    find: /\b(?:colou?rs?|fonts?|typefaces?|palette|red|blue|green|pink|brown|gold|black|white|pastel|brand guide\w*)\b/i,
+    ask: ({ type }) => (type === "branding" ? "Any colours you’d like the logo to use, or to avoid?" : "Do you have brand colours or fonts the design should follow?"),
+  },
+  {
+    id: "languages",
+    label: "Languages",
+    hint: "which languages the work must be in",
+    types: ["website", "mobile_app", "content", "other"],
+    find: /\b(?:english|hindi|hinglish|marathi|tamil|telugu|kannada|malayalam|bengali|bangla|gujarati|punjabi|urdu|odia|bilingual|two languages|multi-?lingual)\b/i,
+    assume: () => "English only.",
+    ask: ({ thing }) => `Should the ${thing} be in English only, or also in Hindi or another language?`,
+  },
+  {
+    id: "integrations",
+    label: "Links to other services",
+    hint: "Google Maps, Instagram, a payment gateway, email sign-ups",
+    types: WEB,
+    find: /\b(?:google maps?|maps?|instagram|facebook|youtube|razorpay|paytm|stripe|payment gateway|newsletter|mailchimp|email (?:sign ?ups?|list)|google (?:reviews|business))\b/i,
+    ask: ({ thing }) => `Should the ${thing} connect to anything: Google Maps, Instagram, a payment gateway like Razorpay, or an email sign-up?`,
+  },
+  {
+    id: "maintenance",
+    label: "Updates after launch",
+    hint: "who updates it after launch, and whether ongoing maintenance is wanted",
+    types: ["website", "mobile_app", "other"],
+    find: /\b(?:maintenance|maintain|after launch|support|updates?|amc|annual)\b/i,
+    ask: ({ thing }) => `After launch, who will keep the ${thing} updated, and would you like a monthly maintenance plan?`,
+  },
+  {
+    id: "legal",
+    label: "Privacy policy, terms and GST",
+    hint: "privacy policy, terms of use, and GST on invoices",
+    types: WEB,
+    find: /\b(?:privacy|terms|gst|gstin|policy|refund policy)\b/i,
+    assume: ({ text }) =>
+      /\b(?:pay\w*|book\w*|log ?in|sign ?up|forms?|orders?|enquir\w*)\b/i.test(text) ? undefined : "No payments or sign-ups, so a short privacy page is enough.",
+    ask: () => "Do you have a privacy policy and terms of use, and should bills or invoices show your GST number?",
+  },
+  // By business: what a site or app for this kind of business needs to show.
+  {
+    id: "gym-timings",
+    label: "Class timings",
+    hint: "class or batch timings to show",
+    types: WEB,
+    business: ["gym"],
+    find: /\b(?:timings?|schedule|batch(?:es)?|classes? at|opening hours|morning|evening)\b/i,
+    ask: ({ thing }) => `Should the ${thing} show class timings, and who will keep them up to date?`,
+  },
+  {
+    id: "gym-plans",
+    label: "Membership plans and prices",
+    hint: "membership plans, prices and whether members pay online",
+    types: WEB,
+    business: ["gym"],
+    find: /\b(?:(?:monthly|quarterly|yearly|annual) (?:plan|membership)|plans? and prices?|membership (?:fees?|plans?|prices?)|₹\s?\d[\d,]*\s?(?:\/|per)\s?month)\b/i,
+    ask: () => "Which membership plans and prices should be listed, and can members pay for them online?",
+  },
+  {
+    id: "food-menu",
+    label: "Menu and prices",
+    hint: "the menu, prices and how often they change",
+    types: WEB,
+    business: ["food"],
+    find: /\b(?:menu|price list|rate list)\b/i,
+    ask: () => "Can you share the menu with prices, and how often does it change?",
+  },
+  {
+    id: "food-orders",
+    label: "Orders and delivery",
+    hint: "online orders, delivery area, Swiggy/Zomato",
+    types: WEB,
+    business: ["food"],
+    find: /\b(?:delivery|deliver|swiggy|zomato|takeaway|pickup|pick-up|online orders?|order online)\b/i,
+    ask: () => "Should customers order online for delivery or pickup, and which areas do you deliver to?",
+  },
+  {
+    id: "service-list",
+    label: "Services and prices",
+    hint: "the list of services with prices",
+    types: WEB,
+    business: ["salon", "clinic"],
+    find: /\b(?:services? (?:list|menu)|price list|rate card|treatments?)\b/i,
+    ask: () => "Can you share the list of services with prices to show?",
+  },
+  {
+    id: "courses",
+    label: "Courses, fees and batches",
+    hint: "courses, fees, batch timings and admissions",
+    types: WEB,
+    business: ["school"],
+    find: /\b(?:fees?|batch(?:es)?|admissions?|syllabus|courses? (?:list|offered))\b/i,
+    ask: () => "Which courses, fees and batch timings should be listed, and how should students enquire or enrol?",
+  },
+  {
+    id: "rooms",
+    label: "Rooms and rates",
+    hint: "room types, rates and booking",
+    types: WEB,
+    business: ["hotel"],
+    find: /\b(?:rooms?|tariff|rates?|check-?in)\b/i,
+    ask: () => "Which room types and rates should be shown, and should guests book directly?",
+  },
+  {
+    id: "listings",
+    label: "Property listings",
+    hint: "how many listings and who adds them",
+    types: WEB,
+    business: ["property"],
+    find: /\b(?:\d+\s+(?:listings|properties|projects)|listings? (?:added|updated) by)\b/i,
+    ask: () => "About how many properties will be listed, and who will add and update them?",
+  },
+  {
+    id: "catalogue",
+    label: "Products and shipping",
+    hint: "how many products, and shipping areas and charges",
+    types: WEB,
+    business: ["shop"],
+    find: /\b(?:\d+\s+products|shipping|ship to|pan[- ]india|cod|cash on delivery)\b/i,
+    ask: () => "About how many products will you sell online, and where do you ship and at what charge?",
+  },
+];
+
+/**
+ * The extra checks that fit this request: its project type and its business. Pages, domain and
+ * hosting, and who approves are Quick check points already (see checklists.ts), so they are never
+ * extra checks: the Full brief shows them from the Quick check, as they are.
+ */
+export function deepChecksFor(type: ProjectType, sources: Pick<SourceDoc, "text">[]): DeepDef[] {
+  const business = businessOf(sources.map((s) => s.text).join("\n"));
+  return DEEP_CHECKS.filter((d) => d.types.includes(type) && (!d.business || (!!business && d.business.includes(business))));
+}
+
+/** The client's words that settle a check, as a receipt on the source. */
+function found(def: DeepDef, sources: SourceDoc[]): Receipt | null {
+  if (!def.find) return null;
+  for (const doc of sources) {
+    const m = new RegExp(def.find.source, def.find.flags.replace("g", "")).exec(doc.text);
+    if (m) {
+      const quote = m[0].trim();
+      const start = m.index + m[0].indexOf(quote);
+      const page = doc.pages?.find((p) => start >= p.start && start < p.end)?.page;
+      return { quote, sourceId: doc.id, start, end: start + quote.length, page };
+    }
+  }
+  return null;
+}
+
+/** What the AI may add for an extra check: never more than its id, a status, a quote and a question. */
+export interface AiDeepCheck {
+  id: string;
+  status: "found" | "ask";
+  quote: string;
+  note: string;
+  question: string;
+}
+
+/**
+ * The extra checks for this request. Rules first: the client's words, else a safe assumption,
+ * else a question. The AI (when it answered) may find words the rules missed, or word a question
+ * for this client; a quote the checker can't find in the request is not used.
+ */
+export function buildDeep(analysis: Pick<Analysis, "projectType">, sources: SourceDoc[], ai: AiDeepCheck[] | null, aiNote?: string, at = Date.now()): Deep {
+  const text = sources.map((s) => s.text).join("\n");
+  const ctx: Ctx = { type: analysis.projectType, text, thing: THING[analysis.projectType], business: businessOf(text) };
+  const checks = deepChecksFor(analysis.projectType, sources).map((def): DeepCheck => {
+    const base = { id: def.id, label: def.label };
+    const r = found(def, sources);
+    if (r) return { ...base, status: "found", note: r.quote, receipt: r, origin: "rules" };
+    const a = ai?.find((x) => x.id === def.id);
+    const q = a?.status === "found" && a.quote ? findQuote(sources, a.quote) : null;
+    if (q) return { ...base, status: "found", note: a!.note.trim() || q.quote, receipt: q, origin: "ai" };
+    const assumed = def.assume?.(ctx);
+    if (assumed) return { ...base, status: "assumed", note: assumed, origin: "rules" };
+    const asked = a?.status === "ask" && a.question.trim().endsWith("?") && a.question.length <= 240 ? a.question.trim() : undefined;
+    return { ...base, status: "ask", note: def.hint, question: asked ?? def.ask(ctx), origin: asked ? "ai" : "rules" };
+  });
+  return { checks, usedAI: !!ai, ...(aiNote ? { aiNote } : {}), at };
+}
+
+/** The extra checks to ask about, as questions numbered on from the Quick check's. */
+export function deepQuestions(deep: Deep | undefined, after: number): Question[] {
+  return (deep?.checks ?? [])
+    .filter((c) => c.status === "ask" && c.question)
+    .map((c, k) => ({
+      id: `deep_${c.id}`,
+      n: after + k + 1,
+      text: c.question!,
+      original: c.question!,
+      priority: "nice" as const,
+      from: "Full brief",
+      decisionKey: "other" as const,
+      point: `deep:${c.id}`,
+    }));
+}
+
+/** What Go deeper sends the AI: the Quick check as it stands (not to be redone) and the checks to fill. */
+export function deeperContext(analysis: Pick<Analysis, "projectType" | "questions">, confirmed: { label: string; value: string }[], defs: DeepDef[]) {
+  return {
+    projectType: analysis.projectType,
+    quick: {
+      confirmed: confirmed.slice(0, 20),
+      asked: analysis.questions.map((q) => q.text).slice(0, 20),
+    },
+    checks: defs.map((d) => ({ id: d.id, label: d.label, hint: d.hint })),
+  };
+}
