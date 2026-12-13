@@ -108,6 +108,7 @@ export async function POST(req: Request) {
   const d = parsed.data;
   const input: ReplyInput = { style: d.style, lang: d.lang, tone: d.tone, confirmed: d.confirmed, questions: d.questions, plan: d.plan, clientAsks: d.clientAsks, goal: d.goal, clientBusiness: d.clientBusiness };
   const flat = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const kinds: string[] = [];
   for (const a of list) {
     try {
       const { output } = await generateText({
@@ -123,6 +124,7 @@ export async function POST(req: Request) {
       const reply: AiReply = fitAiReply(input, cleanAiReply(aiSchema.parse(output)));
       // "Write it again" must really differ from the version before.
       if (d.avoid && flat([reply.goalLine, reply.opening, reply.nextStep].join(" ")) && d.avoid.includes([reply.goalLine, reply.opening].join(" ").trim())) {
+        kinds.push("rewrite repeated");
         console.error("Rewrite repeated the previous version", a.name);
         continue;
       }
@@ -131,10 +133,13 @@ export async function POST(req: Request) {
       if (problems.length === 0) return Response.json({ reply, provider: a.name });
       // Log only how many problems, never the words: they come from the client's brief.
       // The kind of each problem only ("invented", "question count changed"), never the quoted words.
+      kinds.push(...problems.map((p) => p.split(":")[0]));
       console.error("Reply draft failed the check", a.name, problems.map((p) => p.split(":")[0]).join("; "));
     } catch (e) {
+      kinds.push("AI did not answer");
       console.error("Reply attempt failed", a.name, (e instanceof Error ? e.message : String(e)).slice(0, 200));
     }
   }
-  return fail(503, "ai_failed", "The AI draft didn’t pass the check or the AI is busy, so this is the template.");
+  // Which checks failed, by kind only, so a failure can be traced without logging the client's words.
+  return Response.json({ error: "ai_failed", message: "The AI draft didn’t pass the check or the AI is busy, so this is the template.", failed: [...new Set(kinds)] }, { status: 503 });
 }
