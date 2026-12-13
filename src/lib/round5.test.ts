@@ -1,7 +1,7 @@
 /** Round 5 fixes: edited vs new requests, cut-off OCR models, English names for Hinglish deliverables. */
 import { describe, expect, it } from "vitest";
 import { likeness } from "./drafts";
-import { buildAnalysis, type AiResult } from "./engine/analyze";
+import { buildAnalysis, labelCase, type AiResult } from "./engine/analyze";
 import { briefToText, buildBrief, deliverableName } from "./engine/brief";
 import { buildPlan } from "./plan";
 import { modelLooksWhole } from "./ocr-cache";
@@ -68,5 +68,32 @@ describe("a Hinglish request's deliverables go by their English name", () => {
     expect(briefToText(brief, [])).not.toMatch(/^- Online order wala feature/m);
     const plan = buildPlan(brief, analysis.questions, "website", { start: "2026-12-14", hoursPerWeek: 30, hours: {} }, ref);
     expect(plan.rows.map((r) => r.label)).toContain("Build: Online ordering");
+  });
+});
+
+describe("the AI's labels have one capitalisation style", () => {
+  const client = "Hi! I need a website for my bakery Sweet Crumbs with online orders and SEO, before Diwali. Use android.";
+
+  it("the same label reads the same however the AI cased it", () => {
+    for (const run of ["Online Ordering Feature", "online ordering feature", "ONLINE ORDERING FEATURE"]) expect(labelCase(run, client)).toBe("Online ordering feature");
+  });
+
+  it("acronyms, inner capitals, known names and the client's own names keep their capitals", () => {
+    expect(labelCase("SEO Optimisation", client)).toBe("SEO optimisation");
+    expect(labelCase("Logo For Sweet Crumbs", client)).toBe("Logo for Sweet Crumbs");
+    expect(labelCase("WhatsApp Integration", client)).toBe("WhatsApp integration");
+    expect(labelCase("android app", client)).toBe("Android app");
+    expect(labelCase("launch before diwali", client)).toBe("Launch before Diwali");
+    expect(labelCase("UI DESIGN", client)).toBe("UI design");
+  });
+
+  it("is applied to the AI's points", () => {
+    const ai: AiResult = {
+      projectType: "website",
+      tensions: [],
+      items: [{ status: "confirmed", decisionKey: "features", title: "Online Ordering Feature", quote: "online orders", why: "", question: "" }],
+    };
+    const a = buildAnalysis([{ id: "s", name: "s", kind: "text", text: client }], ai, {}, undefined, new Date(2026, 11, 12));
+    expect(a.items.find((i) => i.origin === "ai")?.title).toBe("Online ordering feature");
   });
 });
