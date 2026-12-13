@@ -540,7 +540,7 @@ test("a pasted WhatsApp chat is cleaned, and a festival deadline gets a real dat
   await expect(page.getByText(/WhatsApp chat cleaned: kept 2 messages/)).toBeVisible();
   await page.getByRole("button", { name: "Review request" }).click();
   await expect(page.getByText("“Diwali se pehle”").first()).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText(/before Diwali \(\d+ \w+ 20\d\d\)/).first()).toBeVisible();
+  await expect(page.getByText(/by \w+, \d+ \w+ 20\d\d \(Diwali is \d+ \w+ 20\d\d\)/).first()).toBeVisible();
 });
 
 // The page clips sideways overflow, so scrollWidth alone can hide content cut off at the edge.
