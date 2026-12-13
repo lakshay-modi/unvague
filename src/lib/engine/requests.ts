@@ -144,6 +144,8 @@ function deadlineOf(text: string, ref: Date): string | undefined {
 
 const fmtDate = (s: string) => new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
+const SEPARATE = /\b(?:separately|separate(?:ly)? (?:project|job|thing|work|request)|another (?:project|job|thing)|different (?:project|job)|unrelated|alag se)\b/i;
+
 /** Splits the sources into separate requests. One request (the usual case) returns one part. */
 export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): RequestPart[] {
   const groups: Group[] = [];
@@ -151,7 +153,8 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
     let startedHere = false;
     for (const p of sentences(doc)) {
       const t = typeOf(p.text);
-      const business = businessOf(p.text, t?.noun);
+      // "my sister runs a small bakery and needs a logo": a business someone runs, beside a job.
+      const business = businessOf(p.text, t?.noun) ?? (t ? runsBusiness(p.text) : undefined);
       const budget = budgetOf(p.text);
       const deadline = deadlineOf(p.text, ref);
       const g = groups[groups.length - 1];
@@ -160,8 +163,10 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
       // A second budget alone is a conflict inside one request, not a new request.
       const otherBusiness = !!(business && g?.business && business !== g.business);
       const otherKind = !!(t && g?.type && t.type !== g.type);
+      // "Also, separately, … a logo": the client says it is another job.
+      const apart = otherKind && SEPARATE.test(p.text);
       const differs =
-        !!g && !!t && (otherBusiness || (otherKind && !!(budget || deadline) && !!(g.budget || g.deadline)));
+        !!g && !!t && (otherBusiness || apart || (otherKind && !!(budget || deadline) && !!(g.budget || g.deadline)));
       // A new file starts a new request when it names a job of its own.
       const newFile = !!g && !startedHere && !!t && (otherBusiness || (otherKind && !!(budget || deadline || business)));
       if (!g || differs || newFile) {
