@@ -942,16 +942,17 @@ test.describe("round 4 fixes", () => {
     await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
     await page.getByRole("button", { name: /New request/ }).first().click();
     const drafts = page.locator("section", { has: page.getByRole("heading", { name: "Pick up where you left off" }) });
-    await expect(drafts.getByText(/logo for my bakery/i)).toBeVisible({ timeout: 15_000 });
-    await expect(drafts.getByText(/website for my gym/i)).toBeVisible();
+    // Split drafts are named for what they are, not by their first words.
+    await expect(drafts.getByText("Logo for the bakery", { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(drafts.getByText("Website for the gym", { exact: true })).toBeVisible();
 
     // Reading the same request again updates its draft instead of adding a copy.
-    const before = await drafts.getByText(/logo for my bakery/i).count();
+    const before = await drafts.getByText(/Logo for the bakery/).count();
     await page.getByLabel("Client request").fill("Also a logo for my bakery, budget 8000, by 20 Dec.");
     await page.getByRole("button", { name: "Review request" }).click();
     await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
     await page.getByRole("button", { name: /New request/ }).first().click();
-    await expect(drafts.getByText(/logo for my bakery/i)).toHaveCount(before);
+    await expect(drafts.getByText(/Logo for the bakery/)).toHaveCount(before);
   });
 
   test("a link to #req lands on the whole request card; chips and upload errors behave", async ({ page, isMobile }) => {
@@ -1292,5 +1293,28 @@ test.describe("round 6 fixes", () => {
     ]);
     await expect(page.getByText(/Almost the same text as “request(?:-copy)?\.txt”, so it was left out/)).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText("1/5")).toBeVisible();
+  });
+
+  test("split drafts get short titles, and picking an already reviewed part opens it instead of a copy", async ({ page }) => {
+    await page.route("**/api/analyze", (route) => route.fulfill({ status: 503, json: { error: "no_ai", message: "Read by rules only." } }));
+    await page.goto("/");
+    const text = "Hi, I need a website for my gym by 20 December. Budget Rs.25,000. Need membership booking online. Also, separately, my sister runs a small bakery and needs a logo. Budget about ₹8,000. Can you also suggest colours?";
+    const pick = async (label: string) => {
+      await page.getByLabel("Client request").fill(text);
+      await page.getByRole("button", { name: "Review request" }).click();
+      await expect(page.getByRole("heading", { name: "This looks like 2 separate requests" })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText(/Budget About/)).toHaveCount(0);
+      await page.getByRole("listitem").filter({ hasText: label }).getByRole("button", { name: "Review this one" }).click();
+      await expect(page.getByRole("heading", { level: 1, name: label })).toBeVisible({ timeout: 30_000 });
+      await page.getByRole("button", { name: /New request/ }).first().click();
+    };
+    await pick("Logo for the bakery");
+    const drafts = page.locator("section", { has: page.getByRole("heading", { name: "Pick up where you left off" }) });
+    await expect(drafts.getByText("Website for the gym", { exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(drafts.getByText(/Also, separately/)).toHaveCount(0);
+    // The gym part was saved when the logo was picked: picking it now opens that draft, no second "Website for the gym".
+    await pick("Website for the gym");
+    await expect(drafts.getByText(/^Website for the gym/)).toHaveCount(1);
+    await expect(drafts.getByText(/^Logo for the bakery/)).toHaveCount(1);
   });
 });
