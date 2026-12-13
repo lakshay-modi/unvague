@@ -1172,12 +1172,20 @@ test.describe("round 5 fixes", () => {
 
   test("the opening screen plays on every screen size, ends within 2 seconds, and a key ends it at once", async ({ browser, isMobile }) => {
     test.skip(isMobile, "screen sizes are set one by one below");
+    // Notes whether the opening screen is up when the page first has a body, and how long it stays
+    // (from then until it ends), so a slow page load on a busy machine isn't counted as intro time.
     const playedAtStart = () => {
-      const w = window as unknown as { introAtStart?: boolean };
+      const w = window as unknown as { introAtStart?: boolean; introFrom?: number; introMs?: number };
       const obs = new MutationObserver(() => {
         if (!document.body) return;
         w.introAtStart = !document.documentElement.classList.contains("no-intro");
+        w.introFrom = performance.now();
         obs.disconnect();
+        new MutationObserver((_, o) => {
+          if (!document.documentElement.classList.contains("no-intro")) return;
+          w.introMs = performance.now() - w.introFrom!;
+          o.disconnect();
+        }).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
       });
       obs.observe(document, { childList: true, subtree: true });
     };
@@ -1185,17 +1193,17 @@ test.describe("round 5 fixes", () => {
       const context = await browser.newContext({ viewport: size });
       const page = await context.newPage();
       await page.addInitScript(playedAtStart);
-      const start = Date.now();
       await page.goto("/");
       const played = await page.evaluate(() => (window as unknown as { introAtStart?: boolean }).introAtStart);
-      return { context, page, played, start };
+      return { context, page, played };
     };
     // Laptop, big monitor (returning visitors on a PC), tablet, phone: it plays on all of them.
     for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1000 }, { width: 1024, height: 1250 }, { width: 390, height: 664 }, { width: 768, height: 1400 }]) {
-      const { context, page, played, start } = await visit(size);
+      const { context, page, played } = await visit(size);
       expect(played, `${size.width}x${size.height}`).toBe(true);
       await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains("no-intro")), { timeout: 3_000 }).toBe(true);
-      expect(Date.now() - start).toBeLessThan(2_600); // 1.7 s on screen, plus the page load
+      // 1.7 s on screen: under 2 seconds.
+      expect(await page.evaluate(() => (window as unknown as { introMs?: number }).introMs)).toBeLessThan(2_000);
       await context.close();
     }
     // A key press ends it at once.
@@ -1472,13 +1480,16 @@ test.describe("Quick check and Full brief", () => {
 
     // Every optional question added: too long for a link, so it says to paste first, and copies first.
     await page.getByRole("button", { name: "Go to Review", exact: true }).click();
-    for (const box of await full.getByRole("checkbox", { name: /Optional/ }).all()) await box.check();
+    // A ticked box is renamed "In the reply", so tick the first optional one until none is left.
+    const optional = full.getByRole("checkbox", { name: /Optional/ });
+    while ((await optional.count()) > 0) await optional.first().check();
     await full.getByRole("button", { name: "See the questions" }).click();
     await expect(page.locator("[data-mail-too-long]")).toBeVisible();
     await expect(page.getByRole("link", { name: /Open in mail app/ })).toHaveCount(0);
     await page.getByRole("button", { name: /Copy email, then open mail app/ }).click();
     await expect(page.getByRole("status").filter({ hasText: "Email copied. Paste it into the new email" })).toBeVisible();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe((await reply.inputValue()).trim());
+    // (Windows' clipboard hands text back with CRLF line breaks.)
+    expect((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, "\n")).toBe((await reply.inputValue()).trim());
   });
 
   test("the removed-question Undo stays through other clicks until dismissed", async ({ page }) => {
