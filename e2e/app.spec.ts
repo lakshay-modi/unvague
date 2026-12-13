@@ -1365,4 +1365,28 @@ test.describe("round 6 fixes", () => {
     await expect(brief).toHaveAttribute("data-done", "true");
     await expect(page.getByText("You skipped the brief.")).toHaveCount(0);
   });
+
+  test("Save as PDF and the calendar download each confirm on screen", async ({ page }) => {
+    await page.route("**/api/analyze", (route) => route.fulfill({ status: 503, json: { error: "no_ai", message: "Read by rules only." } }));
+    await page.addInitScript(() => {
+      window.print = () => {
+        (window as unknown as { printed: number }).printed = ((window as unknown as { printed?: number }).printed ?? 0) + 1;
+      };
+    });
+    await page.goto("/");
+    await page.getByLabel("Client request").fill("Need a website for my gym with class booking by 20 December, budget 25000.");
+    await page.getByRole("button", { name: "Review request" }).click();
+    await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Go to Brief", exact: true }).click();
+    await page.getByRole("button", { name: "Save as PDF" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "choose “Save as PDF” as the printer" })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Print window closed" })).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1);
+
+    await page.getByRole("button", { name: "Go to Plan", exact: true }).click();
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Add to calendar (.ics)" }).click();
+    expect((await download).suggestedFilename()).toBe("unvague-work-plan.ics");
+    await expect(page.getByRole("status").filter({ hasText: "Calendar file downloaded: unvague-work-plan.ics" })).toBeVisible();
+  });
 });
