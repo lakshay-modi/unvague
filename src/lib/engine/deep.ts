@@ -88,14 +88,17 @@ const FEATURES: [string, RegExp][] = [
 export const DEEP_CHECKS: DeepDef[] = [
   {
     id: "goal",
-    label: "Goal and success measure",
-    hint: "what the work should achieve and how success is measured (more bookings, enquiries, sales)",
+    label: "Main goal",
+    hint: "what the work should mainly achieve (more bookings, enquiries, sales)",
     types: ALL,
     find: /\b(?:so that|to get more|more (?:customers|members|clients|bookings|orders|sales|leads|enquiries|footfall)|increase \w+|grow (?:my|our|the)|generate leads|goal is)\b/i,
+    // Plain words a small business can answer: no "success measures" (a bakery doesn't measure a logo).
     ask: ({ thing, type }) =>
       type === "branding"
-        ? "What should people think or feel when they see the logo, and how will you know it works?"
-        : `What should the ${thing} achieve for you, and how will you measure it (for example more bookings, enquiries or sales a month)?`,
+        ? "What should people feel when they see the logo: homely, premium, fun, or something else?"
+        : type === "content"
+          ? "What should the content mainly do: bring in customers, explain your work, or something else?"
+          : `What should the ${thing} mainly get people to do: book, buy, call you or visit?`,
   },
   {
     id: "audience",
@@ -177,13 +180,14 @@ export const DEEP_CHECKS: DeepDef[] = [
   },
   {
     id: "legal",
-    label: "Privacy policy, terms and GST",
-    hint: "privacy policy, terms of use, and GST on invoices",
+    label: "Privacy policy and terms",
+    hint: "privacy policy and terms of use",
     types: WEB,
     find: /\b(?:privacy|terms|gst|gstin|policy|refund policy)\b/i,
     assume: ({ text }) =>
       /\b(?:pay\w*|book\w*|log ?in|sign ?up|forms?|orders?|enquir\w*)\b/i.test(text) ? undefined : "No payments or sign-ups, so a short privacy page is enough.",
-    ask: () => "Do you have a privacy policy and terms of use, and should bills or invoices show your GST number?",
+    // GST on invoices is the freelancer's and accountant's business, not a question for the brief.
+    ask: ({ thing }) => `Do you have a privacy policy and terms for the ${thing}, or should simple ones be added?`,
   },
   // By business: what a site or app for this kind of business needs to show.
   {

@@ -26,7 +26,7 @@ export const CHECKLISTS: Record<ProjectType, Decision[]> = {
     common.budget(),
     common.style("Can you share 2–3 websites whose look you like?"),
     { key: "platform", label: "Domain and hosting", priority: "nice", question: "Do you already have a domain name and hosting, or should we set them up?" },
-    common.done("Who approves the final site, and how many rounds of changes are included?"),
+    common.done("Who will approve the final site?"),
   ],
   mobile_app: [
     { key: "deliverable", label: "Deliverable", priority: "blocker", question: "What exactly should we build: a new app, an update, or a prototype?" },
@@ -59,7 +59,7 @@ export const CHECKLISTS: Record<ProjectType, Decision[]> = {
     common.content("Will you share source material, keywords or brand guidelines?"),
     common.deadline("By what date do you need the content?"),
     common.budget(),
-    common.done("Who approves the final content, and how many rounds of edits are included?"),
+    common.done("Who will approve the final content?"),
   ],
   other: [
     { key: "deliverable", label: "Deliverable", priority: "blocker", question: "What exactly is the final thing you want delivered?" },

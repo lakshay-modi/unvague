@@ -61,7 +61,7 @@ const MISSING_HI: Record<ProjectType, Partial<Record<DecisionKey, string>>> = {
     budget: BUDGET_HI,
     style: "Aisi 2–3 websites share kar sakte hain jinka look aapko pasand hai?",
     platform: "Domain aur hosting pehle se hai, ya hum set up karein?",
-    done: "Final approval kaun dega, aur kitne rounds ke changes included hain?",
+    done: "Final site ka approval kaun dega?",
   },
   mobile_app: {
     deliverable: "Exactly kya banana hai: naya app, update, ya prototype?",
@@ -92,7 +92,7 @@ const MISSING_HI: Record<ProjectType, Partial<Record<DecisionKey, string>>> = {
     content: "Koi source material, keywords ya brand guidelines share karenge?",
     deadline: "Content kis date tak chahiye?",
     budget: BUDGET_HI,
-    done: "Final approval kaun dega, aur kitne rounds ke edits included hain?",
+    done: "Final content ka approval kaun dega?",
   },
   other: {
     deliverable: "Final mein exactly kya deliver karna hai?",
