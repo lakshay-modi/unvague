@@ -106,7 +106,9 @@ function businessOf(text: string, noun?: string): string | undefined {
     const w = forMy[1].toLowerCase().split(" ");
     const stop = /^(?:by|before|within|in|on|at|and|with|budget|asap|the|next|around|about|under|max|rs|inr|days?|weeks?|months?|which|that|where|please|pls|urgently|quickly|soon|jaldi|chahiye|needed|ready|also|too|is|was|will|should|can|i|we|so|due|ke|ki|ka|se|me|mein)$/;
     const first = w[0] && !stop.test(w[0]) && !NOT_A_BUSINESS.test(w[0]) ? w[0] : undefined;
-    const kept = first && w[1] && !stop.test(w[1]) && !NOT_A_BUSINESS.test(w[1]) ? w.join(" ") : first;
+    // "for my bakery Sweet Crumbs": a capitalised word after a plain one is the business's name, not part of its kind.
+    const named = /^\p{Lu}/u.test(forMy[1].split(" ")[1] ?? "") && !/^\p{Lu}/u.test(forMy[1]);
+    const kept = first && w[1] && !named && !stop.test(w[1]) && !NOT_A_BUSINESS.test(w[1]) ? w.join(" ") : first;
     if (kept) return kept;
   }
   if (noun) {
