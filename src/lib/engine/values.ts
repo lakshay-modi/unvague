@@ -62,7 +62,9 @@ export function resolveDeadline(text: string, ref: Date): Deadline | null {
   }
 
   const m = text.match(RELATIVE);
-  if (m) {
+  // "3 posts a week", "twice a month", "every week": how often, not when it is due.
+  const often = m && /\b(?:posts?|reels?|stories|videos?|blogs?|articles?|times|classes|sessions|twice|once|every|per)\s*$/i.test(text.slice(0, m.index ?? 0));
+  if (m && !often) {
     const raw = m[1].toLowerCase();
     const n = Number.isFinite(Number(raw)) ? Number(raw) : NUM[raw] ?? NUM[m[1]];
     const unit = UNITS.find((u) => new RegExp(`^(?:${u.re})$`, "iu").test(m[2]));
@@ -75,7 +77,12 @@ export function resolveDeadline(text: string, ref: Date): Deadline | null {
   }
 
   // Only real date words make a deadline: "Couples" or a lone number never does.
-  const all = chrono.parse(text, day, { forwardDate: true }).filter((p) => realDate(p.text) && (p.start.isCertain("day") || p.start.isCertain("weekday") || p.start.isCertain("month")));
+  const all = chrono.parse(text, day, { forwardDate: true }).filter(
+    (p) =>
+      realDate(p.text) &&
+      (p.start.isCertain("day") || p.start.isCertain("weekday") || p.start.isCertain("month")) &&
+      !/\b(?:posts?|reels?|stories|videos?|blogs?|articles?|times|classes|sessions|twice|once|every|per)\s*$/i.test(text.slice(0, p.index)),
+  );
   // "10 Jan, actually 15 Jan": the client corrected it, so the last date counts.
   const updated = all.length > 1 && new RegExp(`\\b(?:${CORRECTION})\\b`, "i").test(text.slice(all[0].index, all[all.length - 1].index));
   const parsed = updated ? all[all.length - 1] : all[0];
