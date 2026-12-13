@@ -111,6 +111,9 @@ function businessOf(text: string, noun?: string): string | undefined {
     const kept = first && w[1] && !named && !stop.test(w[1]) && !NOT_A_BUSINESS.test(w[1]) ? w.join(" ") : first;
     if (kept) return kept;
   }
+  // "apni bakery ke liye": Hinglish for "for my bakery".
+  const apni = /\b(?:apni|apne|meri|mera|mere|hamari|hamara|humari|humara|hamare)\s+(\p{L}+)\s+(?:ke|ki|ka)\s+liye\b/iu.exec(text);
+  if (apni && !NOT_A_BUSINESS.test(apni[1].toLowerCase())) return apni[1].toLowerCase();
   if (noun) {
     // Only where the sentence starts with it ("Bakery logo, 8000…"), not "feels like a booking app".
     const before = new RegExp(`^[\\s\\-–•*\\d.)]*(?:(?:also|and|plus|then|aur)\\s+)?(?:(?:a|an|my|our|ek)\\s+)?([a-z]+)\\s+${noun.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").exec(text);
@@ -126,6 +129,47 @@ function businessOf(text: string, noun?: string): string | undefined {
 function runsBusiness(text: string): string | undefined {
   const m = /\b(?:runs?|owns?|has|have|started|opened|running)\s+(?:a|an|my|our|her|his|their)?\s*(?:(?:small|new|little|local|tiny|family|home)\s+)?(\p{L}[\p{L}-]*)/iu.exec(text);
   return m && isBusinessNoun(m[1]) && !/^(?:business|company|brand|team|startup)$/i.test(m[1]) ? m[1].toLowerCase() : undefined;
+}
+
+/** Capitalised words that are not a business's own name. */
+const NOT_A_NAME =
+  /^(?:I|I'm|Im|Hi|Hello|Hey|Dear|Thanks|Thank|Please|Also|And|But|So|We|Our|My|Me|The|A|An|This|That|It|Its|Need|Needs|Budget|Rs|INR|Website|Site|App|Logo|Brand|Instagram|Facebook|WhatsApp|Google|YouTube|Android|iOS|Play|Store|India|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|Diwali|Navratri|Holi|Lohri|Eid|Christmas|Dussehra|Pongal|Onam|Ganesh|New|Year|ASAP|UI|UX|SEO|CA|Bhai|Sir|Madam|Ma'am|Regards|Best|Warm|Kind)$/;
+
+/**
+ * The business's own name, when the client writes it: "for Sattva Yoga", "for my bakery Sweet
+ * Crumbs", "I'm Meera from Sattva Yoga", "called Bloom & Co". Used only to name a request.
+ */
+export function brandOf(text: string): string | undefined {
+  const NAME = "(\\p{Lu}[\\p{L}'’&.-]*(?:\\s+(?:&\\s+)?\\p{Lu}[\\p{L}'’&.-]*){0,3})";
+  const patterns = [
+    new RegExp(`\\bfor\\s+(?:my|our|the)\\s+(?:[a-z]+\\s+){1,2}${NAME}`, "u"),
+    new RegExp(`\\b(?:called|named)\\s+${NAME}`, "u"),
+    new RegExp(`\\b(?:from|at|for)\\s+${NAME}`, "u"),
+    new RegExp(`\\b(?:[Ww]e are|[Tt]his is|[Ww]e're)\\s+${NAME}`, "u"),
+  ];
+  for (const re of patterns) {
+    const m = re.exec(text);
+    if (!m) continue;
+    // Drop leading and trailing words that aren't part of a name ("Sattva Yoga Diwali" → "Sattva Yoga").
+    const words = m[1].split(/\s+/);
+    while (words.length && NOT_A_NAME.test(words[0].replace(/[.'’]$/, ""))) words.shift();
+    while (words.length && NOT_A_NAME.test(words[words.length - 1].replace(/[.'’,]$/, ""))) words.pop();
+    const name = words.join(" ").replace(/[.,’']+$/, "");
+    if (name.length >= 3 && !/^\p{Lu}+$/u.test(name.replace(/\s/g, "")) ) return name;
+  }
+  return undefined;
+}
+
+/** A short title for a request: the job and who it's for ("Website for Sattva Yoga"), else its first words. */
+export function titleOf(sources: SourceDoc[]): string {
+  const part = splitRequests(sources)[0];
+  if (part && part.type !== "other") return part.label;
+  const first = sources.find((s) => s.text.trim())?.text.trim().replace(/\s+/g, " ");
+  if (!first) return "Untitled request";
+  if (part && part.label !== "Request") return part.label;
+  if (first.length <= 48) return first;
+  const cut = first.slice(0, 48);
+  return `${cut.slice(0, cut.lastIndexOf(" ") > 20 ? cut.lastIndexOf(" ") : 48)}…`;
 }
 
 function budgetOf(text: string): string | undefined {
@@ -212,7 +256,8 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
     const noun = g.deliverable && g.type !== "content" ? g.deliverable.charAt(0).toUpperCase() + g.deliverable.slice(1) : kind;
     const excerpt = joinPieces(g.pieces, sources);
     const business = g.business ?? runsBusiness(excerpt);
-    const label = business ? `${noun} for the ${business}` : noun;
+    const brand = brandOf(excerpt);
+    const label = brand ? `${noun} for ${brand}` : business ? `${noun} for the ${business}` : noun;
     return {
       id: `r${k + 1}`,
       label,

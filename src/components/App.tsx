@@ -47,12 +47,6 @@ const flat = (t: string) => t.toLowerCase().replace(/\s+/g, " ").trim();
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
-function titleFor(sources: SourceDoc[]): string {
-  const first = sources.find((s) => s.text.trim());
-  if (!first) return "Untitled request";
-  const t = first.text.trim().replace(/\s+/g, " ");
-  return t.length > 60 ? `${t.slice(0, 57)}…` : t;
-}
 
 const AI_TIMEOUT_MS = 25_000;
 
@@ -285,7 +279,7 @@ export default function App() {
    * the plan settings and the client's name are kept.
    */
   const readAndSave = useCallback(async (sources: SourceDoc[], replace?: Draft, name?: string): Promise<Draft> => {
-    const [{ buildAnalysis }, { buildBrief }, { maskText }] = await loadEngine();
+    const [{ buildAnalysis }, { buildBrief }, { maskText }, { titleOf }] = await loadEngine();
     let maskMap: Record<string, string> = {};
     const masked = sources.map((s) => {
       const m = maskText(s.text, maskMap);
@@ -322,7 +316,7 @@ export default function App() {
     const now = Date.now();
     // A request split out of a longer message is named for what it is ("Logo for the bakery"), not
     // by its first words ("Also, separately, my sister runs…"); no two drafts share a title.
-    const title = distinctTitle(name ?? titleFor(sources), await listDrafts(), replace?.id);
+    const title = distinctTitle(name ?? titleOf(sources), await listDrafts(), replace?.id);
     const fresh = { title, createdAt: now, updatedAt: now, sources, analysis, brief: buildBrief(analysis), questions: analysis.questions };
     // Replacing an earlier review (the user said so): same draft, new brief, questions and plan.
     const d: Draft = replace
