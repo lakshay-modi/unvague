@@ -27,7 +27,7 @@ const NAMES = FESTIVALS.map((f) => f.pattern).join("|");
 /** "actually", "I mean", "sorry": the client correcting what they just said. */
 export const CORRECTION = "actually|i mean|sorry|no wait|correction|rather|or rather|make (?:it|that)|matlab|nahi nahi";
 export const FESTIVAL_DEADLINE = new RegExp(
-  `(?<![\\p{L}\\p{M}\\p{N}])(?:(?:before|by|till|until|in time for|for)\\s+(?:${NAMES})|(?:${NAMES})\\s+(?:se\\s+pehle|se\\s+pahle|ke\\s+pehle|ke\\s+pahle|tak|se\\s+pehele|से\\s+पहले|से\\s+पेहले|के\\s+पहले|तक))(?:,?\\s*(?:${CORRECTION}),?\\s*(?:(?:before|by)\\s+)?(?:${NAMES}))?(?![\\p{L}\\p{M}\\p{N}])`,
+  `(?<![\\p{L}\\p{M}\\p{N}])(?:(?:before|by|till|until|in time for|for)\\s+(?:${NAMES})|(?:${NAMES})\\s+(?:se\\s+pehle|se\\s+pahle|ke\\s+pehle|ke\\s+pahle|tak|se\\s+pehele|से\\s+पहले|से\\s+पेहले|के\\s+पहले|तक))(?:,?\\s*(?:(?:${CORRECTION}),?\\s*)+(?:(?:before|by)\\s+)?(?:${NAMES}))?(?![\\p{L}\\p{M}\\p{N}])`,
   "iu",
 );
 
