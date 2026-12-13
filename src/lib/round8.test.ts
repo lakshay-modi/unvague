@@ -336,3 +336,16 @@ describe("plans that fit the request", async () => {
     expect(canPlan(read("Website for my bakery Sweet Crumbs with a menu page and online orders. Budget 25000, by 20 January. We will give photos.").clarity)).toBe(true);
   });
 });
+
+describe("Go deeper lists only what is new", async () => {
+  const { newChecksFor, deepChecksFor } = await import("./engine/deep");
+  it("a check the client already answered (colours, timings) is not listed again", () => {
+    const sources = [{ id: "typed", name: "t", kind: "text" as const, text: "Website for my gym Iron Den. Morning and evening batches, timings 6 to 10. Colours black and red." }];
+    const all = deepChecksFor("website", sources).map((d) => d.id);
+    const fresh = newChecksFor({ projectType: "website" }, sources).map((d) => d.id);
+    expect(all).toEqual(expect.arrayContaining(["brand-colours", "gym-timings"]));
+    expect(fresh).not.toContain("brand-colours");
+    expect(fresh).not.toContain("gym-timings");
+    expect(fresh.length).toBeGreaterThan(0);
+  });
+});
