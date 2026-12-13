@@ -1411,9 +1411,19 @@ test.describe("Quick check and Full brief", () => {
     // The Quick check's points are exactly as they were.
     expect(await page.locator("[id^=item-]").evaluateAll((els) => els.map((e) => e.textContent))).toEqual(before);
 
+    // The named feature is found; only the 4 most important asks are in the reply, one tick adds another.
+    await expect(full.locator('[data-check="features-list"]')).toContainText("Found in the message");
+    await expect(full.getByRole("checkbox", { name: "In the reply" })).toHaveCount(4);
+    await full.locator('[data-check="logo"]').getByRole("checkbox").check();
+    await expect(full.getByRole("checkbox", { name: "In the reply" })).toHaveCount(5);
+    await full.locator('[data-check="logo"]').getByRole("checkbox").uncheck();
+
     await full.getByRole("button", { name: "See the questions" }).click();
-    await expect(page.getByText("Full brief · extra check").first()).toBeVisible();
-    await expect(page.locator("#reply-text")).toHaveValue(/class timings/);
+    await expect(page.getByText("Full brief · extra check")).toHaveCount(4);
+    const reply = page.locator("#reply-text");
+    await expect(reply).toHaveValue(/class timings/);
+    expect(((await reply.inputValue()).match(/pay/gi) ?? []).length).toBe(1);
+    await expect(reply).not.toHaveValue(/GST|rounds of changes|measure/);
   });
 
   test("a logo's Full brief has no hosting or legal checks, and finds the client's colours", async ({ page }) => {
@@ -1422,8 +1432,10 @@ test.describe("Quick check and Full brief", () => {
     await page.getByRole("button", { name: "Go deeper" }).click();
     const full = page.locator("[data-full-brief]");
     await expect(full).toBeVisible({ timeout: 15_000 });
-    expect(await full.locator("[data-check]").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.check))).toEqual(["goal", "audience", "brand-style"]);
-    await expect(full.locator('[data-check="brand-style"]')).toContainText("Found in the message");
+    expect(await full.locator("[data-check]").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.check))).toEqual(["goal", "audience", "brand-colours", "brand-fonts"]);
+    await expect(full.locator('[data-check="brand-colours"]')).toContainText("Found in the message");
+    await expect(full.locator('[data-check="brand-fonts"]')).toContainText("Ask the client");
+    await expect(full).not.toContainText(/measure/i);
     await expect(full).not.toContainText(/hosting|privacy|GST/i);
   });
 });
