@@ -30,6 +30,8 @@ interface Piece {
 }
 
 interface Group {
+  /** Who sent it (their name or business), when the file says. */
+  sender?: string;
   type?: ProjectType;
   business?: string;
   deliverable?: string;
@@ -97,7 +99,7 @@ function typeOf(text: string): { type: ProjectType; noun: string } | undefined {
 
 /** Words after "for my" that name people or occasions, not a business: never a reason to split. */
 const NOT_A_BUSINESS =
-  /^(?:customers?|clients?|users?|people|family|friends?|kids|children|students|team|staff|members|visitors|audience|followers|business|company|brand|work|project|me|us|it|this|that|launch|event|sale|offer|marketing|ads|diwali|festival|website|site|app|logo|home|phone|mobile|desktop)$/;
+  /^(?:late|delay(?:ed)?|reply|response|trouble|confusion|inconvenience|wait(?:ing)?|now|today|tomorrow|example|instance|sure|real|free|sale|customers?|clients?|users?|people|family|friends?|kids|children|students|team|staff|members|visitors|audience|followers|business|company|brand|work|project|me|us|it|this|that|launch|event|sale|offer|marketing|ads|diwali|festival|website|site|app|logo|home|phone|mobile|desktop)$/;
 
 /** "for my gym" → "gym"; "bakery logo" → "bakery". */
 function businessOf(text: string, noun?: string): string | undefined {
@@ -142,10 +144,12 @@ const NOT_A_NAME =
 export function brandOf(text: string): string | undefined {
   const NAME = "(\\p{Lu}[\\p{L}'’&.-]*(?:\\s+(?:&\\s+)?\\p{Lu}[\\p{L}'’&.-]*){0,3})";
   const patterns = [
+    // "a small florist shop Petal Story", "our studio Sattva Yoga"
+    new RegExp(`\\b(?:shop|store|studio|salon|caf[eé]|bakery|boutique|clinic|firm|company|business|brand|restaurant|gym|academy|agency)\\s+(?:called\\s+|named\\s+)?${NAME}`, "u"),
     new RegExp(`\\bfor\\s+(?:my|our|the)\\s+(?:[a-z]+\\s+){1,2}${NAME}`, "u"),
     new RegExp(`\\b(?:called|named)\\s+${NAME}`, "u"),
     new RegExp(`\\b(?:from|at|for)\\s+${NAME}`, "u"),
-    new RegExp(`\\b(?:[Ww]e are|[Tt]his is|[Ww]e're)\\s+${NAME}`, "u"),
+    new RegExp(`\\b(?:[Ww]e are|[Ww]e're)\\s+${NAME}`, "u"),
     new RegExp(`\\b(?:run|runs|own|owns|manage|manages)\\s+${NAME}`, "u"),
   ];
   for (const re of patterns) {
@@ -159,6 +163,20 @@ export function brandOf(text: string): string | undefined {
     if (name.length >= 3 && !/^\p{Lu}+$/u.test(name.replace(/\s/g, "")) ) return name;
   }
   return undefined;
+}
+
+/**
+ * Who a file or message is from: "I'm Meera", "From: Neha", a sign-off name, or the business it
+ * speaks for. Two files from different senders are two requests, whatever they ask for.
+ */
+export function senderOf(text: string): string | undefined {
+  const from = /^\s*from\s*:\s*([^\n<]+)/im.exec(text);
+  if (from) return from[1].trim().toLowerCase();
+  const said = /\b(?:I'm|I’m|I am|this is|my name is|mera naam)\s+(\p{Lu}[\p{Ll}]+)/u.exec(text);
+  if (said && !NOT_A_NAME.test(said[1])) return said[1].toLowerCase();
+  const sign = /(?:^|\n)\s*(?:regards|best regards|warm regards|kind regards|thanks|thank you|cheers|sincerely|dhanyavaad)[,.!]?\s*\n\s*(?:[-–]\s*)?(\p{Lu}[\p{Ll}]+)/iu.exec(text);
+  if (sign && !NOT_A_NAME.test(sign[1])) return sign[1].toLowerCase();
+  return brandOf(text)?.toLowerCase();
 }
 
 /** A short title for a request: the job and who it's for ("Website for Sattva Yoga"), else its first words. */
@@ -199,6 +217,7 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
   const groups: Group[] = [];
   for (const doc of sources) {
     let startedHere = false;
+    const sender = sources.length > 1 ? senderOf(doc.text) : undefined;
     for (const p of sentences(doc)) {
       const t = typeOf(p.text);
       // "my sister runs a small bakery and needs a logo": a business someone runs, beside a job.
@@ -215,12 +234,15 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
       const apart = otherKind && SEPARATE.test(p.text);
       const differs =
         !!g && !!t && (otherBusiness || apart || (otherKind && !!(budget || deadline) && !!(g.budget || g.deadline)));
-      // A new file starts a new request when it names a job of its own.
-      const newFile = !!g && !startedHere && !!t && (otherBusiness || (otherKind && !!(budget || deadline || business)));
+      // A new file starts a new request when it names a job of its own, or comes from someone else
+      // (Meera's yoga studio PDF and Neha's florist screenshot are two clients, never one brief).
+      const otherSender = !!g && !startedHere && !!sender && !!g.sender && sender !== g.sender;
+      const newFile = !!g && !startedHere && (otherSender || (!!t && (otherBusiness || (otherKind && !!(budget || deadline || business)))));
       if (!g || differs || newFile) {
-        groups.push({ type: t?.type, business, deliverable: t?.noun, budget, deadline, pieces: [p] });
+        groups.push({ sender, type: t?.type, business, deliverable: t?.noun, budget, deadline, pieces: [p] });
       } else {
         g.pieces.push(p);
+        g.sender ??= sender;
         g.type ??= t?.type;
         g.business ??= business;
         g.deliverable ??= t?.noun;
@@ -233,10 +255,11 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
   // Groups that name no job of their own ("Thanks!") belong to the one before them.
   const real: Group[] = [];
   for (const g of groups) {
-    if (real.length && !g.type && !g.business) real[real.length - 1].pieces.push(...g.pieces);
+    const prev = real[real.length - 1];
+    if (prev && !g.type && !g.business && !(g.sender && prev.sender && g.sender !== prev.sender)) prev.pieces.push(...g.pieces);
     else real.push(g);
   }
-  if (real.length > 1 && !real[0].type && !real[0].business) {
+  if (real.length > 1 && !real[0].type && !real[0].business && !(real[0].sender && real[1].sender && real[0].sender !== real[1].sender)) {
     real[1].pieces.unshift(...real[0].pieces);
     real.shift();
   }
