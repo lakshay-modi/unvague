@@ -146,6 +146,7 @@ export function brandOf(text: string): string | undefined {
     new RegExp(`\\b(?:called|named)\\s+${NAME}`, "u"),
     new RegExp(`\\b(?:from|at|for)\\s+${NAME}`, "u"),
     new RegExp(`\\b(?:[Ww]e are|[Tt]his is|[Ww]e're)\\s+${NAME}`, "u"),
+    new RegExp(`\\b(?:run|runs|own|owns|manage|manages)\\s+${NAME}`, "u"),
   ];
   for (const re of patterns) {
     const m = re.exec(text);
