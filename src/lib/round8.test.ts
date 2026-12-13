@@ -349,3 +349,16 @@ describe("Go deeper lists only what is new", async () => {
     expect(fresh.length).toBeGreaterThan(0);
   });
 });
+
+describe("Hinglish all the way through", async () => {
+  const { askIn } = await import("./phrasing");
+  const { DEEP_CHECKS } = await import("./engine/deep");
+  it("every Go deeper question has a Hinglish version, with no English sentence left", () => {
+    for (const def of DEEP_CHECKS) {
+      const en = def.ask({ type: "website", text: "", thing: "site", business: undefined } as never);
+      const hi = askIn({ id: `deep_${def.id}`, n: 9, text: en, original: en, priority: "nice", from: "Full brief", decisionKey: "other", point: `deep:${def.id}` }, "hinglish", "website");
+      expect(hi, def.id).not.toBe(en);
+      expect(hi, def.id).toMatch(/\b(?:kya|hai|hain|chahiye|karenge|karein|kaun|kitni|kitne|kaise|mein|ke|ki|dikhane|par|dekhenge|aur)\b/);
+    }
+  });
+});
