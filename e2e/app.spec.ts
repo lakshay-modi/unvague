@@ -1211,4 +1211,47 @@ test.describe("round 5 fixes", () => {
     expect(await tab.evaluate(() => (window as unknown as { introAtStart?: boolean }).introAtStart)).toBe(false);
     await first.context.close();
   });
+
+  test("the browser's bar colour follows the theme, and step changes never show a dark band", async ({ page }) => {
+    await page.route("**/api/analyze", (route) => route.fulfill({ status: 503, json: { error: "no_ai", message: "Read by rules only." } }));
+    const bar = () => page.evaluate(() => [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map((m) => m.content));
+    await page.goto("/");
+    expect(await bar()).toEqual(["#0e0f12"]);
+    await page.getByRole("button", { name: "Switch to light theme" }).click();
+    expect(await bar()).toEqual(["#f5f5f2"]);
+    // Set before first paint on the next load too.
+    await page.reload();
+    expect(await bar()).toEqual(["#f5f5f2"]);
+
+    // In the light theme, nothing dark spans the bottom of the screen while the steps change.
+    await page.getByLabel("Client request").fill("Need a website for my gym with booking and payments, clean and modern, budget 40000, by 30 December.");
+    await page.getByRole("button", { name: "Review request" }).click();
+    await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+    await page.evaluate(() => {
+      const w = window as unknown as { darkBottom: number };
+      w.darkBottom = 0;
+      const check = () => {
+        // What is painted along the bottom edge, from the very left to the very right: cards keep a
+        // margin from the screen's sides, so only a band could be dark at both edges.
+        const y = innerHeight - 2;
+        const spans = [1, innerWidth / 2, innerWidth - 2].map((x) => {
+          let el = document.elementFromPoint(x, y) as HTMLElement | null;
+          while (el && getComputedStyle(el).backgroundColor.replace(/\s/g, "").match(/rgba\(\d+,\d+,\d+,0\)|transparent/)) el = el.parentElement;
+          const [r, g, b] = (el ? getComputedStyle(el).backgroundColor : getComputedStyle(document.documentElement).backgroundColor).match(/\d+/g)!.map(Number);
+          return r + g + b < 150;
+        });
+        if (spans.every(Boolean)) w.darkBottom++;
+        requestAnimationFrame(check);
+      };
+      requestAnimationFrame(check);
+    });
+    for (const step of ["Brief", "Questions", "Plan", "Review"]) {
+      const go = page.getByRole("button", { name: `Go to ${step}`, exact: true });
+      await go.scrollIntoViewIfNeeded();
+      await go.click();
+      await expect(go).toHaveAttribute("aria-current", "step");
+      await page.waitForTimeout(700);
+    }
+    expect(await page.evaluate(() => (window as unknown as { darkBottom: number }).darkBottom)).toBe(0);
+  });
 });
