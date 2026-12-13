@@ -276,6 +276,7 @@ export function ReviewView({
               seen={seen}
               onViewPlan={viewPlan}
               extra={<FullBrief draft={draft} onChange={onChange} onQuestions={() => setTab("questions")} />}
+              toSend={questions.length}
             />
           </div>
         )}
@@ -520,9 +521,12 @@ function ReviewTab({
   seen,
   onViewPlan,
   extra,
+  toSend,
 }: {
   /** Shown after the points, before the next step: the Quick check's Go deeper. */
   extra?: React.ReactNode;
+  /** The questions the reply will hold, Go deeper's included: the bar counts these. */
+  toSend?: number;
   onViewPlan?: () => void;
   analysis: Analysis;
   points: Point[];
@@ -657,8 +661,8 @@ function ReviewTab({
           onGo={onGoStep}
           step={0}
           title={
-            open > 0
-              ? `${open} ${open === 1 ? "point" : "points"} still open, ${open === 1 ? "one question" : `${open} questions`} to send`
+            open > 0 || (toSend ?? 0) > 0
+              ? `${open} ${open === 1 ? "point" : "points"} still open, ${(toSend ?? open) === 1 ? "one question" : `${toSend ?? open} questions`} to send`
               : "Everything checks out"
           }
           body="Next, turn the confirmed points into a brief you can edit, print or share."
