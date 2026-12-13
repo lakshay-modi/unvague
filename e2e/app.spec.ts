@@ -1558,4 +1558,48 @@ test.describe("Quick check and Full brief", () => {
     const pdf = await page.pdf({ format: "A4", printBackground: true, preferCSSPageSize: true });
     expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
   });
+
+  test("the AI reply greets by name, restates the goal, puts blockers first, highlights changes, and a rewrite asks for a new version", async ({ page }) => {
+    const bodies: { tone: string; variant: number; avoid: string; goal: string; plan: { blocker: boolean; fallback?: string }[] }[] = [];
+    await page.route("**/api/reply", (route) => {
+      const b = route.request().postDataJSON();
+      bodies.push(b);
+      const v = bodies.length;
+      route.fulfill({
+        json: {
+          reply: {
+            subject: "",
+            goalLine: v === 1 ? "You'd like a website for Kabir Weddings with online booking." : "So the plan is a website for Kabir Weddings where couples can book online.",
+            opening: v === 1 ? "A few things first." : "Just a couple of points to settle.",
+            questions: b.questions.map((q: string) => (v === 1 ? `Quick one: ${q}` : `${q} (whenever you can)`)),
+            defaults: b.plan.map((p: { fallback?: string }) => p.fallback ?? ""),
+            answers: b.clientAsks.map(() => "Yes, I'll send a quotation along with the final brief."),
+            nextStep: v === 1 ? "Once you reply, I'll send the final brief." : "As soon as I hear back, the final brief comes your way.",
+          },
+        },
+      });
+    });
+    await review(page, "Hi, I'm Kabir. I run Kabir Weddings, a photography studio. Need a website with couple galleries and online booking. Budget 40,000, needed by 20 January. Can you send a quotation?");
+    await page.getByRole("button", { name: "Go to Questions", exact: true }).click();
+    await page.getByRole("button", { name: "Write it with AI" }).click();
+    await expect(page.getByText("Written by AI, checked by code")).toBeVisible();
+    const view = page.locator("[data-reply-changes]");
+    await expect(view).toContainText("Hi Kabir!");
+    await expect(view).toContainText("You'd like a website for Kabir Weddings");
+    await expect(view).toContainText(/Before I can start, I need th(is|ese) answers?:/);
+    await expect(view).toContainText("You asked: “Can you send a quotation?”");
+    expect(await view.locator("[data-changed]").count()).toBeGreaterThan(4);
+    expect(bodies[0].goal).toBe("Website for Kabir Weddings");
+    expect(bodies[0].plan.some((p) => p.blocker)).toBe(true);
+    // A rewrite sends the last version to move away from, and the text changes.
+    const first = await page.locator("#reply-text").inputValue();
+    await page.getByRole("button", { name: "Write it again" }).click();
+    await expect(view).toContainText("So the plan is");
+    expect(bodies[1].variant).toBe(1);
+    expect(bodies[1].avoid).toContain("You'd like a website for Kabir Weddings");
+    expect(await page.locator("#reply-text").inputValue()).not.toBe(first);
+    // Tone: Formal changes the greeting (the AI version is then out of date, so the template shows).
+    await page.getByRole("radio", { name: "Formal" }).click();
+    await expect(page.locator("#reply-text")).toHaveValue(/^Hello Kabir,|^Dear Kabir,/);
+  });
 });
