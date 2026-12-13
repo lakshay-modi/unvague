@@ -124,7 +124,43 @@ const VARIANT_HI: Record<string, string> = {
   "Will you share the current site, its text or brand files?": "Kya aap abhi ki site, uska text ya brand files share karenge?",
 };
 
+const THING_HI: Record<ProjectType, string> = { website: "site", mobile_app: "app", branding: "logo", content: "content", other: "kaam" };
+
+/** Go deeper's questions in natural Hinglish, by check id, so a Hinglish reply never switches to English halfway. */
+const DEEP_HI: Record<string, (thing: string, type: ProjectType, en: string) => string> = {
+  goal: (t, type) =>
+    type === "branding"
+      ? "Logo dekh kar logon ko kaisa feel hona chahiye: homely, premium, fun, ya kuch aur?"
+      : type === "content"
+        ? "Content ka main kaam kya hai: customers laana, aapka kaam samjhana, ya kuch aur?"
+        : `${t} par aane wale log mainly kya karein: book karein, kharidein, call karein ya visit karein?`,
+  audience: (t, type) => (type === "branding" ? "Aapke main customers kaun hain, logo kinhe pasand aana chahiye?" : `${t} mainly kiske liye hai: naye customers, regular customers, ya koi aur?`),
+  devices: (t) => `Log ${t} zyada phone par dekhenge, computer par, ya dono par?`,
+  "features-list": (t, _type, en) => `${t} mein inme se kya kya chahiye: ${en.split(": ").slice(1).join(": ").replace(/\?$/, "").replace(/, or |, and | or /g, ", ")}?`,
+  logo: (t) => `Kya aapke paas pehle se logo hai jo ${t} par use karna hai?`,
+  "brand-colours": (_t, type) => (type === "branding" ? "Logo mein koi colours chahiye, ya koi colours avoid karne hain?" : "Kya aapke brand colours hain jo design mein use karne hain?"),
+  "brand-fonts": (_t, type) => (type === "branding" ? "Naam ke liye kaisa lettering style pasand hai: classic, handwritten ya modern?" : "Kya aapke brand fonts hain jo design mein use karne hain?"),
+  languages: (t) => `${t} sirf English mein chahiye, ya Hindi ya kisi aur language mein bhi?`,
+  integrations: (t) => `Kya ${t} par Google Maps, Instagram ya email sign-up ka link chahiye?`,
+  maintenance: (t) => `Launch ke baad ${t} ko update kaun karega, aur kya aapko monthly maintenance plan chahiye?`,
+  legal: (t) => `Kya ${t} ke liye aapke paas privacy policy aur terms hain, ya simple wale hum add kar dein?`,
+  "gym-timings": (t) => `Kya ${t} par class timings dikhani hain, aur unhe update kaun karega?`,
+  "gym-plans": (_t, _type, en) => (/pay online/.test(en) ? "Site par kaun se membership plans aur prices dikhane hain, aur kya members join karte waqt online pay karenge?" : "Site par kaun se membership plans aur prices dikhane hain?"),
+  "food-menu": () => "Kya aap prices ke saath menu share kar sakte hain, aur woh kitni baar badalta hai?",
+  "food-orders": () => "Kya customers delivery ya pickup ke liye online order karenge, aur aap kin areas mein deliver karte hain?",
+  "service-list": () => "Kya aap services ki list prices ke saath share kar sakte hain?",
+  courses: () => "Kaun se courses, fees aur batch timings dikhane hain, aur students enquiry ya admission kaise karenge?",
+  rooms: () => "Kaun se room types aur rates dikhane hain, aur kya guests direct book karenge?",
+  listings: () => "Lagbhag kitni properties list hongi, aur unhe add aur update kaun karega?",
+  catalogue: () => "Lagbhag kitne products online bechne hain, aur aap kahan ship karte hain, kitne charge par?",
+};
+
 function hinglishAsk(q: Question, type: ProjectType): string {
+  const deep = q.point?.startsWith("deep:") ? DEEP_HI[q.point.slice(5)] : undefined;
+  if (deep) {
+    const out = deep(THING_HI[type], type, (q.original ?? q.text).trim());
+    return out.charAt(0).toUpperCase() + out.slice(1);
+  }
   if (q.kind === "missing" && VARIANT_HI[(q.original ?? q.text).trim()]) return VARIANT_HI[(q.original ?? q.text).trim()];
   const [a, b] = q.quotes ?? [];
   // Every word the client used for this point: “nice” aur “clean and fresh”.
@@ -208,6 +244,7 @@ function englishAsk(q: Question, type: ProjectType): string {
 /** The question as it goes to the client, in the reply's language. */
 export function askIn(q: Question, lang: Lang, type: ProjectType): string {
   const edited = q.original !== undefined && q.text.trim() !== q.original.trim();
-  if (edited || !q.kind) return q.text.trim();
+  if (edited) return q.text.trim();
+  if (!q.kind) return lang === "hinglish" && q.point?.startsWith("deep:") ? hinglishAsk(q, type) : q.text.trim();
   return lang === "hinglish" ? hinglishAsk(q, type) : englishAsk(q, type);
 }
