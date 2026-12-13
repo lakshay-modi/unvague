@@ -78,11 +78,11 @@ const MISSING_HI: Record<ProjectType, Partial<Record<DecisionKey, string>>> = {
     deliverable: "Kya kya chahiye: sirf logo, ya colours, fonts, business cards ya social media kit bhi?",
     scope: "Brand kahan use hoga: website, print, packaging, social media?",
     style: "Aapko kaun se logos ya brands pasand hain, aur kaun se nahi?",
-    content: "Koi existing logo, brand name ya tagline hai jisse hum shuru karein?",
+    content: "Logo par kaun sa naam, aur tagline ho to woh bhi, exactly kaise likha jaye?",
     deadline: "Final files kis date tak chahiye?",
     budget: BUDGET_HI,
     platform: "Kaun se file formats chahiye? Jaise SVG, PNG aur PDF?",
-    done: "Kitne concepts aur kitne rounds ke changes included hain, aur approve kaun karega?",
+    done: "Design ka final approval kaun dega?",
   },
   content: {
     deliverable: "Exactly kya likhna hai: blog posts, website copy, social posts ya kuch aur?",

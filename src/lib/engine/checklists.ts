@@ -43,11 +43,13 @@ export const CHECKLISTS: Record<ProjectType, Decision[]> = {
     { key: "deliverable", label: "Deliverables", priority: "blocker", question: "Which items do you need: a logo only, or also colours, fonts, business cards or social media kits?" },
     { key: "scope", label: "Where it will be used", priority: "important", question: "Where will the brand be used: website, print, packaging, social media?" },
     common.style("Can you share examples of brands or logos you like, and any you dislike?"),
-    common.content("Do you have an existing logo, brand name and tagline we should work from?"),
+    // A logo client usually wants a new logo, so this asks for the words it shows, not an "existing logo".
+    common.content("What name, and tagline if any, should the logo show, exactly as written?"),
     common.deadline("By what date do you need the final files?"),
     common.budget(),
     { key: "platform", label: "File formats", priority: "nice", question: "Which file formats do you need, for example SVG, PNG and PDF?" },
-    common.done("How many concepts and rounds of changes are included, and who approves?"),
+    // How many concepts and rounds are included is the freelancer's offer, not the client's to answer.
+    common.done("Who will give the final approval on the design?"),
   ],
   content: [
     { key: "deliverable", label: "Deliverable", priority: "blocker", question: "What exactly should we write: blog posts, website copy, social posts or something else?" },
