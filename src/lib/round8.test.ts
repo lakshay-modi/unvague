@@ -48,3 +48,15 @@ describe("voice notes never show demo text", () => {
     expect(faithfulRomanisation(hi, "Mujhe apni बेकरी ke liye ek logo chahiye, 10 din mein. Budget 8000 rupaye hai.")).toBe(false);
   });
 });
+
+describe("short titles from the job and the business", () => {
+  it("names the job and who it's for, from typed, Hinglish and email wording", async () => {
+    const { titleOf } = await import("./engine/requests");
+    const t = (text: string) => titleOf([{ id: "typed", name: "t", kind: "text", text }]);
+    expect(t("Hi, I'm Meera from Sattva Yoga. We need a website for our studio with class booking. Budget 35,000.")).toBe("Website for Sattva Yoga");
+    expect(t("Mujhe apni bakery ke liye ek logo chahiye, das din mein. Budget aath hazaar rupaye hai.")).toBe("Logo for the bakery");
+    expect(t("Dear Sir, We are Mehta & Associates, a CA firm. We require a one-page landing page.")).toBe("Landing page for Mehta & Associates");
+    // Never the whole message.
+    expect(t("can u make something nice for my business, something that really works for us and looks good").length).toBeLessThanOrEqual(49);
+  });
+});

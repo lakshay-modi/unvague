@@ -15,7 +15,7 @@ describe("split cards", () => {
   });
 
   it("don't take the business's name as part of its kind", () => {
-    expect(splitRequests(src(MIXED), ref).map((p) => p.label)).toEqual(["Website for the gym", "Logo for the bakery"]);
+    expect(splitRequests(src(MIXED), ref).map((p) => p.label)).toEqual(["Website for the gym", "Logo for Sweet Crumbs"]);
   });
 });
 
