@@ -1610,3 +1610,25 @@ test.describe("Quick check and Full brief", () => {
     await expect(page.locator("#reply-text")).toHaveValue(/^Hello Kabir,|^Dear Kabir,/);
   });
 });
+
+test("a request too unclear to plan gets no plan, only what is needed first; a design-only one gets design phases", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Client request").fill("can u make something nice for my business");
+  await page.getByRole("button", { name: "Review request" }).click();
+  await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Go to Plan", exact: true }).click();
+  const gate = page.locator("[data-plan-gate]");
+  await expect(gate.getByText("Need these first:")).toBeVisible();
+  expect(await gate.locator("li").count()).toBeGreaterThan(0);
+  await expect(page.getByText(/^Build:/)).toHaveCount(0);
+
+  await page.goto("/");
+  await page.getByLabel("Client request").fill("Redesign of our fitness app FitPro, only UI/UX design in Figma, no development. Budget 60000, by 15 February. Screens: login, home, workouts, profile.");
+  await page.getByRole("button", { name: "Review request" }).click();
+  await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Go to Plan", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Work plan" })).toBeVisible();
+  await expect(page.getByText("Wireframes").first()).toBeVisible();
+  await expect(page.getByText("Design handoff").first()).toBeVisible();
+  await expect(page.getByText(/^Build:|Store release/)).toHaveCount(0);
+});
