@@ -1317,4 +1317,18 @@ test.describe("round 6 fixes", () => {
     await expect(drafts.getByText(/^Website for the gym/)).toHaveCount(1);
     await expect(drafts.getByText(/^Logo for the bakery/)).toHaveCount(1);
   });
+
+  test("removing a question keeps the others' numbers, as in the review", async ({ page }) => {
+    await page.route("**/api/analyze", (route) => route.fulfill({ status: 503, json: { error: "no_ai", message: "Read by rules only." } }));
+    await page.goto("/");
+    await page.getByLabel("Client request").fill("Hi, I need a website for my gym by 20 December. Budget Rs.25,000. Need membership booking online.");
+    await page.getByRole("button", { name: "Review request" }).click();
+    await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Go to Questions", exact: true }).click();
+    const labels = () => page.locator("textarea[id^=q-]").evaluateAll((els) => els.map((e) => document.querySelector(`label[for="${e.id}"]`)!.textContent!.trim()));
+    const before = await labels();
+    expect(before.length).toBeGreaterThan(2);
+    await page.getByRole("button", { name: "Remove question 2", exact: true }).click();
+    await expect.poll(labels).toEqual(before.filter((l) => l !== "Question 2"));
+  });
 });
