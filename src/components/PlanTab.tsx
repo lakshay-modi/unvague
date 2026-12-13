@@ -30,7 +30,9 @@ export function PlanTab({
   onAsk,
   copy,
   copied,
+  notify,
 }: {
+  notify?: (message: string, ms?: number) => void;
   draft: Draft;
   onPlan: (s: PlanSettings) => void;
   onAsk: () => void;
@@ -88,6 +90,7 @@ export function PlanTab({
     a.download = "unvague-work-plan.ics";
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    notify?.("Calendar file downloaded: unvague-work-plan.ics. Open it to add the phases to your calendar.", 5000);
   };
 
   return (

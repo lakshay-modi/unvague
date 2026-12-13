@@ -104,15 +104,14 @@ export function ReviewView({
   const open = counts.open;
 
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const copy = async (text: string, label: string) => {
-    setToast(
-      (await copyText(text))
-        ? label
-        : "Couldn’t reach the clipboard. Select the text and press Ctrl+C.",
-    );
+  /** A short message at the bottom of the screen, so every action says what it did. */
+  const notify = (message: string, ms = 2200) => {
+    setToast(message);
     if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), 2200);
+    toastTimer.current = setTimeout(() => setToast(null), ms);
   };
+  const copy = async (text: string, label: string) =>
+    notify((await copyText(text)) ? label : "Couldn’t reach the clipboard. Select the text and press Ctrl+C.");
   // A toast belongs to the step it came from: moving to another step clears it.
   const [toastTab, setToastTab] = useState(tab);
   if (toastTab !== tab) {
@@ -283,6 +282,7 @@ export function ReviewView({
               onBrief={(b) => onChange({ ...draft, brief: b })}
               copy={copy}
               copied={toast}
+              notify={notify}
             />
           </div>
         )}
@@ -343,6 +343,7 @@ export function ReviewView({
               onAsk={() => setTab("questions")}
               copy={copy}
               copied={toast}
+              notify={notify}
             />
             <div className="mx-auto w-full max-w-4xl">
               <NextStep
@@ -1275,7 +1276,9 @@ function BriefTab({
   onBrief,
   copy,
   copied,
+  notify,
 }: {
+  notify: (message: string, ms?: number) => void;
   onViewPlan?: () => void;
   onNext: () => void;
   onGoStep: (k: number) => void;
@@ -1461,7 +1464,14 @@ function BriefTab({
             {copied === "Brief copied" ? "Copied" : "Copy brief"}
           </button>
           <button
-            onClick={() => window.print()}
+            onClick={() => {
+              // The print window is the browser's own: say what to pick in it, then what happened.
+              notify("Opening the print window: choose “Save as PDF” as the printer.", 6000);
+              setTimeout(() => {
+                window.print();
+                notify("Print window closed. If you chose Save as PDF, the brief is saved where you picked.", 5000);
+              }, 400);
+            }}
             className="flex min-h-11 items-center gap-2 rounded-2xl border border-line bg-white px-5 text-sm font-medium"
           >
             <PrintIcon className="h-4 w-4" /> Save as PDF
