@@ -124,3 +124,10 @@ describe("the AI reply is more than the template reworded", async () => {
     expect(assemble({ ...input, tone: "short" }, ai).text).not.toMatch(/Look and feel:/);
   });
 });
+
+describe("business names from \"I run …\"", () => {
+  it("names the draft after the business the client runs", async () => {
+    const { titleOf } = await import("./engine/requests");
+    expect(titleOf([{ id: "typed", name: "t", kind: "text", text: "Hi, I'm Kabir. I run Kabir Weddings, a photography studio. Need a website with couple galleries." }])).toBe("Website for Kabir Weddings");
+  });
+});
