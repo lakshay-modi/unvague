@@ -215,3 +215,73 @@ describe("dates the client really meant", async () => {
     expect(a.questions.some((q) => /Diwali/.test(q.text))).toBe(false);
   });
 });
+
+describe("sensible questions", async () => {
+  const { buildAnalysis } = await import("./engine/analyze");
+  const ref = new Date(2026, 11, 14);
+  const CA = "Dear Sir, We are Mehta & Associates, a CA firm in Pune. We require a one-page landing page for our GST and audit services. It should be the best in the city. Kindly share your quote.\nRegards,\nR. Mehta";
+
+  it("never questions a clear sentence or a selling word, asks each category once, and at most 8", () => {
+    const ai = {
+      projectType: "website" as const,
+      items: [
+        { status: "unclear" as const, decisionKey: "scope", title: "Landing page", quote: "We require a one-page landing page", why: "", question: "" },
+        { status: "unclear" as const, decisionKey: "done", title: "Best", quote: "the best", why: "", question: "How will we know it is the best?" },
+        { status: "unclear" as const, decisionKey: "other", title: "Content", quote: "GST and audit services", why: "", question: "" },
+      ],
+      tensions: [],
+    };
+    const a = buildAnalysis([{ id: "typed", name: "t", kind: "text", text: CA }], ai, {}, undefined, ref);
+    const qs = a.questions.map((q) => q.text);
+    expect(qs.join("\n")).not.toMatch(/What exactly do you mean by “We require|best/);
+    expect(qs.length).toBeLessThanOrEqual(8);
+    expect(new Set(a.questions.map((q) => q.point)).size).toBe(a.questions.length);
+  });
+});
+
+describe("no false conflicts", async () => {
+  const { buildAnalysis } = await import("./engine/analyze");
+  const ref = new Date(2026, 11, 14);
+  const read = (text: string, tensions: { quoteA: string; quoteB: string }[], items: { status: "confirmed"; decisionKey: string; title: string; quote: string }[] = []) =>
+    buildAnalysis([{ id: "typed", name: "t", kind: "text", text }], { projectType: "website", items: items.map((i) => ({ ...i, why: "", question: "" })), tensions: tensions.map((t) => ({ ...t, why: "", question: "Which matters more?" })) }, {}, undefined, ref);
+
+  it("the old site described is not set against the new one; the business is not set against a feature", () => {
+    const a = read("Our current website is outdated and confusing. We want a new one that is modern and user-friendly, with online payment for our small boutique.", [
+      { quoteA: "outdated and confusing", quoteB: "modern and user-friendly" },
+      { quoteA: "small boutique", quoteB: "online payment" },
+    ]);
+    expect(a.tensions).toEqual([]);
+  });
+
+  it("a date the client corrected keeps only the latest, marked updated", () => {
+    const a = read("Need a website for my yoga studio, before 10 January, actually 20 January.", [], [
+      { status: "confirmed", decisionKey: "deadline", title: "Deadline: before 10 January", quote: "before 10 January" },
+      { status: "confirmed", decisionKey: "deadline", title: "Deadline: 20 January", quote: "20 January" },
+    ]);
+    const deadlines = a.items.filter((i) => i.decisionKey === "deadline" && i.status === "confirmed");
+    expect(deadlines.map((i) => i.title).join(" | ")).toMatch(/updated by client/);
+    expect(deadlines.some((i) => i.receipt?.quote === "before 10 January")).toBe(false);
+    expect(a.questions.some((q) => q.kind === "conflict")).toBe(false);
+  });
+});
+
+describe("nothing made up", async () => {
+  const { buildAnalysis } = await import("./engine/analyze");
+  const { buildDeep } = await import("./engine/deep");
+  const ref = new Date(2026, 11, 14);
+  const src = (text: string) => [{ id: "typed", name: "t", kind: "text" as const, text }];
+
+  it("a flower shop or a CA firm's accounts are not features", () => {
+    const a = buildAnalysis(src("Hi, I have a small flower shop in Pune. Need a website to show our bouquets."), null, {}, undefined, ref);
+    expect(a.items.some((i) => /Online store/.test(i.title))).toBe(false);
+    const ca = buildAnalysis(src("We are a CA firm handling GST, audit and accounts. We require a one-page landing page."), null, {}, undefined, ref);
+    expect(ca.items.some((i) => /User accounts/.test(i.title))).toBe(false);
+  });
+
+  it("“GST” never marks the privacy policy found, from the rules or the AI", () => {
+    const text = "We are a CA firm handling GST, audit and accounts. We require a one-page landing page.";
+    const a = buildAnalysis(src(text), null, {}, undefined, ref);
+    const deep = buildDeep(a, src(text), [{ id: "legal", status: "found", quote: "GST", note: "GST", question: "" }], undefined, 0);
+    expect(deep.checks.find((c) => c.id === "legal")?.status).not.toBe("found");
+  });
+});
