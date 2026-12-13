@@ -3,9 +3,12 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { buildPrompt, runModel } from "@/lib/ai/run";
 import { MAX_TOTAL_CHARS, requestSchema } from "@/lib/ai/schema";
 import type { AiResult } from "@/lib/engine/analyze";
+import { answerCache } from "@/lib/server/answers";
 import { clientIp, cloudflareOn, groqKey, rateLimited } from "@/lib/server/ratelimit";
 
 export const maxDuration = 60;
+
+const answers = answerCache<{ result: AiResult; provider: string }>();
 
 type Attempt = { name: string; run: () => Promise<AiResult> };
 
@@ -58,7 +61,11 @@ export async function POST(req: Request) {
 
   // Optional health check of one link in the chain (Groq → Cloudflare → rules).
   const only = req.headers.get("x-unvague-provider");
-  const list = attempts(buildPrompt(parsed.data.sources)).filter(
+  const prompt = buildPrompt(parsed.data.sources);
+  // The same request read again gets the answer it got before, so its score doesn't change.
+  const known = only ? undefined : answers.get(prompt);
+  if (known) return Response.json(known);
+  const list = attempts(prompt).filter(
     (a) => !only || a.name.startsWith(`${only}:`),
   );
   if (list.length === 0) {
@@ -75,6 +82,7 @@ export async function POST(req: Request) {
   for (const a of list) {
     try {
       const result = await a.run();
+      if (!only) answers.set(prompt, { result, provider: a.name });
       return Response.json({ result, provider: a.name });
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
