@@ -1,4 +1,4 @@
-import type { Brief } from "./engine/brief";
+import { deliverableName, type Brief } from "./engine/brief";
 import { resolveDeadline } from "./engine/values";
 import type { ProjectType, Question } from "./engine/types";
 
@@ -73,7 +73,7 @@ export function buildPlan(brief: Brief, questions: Question[], type: ProjectType
     ...t.phases.map(([id, label, h]) => ({ id, label, hours: h, build: false })),
     ...brief.deliverables.map((d) => ({
       id: `build-${d.id}`,
-      label: `Build: ${d.text.charAt(0).toUpperCase()}${d.text.slice(1)}`,
+      label: `Build: ${deliverableName(d).charAt(0).toUpperCase()}${deliverableName(d).slice(1)}`,
       hours: d.key === "features" ? t.feature : t.deliverable,
       build: true,
     })),

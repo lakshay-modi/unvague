@@ -7,6 +7,7 @@ import { refreshAnalysis } from "@/lib/engine/analyze";
 import {
   buildBrief,
   briefToText,
+  deliverableName,
   resolvedValue,
   isInChecklist,
   sourceLabel,
@@ -1275,7 +1276,7 @@ function BriefTab({
                 <span
                   className={`flex-1 text-[17px] first-letter:uppercase ${d.done ? "text-ink-3 line-through" : ""}`}
                 >
-                  {d.text}
+                  {deliverableName(d)}
                 </span>
                 {d.receipt && (
                   <span className="receipt-chip">“{d.receipt.quote}”</span>

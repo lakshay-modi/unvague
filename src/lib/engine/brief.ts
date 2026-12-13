@@ -45,6 +45,16 @@ const stripPrefix = (t: string) => t.replace(/^(Deliverable|Feature|Size|Budget|
  * For a reply in English, a line in plain English: when the client wrote it in Hinglish
  * ("Online order wala feature"), the AI's English summary of it ("Online ordering feature").
  */
+/**
+ * The name a deliverable goes by in the brief, its copy and the plan: the plain-English name when
+ * the client wrote in Hinglish ("Online ordering", not the quote "Online order wala feature"), else
+ * their own words. A feature isn't called a feature twice, the same as in the reply.
+ */
+export function deliverableName(d: Pick<BriefDeliverable, "text" | "summary" | "key">): string {
+  const name = (d.summary ?? d.text).trim();
+  return d.key === "features" ? name.replace(/^features?\s*:?\s+|\s+features?$/gi, "").trim() || name : name;
+}
+
 function summaryOf(i: Item): string | undefined {
   if (i.origin !== "ai" || !i.receipt || !isHinglish(i.receipt.quote)) return undefined;
   const t = stripPrefix(i.title).replace(/^(?:deliverable|the deliverable|feature|project)\s+(?:is|are)\s+(?:an?\s+)?/i, "").trim();
@@ -153,7 +163,7 @@ export function briefToText(brief: Brief, sources: SourceDoc[], withReceipts = t
   if (brief.deliverables.length) {
     lines.push("Deliverables:");
     for (const d of brief.deliverables) {
-      lines.push(`- ${cap(d.text)}${withReceipts && d.receipt ? `  (client: “${d.receipt.quote}”)` : ""}`);
+      lines.push(`- ${cap(deliverableName(d))}${withReceipts && d.receipt ? `  (client: “${d.receipt.quote}”)` : ""}`);
     }
     lines.push("");
   }
