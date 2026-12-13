@@ -123,6 +123,8 @@ export const DEEP_CHECKS: DeepDef[] = [
     label: "Features",
     hint: "which of these are needed: booking, payments, login, forms, WhatsApp, blog, gallery",
     types: WEB,
+    // Any of them named in the request ("membership booking online") is found there.
+    find: new RegExp(FEATURES.map(([, re]) => re.source).join("|"), "i"),
     ask: ({ text, thing }) => {
       const open = FEATURES.filter(([, re]) => !re.test(text)).map(([name]) => name);
       return `Which of these should the ${thing} have: ${open.join(", ")}?`;
@@ -312,13 +314,15 @@ export interface AiDeepCheck {
  * else a question. The AI (when it answered) may find words the rules missed, or word a question
  * for this client; a quote the checker can't find in the request is not used.
  */
-export function buildDeep(analysis: Pick<Analysis, "projectType">, sources: SourceDoc[], ai: AiDeepCheck[] | null, aiNote?: string, at = Date.now()): Deep {
+export function buildDeep(analysis: Pick<Analysis, "projectType"> & Partial<Pick<Analysis, "items">>, sources: SourceDoc[], ai: AiDeepCheck[] | null, aiNote?: string, at = Date.now()): Deep {
   const text = sources.map((s) => s.text).join("\n");
   const ctx: Ctx = { type: analysis.projectType, text, thing: THING[analysis.projectType], business: businessOf(text) };
   const theirQuestions = clientQuestions(sources);
   const checks = deepChecksFor(analysis.projectType, sources).map((def): DeepCheck => {
     const base = { id: def.id, label: def.label };
-    const hit = found(def, sources);
+    // A feature the Quick check confirmed is found in the client's own words, as the review quotes it.
+    const quick = def.id === "features-list" ? analysis.items?.find((i) => i.status === "confirmed" && i.decisionKey === "features" && i.receipt)?.receipt : undefined;
+    const hit = quick ?? found(def, sources);
     // Words inside a question the client asked ("Can you also suggest colours?") are shown as that
     // whole question: they asked for help with it, which the bare word "colours" would hide.
     const r = hit && (theirQuestions.find((q) => q.sourceId === hit.sourceId && q.start <= hit.start && q.end >= hit.end) ?? hit);
