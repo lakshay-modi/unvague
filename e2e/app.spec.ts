@@ -1390,3 +1390,52 @@ test.describe("round 6 fixes", () => {
     await expect(page.getByRole("status").filter({ hasText: "Calendar file downloaded: unvague-work-plan.ics" })).toBeVisible();
   });
 });
+
+test.describe("Quick check and Full brief", () => {
+  const review = async (page: Page, text: string) => {
+    await page.route("**/api/analyze", (route) => route.fulfill({ status: 503, json: { error: "no_ai", message: "Read by rules only." } }));
+    await page.goto("/");
+    await page.getByLabel("Client request").fill(text);
+    await page.getByRole("button", { name: "Review request" }).click();
+    await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+  };
+
+  test("Go deeper adds only the gym's extra checks, sends the Quick check as context, and puts its questions in the reply", async ({ page }) => {
+    let sent: { quick: { asked: string[] }; checks: { id: string }[] } | null = null;
+    await page.route("**/api/deeper", async (route) => {
+      sent = route.request().postDataJSON();
+      await route.fulfill({ status: 503, json: { error: "no_ai", message: "AI is not switched on. Extra checks read by rules only." } });
+    });
+    await review(page, "Hi, I need a website for my gym by 20 December. Budget Rs.25,000. Need membership booking online.");
+    await expect(page.getByText(/^Quick check · Website request/)).toBeVisible();
+    const before = await page.locator("[id^=item-]").evaluateAll((els) => els.map((e) => e.textContent));
+    await page.getByRole("button", { name: "Go deeper" }).click();
+
+    const full = page.locator("[data-full-brief]");
+    await expect(full).toBeVisible({ timeout: 15_000 });
+    // The Quick check went along as context; only the new checks were asked for.
+    expect(sent!.quick.asked.length).toBeGreaterThan(0);
+    expect(sent!.checks.map((c) => c.id)).toEqual(expect.arrayContaining(["gym-timings", "gym-plans"]));
+    expect(sent!.checks.map((c) => c.id)).not.toContain("deadline");
+    await expect(full.locator('[data-check="gym-timings"]')).toContainText("Ask the client");
+    await expect(full.locator('[data-check="languages"]')).toContainText("Assumed");
+    await expect(full.locator("[data-check=food-menu]")).toHaveCount(0);
+    // The Quick check's points are exactly as they were.
+    expect(await page.locator("[id^=item-]").evaluateAll((els) => els.map((e) => e.textContent))).toEqual(before);
+
+    await full.getByRole("button", { name: "See the questions" }).click();
+    await expect(page.getByText("Full brief · extra check").first()).toBeVisible();
+    await expect(page.locator("#reply-text")).toHaveValue(/class timings/);
+  });
+
+  test("a logo's Full brief has no hosting or legal checks, and finds the client's colours", async ({ page }) => {
+    await page.route("**/api/deeper", (route) => route.fulfill({ status: 503, json: { error: "no_ai" } }));
+    await review(page, "My sister runs a small bakery and needs a logo. Budget about ₹8,000. Can you also suggest colours?");
+    await page.getByRole("button", { name: "Go deeper" }).click();
+    const full = page.locator("[data-full-brief]");
+    await expect(full).toBeVisible({ timeout: 15_000 });
+    expect(await full.locator("[data-check]").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.check))).toEqual(["goal", "audience", "brand-style"]);
+    await expect(full.locator('[data-check="brand-style"]')).toContainText("Found in the message");
+    await expect(full).not.toContainText(/hosting|privacy|GST/i);
+  });
+});
