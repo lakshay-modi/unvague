@@ -1453,4 +1453,46 @@ test.describe("Quick check and Full brief", () => {
     await expect(page.getByText("Built only from confirmed points")).toHaveCount(0);
     await expect(page.getByText("Nothing here was added by guessing.")).toHaveCount(0);
   });
+
+  test("a long email is copied before the mail app opens and is never cut; a short one opens in full", async ({ page }) => {
+    await page.route("**/api/deeper", (route) => route.fulfill({ status: 503, json: { error: "no_ai" } }));
+    await review(page, "Hi, I need a website for my gym by 20 December. Budget Rs.25,000. Need membership booking online.");
+    await page.getByRole("button", { name: "Go deeper" }).click();
+    const full = page.locator("[data-full-brief]");
+    await expect(full).toBeVisible({ timeout: 15_000 });
+    // With the 4 extra questions, the gym's email still fits: it opens whole.
+    await full.getByRole("button", { name: "See the questions" }).click();
+    await page.getByRole("radio", { name: "Email" }).click();
+    const reply = page.locator("#reply-text");
+    const link = page.getByRole("link", { name: /Open in mail app/ });
+    await expect(link).toBeVisible();
+    const body = decodeURIComponent((await link.getAttribute("href"))!.split("&body=")[1]).replace(/\r\n/g, "\n");
+    expect(body).toBe((await reply.inputValue()).trim());
+    expect(body).not.toMatch(/paste it here/);
+
+    // Every optional question added: too long for a link, so it says to paste first, and copies first.
+    await page.getByRole("button", { name: "Go to Review", exact: true }).click();
+    for (const box of await full.getByRole("checkbox", { name: /Optional/ }).all()) await box.check();
+    await full.getByRole("button", { name: "See the questions" }).click();
+    await expect(page.locator("[data-mail-too-long]")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Open in mail app/ })).toHaveCount(0);
+    await page.getByRole("button", { name: /Copy email, then open mail app/ }).click();
+    await expect(page.getByRole("status").filter({ hasText: "Email copied. Paste it into the new email" })).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe((await reply.inputValue()).trim());
+  });
+
+  test("the removed-question Undo stays through other clicks until dismissed", async ({ page }) => {
+    await review(page, "Hi, I need a website for my gym by 20 December. Budget Rs.25,000. Need membership booking online.");
+    await page.getByRole("button", { name: "Go to Questions", exact: true }).click();
+    await page.getByRole("button", { name: "Remove question 1" }).click();
+    const bar = page.getByRole("status").filter({ hasText: "Question removed" });
+    await expect(bar).toBeVisible();
+    await page.getByRole("radio", { name: "Email" }).click();
+    await page.getByRole("button", { name: /Copy email/ }).click();
+    await page.locator("#reply-text").click();
+    await page.waitForTimeout(9_000);
+    await expect(bar).toBeVisible();
+    await bar.getByRole("button", { name: "Dismiss" }).click();
+    await expect(bar).toHaveCount(0);
+  });
 });
