@@ -48,6 +48,7 @@ export function PlanTab({
         draft.analysis.projectType,
         settings,
         new Date(draft.createdAt),
+        draft.analysis.variant,
       ),
     [
       draft.brief,
@@ -55,6 +56,7 @@ export function PlanTab({
       draft.analysis.projectType,
       settings,
       draft.createdAt,
+      draft.analysis.variant,
     ],
   );
   const set = (patch: Partial<PlanSettings>) =>

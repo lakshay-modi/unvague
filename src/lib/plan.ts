@@ -1,6 +1,6 @@
 import { deliverableName, type Brief } from "./engine/brief";
 import { resolveDeadline } from "./engine/values";
-import type { ProjectType, Question } from "./engine/types";
+import type { ProjectType, Question, Variant } from "./engine/types";
 
 /**
  * Build Timeline: turns the confirmed brief into a phase-by-phase work plan.
@@ -63,17 +63,53 @@ const TEMPLATES: Record<ProjectType, Template> = {
   other: T(["Outline and scope sign-off", "Framework and approach", "Tools and setup", "Testing and client review", "Handover"], [4, 6, 4, 10, 6, 6, 3]),
 };
 
+/** Design only ("no development, only design"): research, wireframes, UI and handoff, never a build or release. */
+const DESIGN_ONLY: Template = {
+  phases: [
+    ["scope", "Outline and scope sign-off", 3],
+    ["research", "Research", 6],
+    ["wireframes", "Wireframes", 10],
+  ],
+  deliverable: 16,
+  feature: 6,
+  after: [
+    ["review", "Client review and revisions", 6],
+    ["handoff", "Design handoff", 3],
+  ],
+};
+
+/** Below this share of settled points there is too little to plan: ask first. */
+export const PLAN_MIN_CLARITY = 0.25;
+
+export function canPlan(clarity: { settled: number; total: number }): boolean {
+  return clarity.total > 0 && clarity.settled / clarity.total >= PLAN_MIN_CLARITY;
+}
+
 export function defaultSettings(today = new Date()): PlanSettings {
   return { start: toISO(today), hoursPerWeek: 20, hours: {} };
 }
 
-export function buildPlan(brief: Brief, questions: Question[], type: ProjectType, settings: PlanSettings, refDate = new Date()): PlanResult {
-  const t = TEMPLATES[type] ?? TEMPLATES.other;
+export function buildPlan(brief: Brief, questions: Question[], type: ProjectType, settings: PlanSettings, refDate = new Date(), variant?: Variant): PlanResult {
+  const design = variant === "design";
+  const t = design ? DESIGN_ONLY : (TEMPLATES[type] ?? TEMPLATES.other);
+  // One row per deliverable, in sentence case, never the same one twice ("Website" and "website").
+  const seen = new Set<string>();
+  const made = brief.deliverables
+    .map((d) => {
+      const name = deliverableName(d).trim();
+      return { d, name: name.charAt(0).toUpperCase() + name.slice(1).toLowerCase().replace(/\bi\b/g, "I") };
+    })
+    .filter(({ name }) => {
+      const k = name.toLowerCase();
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
   const base: { id: string; label: string; hours: number; build: boolean }[] = [
     ...t.phases.map(([id, label, h]) => ({ id, label, hours: h, build: false })),
-    ...brief.deliverables.map((d) => ({
+    ...made.map(({ d, name }) => ({
       id: `build-${d.id}`,
-      label: `Build: ${deliverableName(d).charAt(0).toUpperCase()}${deliverableName(d).slice(1)}`,
+      label: `${design ? "UI design" : "Build"}: ${name}`,
       hours: d.key === "features" ? t.feature : t.deliverable,
       build: true,
     })),
