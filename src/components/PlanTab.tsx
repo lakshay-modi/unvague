@@ -254,14 +254,30 @@ export function PlanTab({
 
       {/* Timeline */}
       <div className="rounded-[28px] border border-line bg-white p-4 sm:p-6">
-        <div className="mb-3 flex justify-between px-1 font-mono text-[11px] text-ink-3">
-          <span>{fmt(first)}</span>
-          {plan.deadline && (
-            <span className={plan.fit?.ok ? "text-ok" : "text-red-700 dark:text-red-300"}>
-              deadline {fmt(plan.deadline)}
-            </span>
-          )}
-          <span>{fmt(last)}</span>
+        {/* The date scale has the bars' own width and columns, so the deadline label sits on the
+            dashed line below it (it used to sit midway between the first and last dates). */}
+        <div className="mb-2 grid grid-cols-[1fr_auto] gap-x-3 px-1 font-mono text-[11px] text-ink-3 sm:grid-cols-[minmax(0,15rem)_5.5rem_1fr]">
+          <div className="relative col-span-2 h-9 sm:col-span-1 sm:col-start-3">
+            <span className="absolute left-0 top-0">{fmt(first)}</span>
+            <span className="absolute right-0 top-0">{fmt(last)}</span>
+            {plan.deadline && (
+              <span
+                data-deadline-label
+                className={`absolute bottom-0 whitespace-nowrap font-semibold ${plan.fit?.ok ? "text-ok" : "text-red-700 dark:text-red-300"}`}
+                style={
+                  deadlineAt !== null
+                    ? {
+                        left: `${Math.min(100, deadlineAt)}%`,
+                        // Centred on the line; near an edge it hangs inwards so it stays on the card.
+                        transform: `translateX(${deadlineAt > 85 ? "-100%" : deadlineAt < 15 ? "0" : "-50%"})`,
+                      }
+                    : { right: 0 }
+                }
+              >
+                deadline {fmt(plan.deadline)}
+              </span>
+            )}
+          </div>
         </div>
         <ol className="flex flex-col gap-2">
           {plan.rows.map((r) => {
@@ -313,6 +329,7 @@ export function PlanTab({
                   {deadlineAt !== null && (
                     <span
                       aria-hidden
+                      data-deadline-line
                       className={`absolute inset-y-[-6px] z-10 w-0 border-l-2 border-dashed ${plan.fit?.ok ? "border-ok/70" : "border-red-500"}`}
                       style={{ left: `${Math.min(100, deadlineAt)}%` }}
                     />
