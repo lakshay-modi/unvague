@@ -106,10 +106,18 @@ async function ocrOnce(source: Blob | HTMLCanvasElement, onProgress: Progress | 
   }
   try {
     const { data } = await within(worker.recognize(source), OCR_READ_MS, () => new Error("Reading the image took too long."));
-    return data.text.replace(/\n{3,}/g, "\n\n").trim();
+    return fixOcrText(data.text);
   } finally {
     await worker.terminate();
   }
+}
+
+/** OCR's usual slips: a lone "|" between words is the word "I" ("| need a website"). */
+export function fixOcrText(text: string): string {
+  return text
+    .replace(/(^|[\s"“(])\|(?=\s+[A-Za-z])/gm, "$1I")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
 }
 
 /**
