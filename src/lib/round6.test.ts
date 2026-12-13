@@ -6,6 +6,7 @@ import { briefToText, buildBrief } from "./engine/brief";
 import { countsOf, pointsOf } from "./engine/points";
 import { confirmedLines, templateReply } from "./reply";
 import { SAMPLE_PROJECTS } from "./samples";
+import { nearSame } from "./similar";
 import type { SourceDoc } from "./engine/types";
 
 const src = (text: string): SourceDoc[] => [{ id: "typed", name: "Typed message", kind: "text", text }];
@@ -139,5 +140,20 @@ describe("the client's own questions are kept", () => {
       const r = templateReply({ style, lang: "english", confirmed: confirmedLines(brief), questions: a.questions.map((q) => q.text), clientAsks: ["Can you also suggest colours?"] });
       expect(r.text).toContain("You also asked: “Can you also suggest colours?”");
     }
+  });
+});
+
+describe("a near-duplicate upload is one request", () => {
+  it("one misread character is the same request", () => {
+    expect(nearSame(GYM, GYM.replace("membership", "rnembership"))).toBe(true);
+    expect(nearSame(GYM, GYM.replace("Budget", "Budgct").replace("online", "onIine"))).toBe(true);
+    expect(nearSame(GYM, `${GYM}\n`)).toBe(true);
+  });
+
+  it("a changed date or amount, or another request, is not", () => {
+    expect(nearSame(GYM, GYM.replace("20 December", "24 December"))).toBe(false);
+    expect(nearSame(GYM, GYM.replace("25,000", "35,000"))).toBe(false);
+    expect(nearSame(GYM, "Need a logo for my bakery Sweet Crumbs by 20 December, budget 8000.")).toBe(false);
+    expect(nearSame("", "")).toBe(false);
   });
 });
