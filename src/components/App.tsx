@@ -80,6 +80,8 @@ export default function App() {
   /** An edited request about to replace its earlier review: asked first. */
   const [changed, setChanged] = useState<{ draft: Draft; sources: SourceDoc[] } | null>(null);
   const [analyzingText, setAnalyzingText] = useState("");
+  /** A saved review opened because the same request was reviewed again: the review says so. */
+  const [reopened, setReopened] = useState<string | null>(null);
   const [deleted, setDeleted] = useState<Draft | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Bumped whenever the user leaves the reading screen, so a late result doesn't pull them back.
@@ -348,6 +350,7 @@ export default function App() {
         if (saved) {
           linked.current = saved.id;
           clearAttachments();
+          setReopened(saved.id);
           showReview(saved);
         } else analyze(part.sources, undefined, part.label);
         for (const other of all.filter((p) => p !== part)) if (!sameRequest(await listDrafts(), other.sources)) await readAndSave(other.sources, undefined, other.label);
@@ -400,6 +403,7 @@ export default function App() {
     if (same) {
       linked.current = same.id;
       clearAttachments();
+      setReopened(same.id);
       await openDraft(same);
       return true;
     }
@@ -408,6 +412,7 @@ export default function App() {
     if (!prior || !priorTyped) return false;
     // The same words as its review (its files were cleared after reading): open that review.
     if (requestKey([{ text: priorTyped }]) === requestKey([{ text: typed }])) {
+      setReopened(prior.id);
       await openDraft(prior);
       return true;
     }
@@ -637,7 +642,14 @@ export default function App() {
         )}
         {view === "review" && draft && (
           <div className="step-in">
-            <ReviewView key={draft.id} draft={draft} onChange={updateDraft} onNew={startNew} />
+            <ReviewView
+              key={draft.id}
+              draft={draft}
+              onChange={updateDraft}
+              onNew={startNew}
+              reopened={reopened === draft.id}
+              onSeenReopened={() => setReopened(null)}
+            />
           </div>
         )}
       </div>

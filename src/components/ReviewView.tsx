@@ -47,11 +47,22 @@ export function ReviewView({
   draft,
   onChange,
   onNew,
+  reopened,
+  onSeenReopened,
 }: {
   draft: Draft;
   onChange: (d: Draft) => void;
   onNew?: () => void;
+  /** Opened because the same request was reviewed again: say so, once. */
+  reopened?: boolean;
+  onSeenReopened?: () => void;
 }) {
+  // Shown for this visit to the review; the next time the draft is opened from the list it isn't.
+  const [sameNote] = useState(() => !!reopened);
+  useEffect(() => {
+    if (reopened) onSeenReopened?.();
+  }, [reopened, onSeenReopened]);
+  const [noteOpen, setNoteOpen] = useState(true);
   // A draft reopens on the step it was left on (a finished one on its plan), not back at Review.
   const [tab, setTab] = useState<Tab>(() => startTab(draft));
   const [toast, setToast] = useState<string | null>(null);
@@ -156,6 +167,18 @@ export function ReviewView({
             </h1>
           </div>
         </div>
+
+        {sameNote && noteOpen && (
+          <div role="status" className="no-print mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white px-4 py-3 text-[15px]">
+            <span>
+              <span className="font-semibold">You reviewed this exact text before.</span>{" "}
+              <span className="text-ink-2">This is that saved review, with your brief edits and progress kept. Change the text to review it again.</span>
+            </span>
+            <button onClick={() => setNoteOpen(false)} className="min-h-9 rounded-full border border-line px-4 text-sm font-medium hover:border-ink">
+              OK
+            </button>
+          </div>
+        )}
 
         <section className="panel no-print relative isolate mb-6 flex flex-wrap items-center gap-x-8 gap-y-5 overflow-hidden rounded-[28px] bg-ink px-6 py-6 text-white sm:px-8">
           <div
