@@ -279,7 +279,7 @@ export default function App() {
    * request again updates its draft instead of adding another copy with a different score;
    * the plan settings and the client's name are kept.
    */
-  const readAndSave = useCallback(async (sources: SourceDoc[], replace?: Draft, name?: string): Promise<Draft> => {
+  const readAndSave = useCallback(async (sources: SourceDoc[], replace?: Draft, name?: string, shared?: string[]): Promise<Draft> => {
     const [{ buildAnalysis }, { buildBrief }, { maskText }, { titleOf }] = await loadEngine();
     let maskMap: Record<string, string> = {};
     const masked = sources.map((s) => {
@@ -318,7 +318,7 @@ export default function App() {
     // A request split out of a longer message is named for what it is ("Logo for the bakery"), not
     // by its first words ("Also, separately, my sister runs…"); no two drafts share a title.
     const title = distinctTitle(name ?? titleOf(sources), await listDrafts(), replace?.id);
-    const fresh = { title, createdAt: now, updatedAt: now, sources, analysis, brief: buildBrief(analysis), questions: analysis.questions };
+    const fresh = { title, createdAt: now, updatedAt: now, sources, analysis, brief: buildBrief(analysis), questions: analysis.questions, ...(shared?.length ? { shared } : {}) };
     // Replacing an earlier review (the user said so): same draft, new brief, questions and plan.
     const d: Draft = replace
       ? { id: replace.id, ...fresh, createdAt: replace.createdAt, reply: replace.reply?.clientName ? { clientName: replace.reply.clientName } : undefined }
@@ -333,7 +333,7 @@ export default function App() {
   }, []);
 
   const analyze = useCallback(
-    async (sources: SourceDoc[], replace?: Draft, name?: string) => {
+    async (sources: SourceDoc[], replace?: Draft, name?: string, shared?: string[]) => {
       setAnalyzingText(
         sources
           .map((s) => s.text)
@@ -344,7 +344,7 @@ export default function App() {
       window.scrollTo({ top: 0 });
       const started = Date.now();
       const myRun = ++run.current;
-      const d = await readAndSave(sources, replace, name);
+      const d = await readAndSave(sources, replace, name, shared);
       linked.current = d.id;
       // Keep the reading screen up long enough to be read, not flash past.
       const wait = 1400 - (Date.now() - started);
@@ -370,8 +370,8 @@ export default function App() {
           clearAttachments();
           setReopened(saved.id);
           showReview(saved);
-        } else analyze(part.sources, undefined, part.label);
-        for (const other of all.filter((p) => p !== part)) if (!sameRequest(await listDrafts(), other.sources)) await readAndSave(other.sources, undefined, other.label);
+        } else analyze(part.sources, undefined, part.label, part.shared);
+        for (const other of all.filter((p) => p !== part)) if (!sameRequest(await listDrafts(), other.sources)) await readAndSave(other.sources, undefined, other.label, other.shared);
         setDrafts(await listDrafts());
       })();
     },

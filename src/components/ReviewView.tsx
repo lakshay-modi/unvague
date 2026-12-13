@@ -289,8 +289,9 @@ export function ReviewView({
               openCount={questions.length}
               brief={brief}
               sources={sources}
-              asks={briefAsks(analysis.projectType, questions)}
+              asks={briefAsks(analysis.projectType, questions, analysis.variant)}
               deep={draft.deep}
+              shared={draft.shared}
               onBrief={(b) => onChange({ ...draft, brief: b })}
               copy={copy}
               copied={toast}
@@ -486,8 +487,8 @@ function Meter({
  * worded in Questions, edits included), so the brief and the questions never ask different
  * things. The checklist's general question only covers a field no question is about.
  */
-function briefAsks(type: Analysis["projectType"], questions: Question[]): Record<string, string> {
-  const asks: Record<string, string> = Object.fromEntries(decisionsFor(type).map((d) => [d.key, d.question]));
+function briefAsks(type: Analysis["projectType"], questions: Question[], variant?: Analysis["variant"]): Record<string, string> {
+  const asks: Record<string, string> = Object.fromEntries(decisionsFor(type, variant).map((d) => [d.key, d.question]));
   const done = new Set<string>();
   for (const q of questions) {
     if (!q.decisionKey || done.has(q.decisionKey) || !q.text.trim()) continue;
@@ -1294,8 +1295,11 @@ function BriefTab({
   copied,
   notify,
   deep,
+  shared,
 }: {
   deep?: Draft["deep"];
+  /** Sentences this request shares with the others split from the same message. */
+  shared?: string[];
   notify: (message: string, ms?: number) => void;
   onViewPlan?: () => void;
   onNext: () => void;
@@ -1403,6 +1407,11 @@ function BriefTab({
                       set by you
                     </span>
                   )}
+                  {f.status !== "user" && shared?.length && f.sourceReceipts.some((r) => shared.some((t) => t.includes(r.quote))) ? (
+                    <span data-shared className="rounded-md bg-paper px-2 py-0.5 text-xs font-semibold text-ink-2" title="Said once for every request in the message">
+                      shared
+                    </span>
+                  ) : null}
                 </div>
                 <FieldEditor
                   key={`${f.key}|${f.original}|${f.sourceReceipts.length}`}

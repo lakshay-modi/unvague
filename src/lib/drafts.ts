@@ -25,6 +25,8 @@ export interface Draft {
   seen?: string[];
   /** Go deeper: the Full brief's extra checks (the Quick check's points stay in analysis). */
   deep?: Deep;
+  /** Sentences shared with the other requests split from the same message ("15k total"). */
+  shared?: string[];
   /** The step the user was on last: a draft reopens there. */
   lastTab?: "review" | "brief" | "questions" | "plan";
 }

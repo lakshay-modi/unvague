@@ -20,6 +20,10 @@ export interface RequestPart {
   /** The sources cut down to this request's sentences (whole sources where they belong entirely). */
   sources: SourceDoc[];
   excerpt: string;
+  /** Sentences that apply to every request in the message ("15k total", "before Navratri"), copied into each. */
+  shared?: string[];
+  /** Which of the budget and date came from those shared sentences. */
+  sharedKeys?: ("budget" | "deadline")[];
 }
 
 interface Piece {
@@ -27,6 +31,8 @@ interface Piece {
   start: number;
   end: number;
   text: string;
+  /** Names no job, but gives a budget or date that may be for all of them. */
+  loose?: "budget" | "deadline" | "both";
 }
 
 interface Group {
@@ -99,7 +105,7 @@ function typeOf(text: string): { type: ProjectType; noun: string } | undefined {
 
 /** Words after "for my" that name people or occasions, not a business: never a reason to split. */
 const NOT_A_BUSINESS =
-  /^(?:late|delay(?:ed)?|reply|response|trouble|confusion|inconvenience|wait(?:ing)?|now|today|tomorrow|example|instance|sure|real|free|sale|customers?|clients?|users?|people|family|friends?|kids|children|students|team|staff|members|visitors|audience|followers|business|company|brand|work|project|me|us|it|this|that|launch|event|sale|offer|marketing|ads|diwali|festival|website|site|app|logo|home|phone|mobile|desktop)$/;
+  /^(?:page|pages|account|handle|profile|feed|channel|late|delay(?:ed)?|reply|response|trouble|confusion|inconvenience|wait(?:ing)?|now|today|tomorrow|example|instance|sure|real|free|sale|customers?|clients?|users?|people|family|friends?|kids|children|students|team|staff|members|visitors|audience|followers|business|company|brand|work|project|me|us|it|this|that|launch|event|sale|offer|marketing|ads|diwali|festival|website|site|app|logo|home|phone|mobile|desktop)$/;
 
 /** "for my gym" → "gym"; "bakery logo" → "bakery". */
 function businessOf(text: string, noun?: string): string | undefined {
@@ -225,13 +231,16 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
       const budget = budgetOf(p.text);
       const deadline = deadlineOf(p.text, ref);
       const g = groups[groups.length - 1];
+      if (!t && !business && (budget || deadline)) p.loose = budget && deadline ? "both" : budget ? "budget" : "deadline";
       // A sentence opens a new request when it names another job: work for another business,
       // or another kind of work with its own budget or date beside one that already has them.
       // A second budget alone is a conflict inside one request, not a new request.
       const otherBusiness = !!(business && g?.business && business !== g.business);
       const otherKind = !!(t && g?.type && t.type !== g.type);
       // "Also, separately, … a logo": the client says it is another job.
-      const apart = otherKind && SEPARATE.test(p.text);
+      // "Also 3 Instagram posts a week": another kind of job, added on. Not "also the text for the site".
+      const addedOn = otherKind && /^\s*(?:also|and also|plus|aur|saath (?:hi|mein)|along with that)\b/i.test(p.text) && !/\b(?:site|website|app|logo)\b/i.test(p.text.replace(t!.noun, ""));
+      const apart = otherKind && (SEPARATE.test(p.text) || addedOn);
       const differs =
         !!g && !!t && (otherBusiness || apart || (otherKind && !!(budget || deadline) && !!(g.budget || g.deadline)));
       // A new file starts a new request when it names a job of its own, or comes from someone else
@@ -264,6 +273,27 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
     real.shift();
   }
 
+  // Details for the whole message ("15k total", "before Diwali, actually Navratri") belong to every
+  // request: one that says so ("total", "both", "everything"), or one that only some requests
+  // could own because the others have no budget or date of their own.
+  const TOTAL = /\b(?:total|overall|in all|altogether|combined|both|everything|all of (?:it|this|them)|for all|sab|dono|milake)\b/i;
+  const shared: Piece[] = [];
+  if (real.length > 1) {
+    for (const g of real)
+      for (const p of g.pieces) {
+        if (!p.loose) continue;
+        const kinds = p.loose === "both" ? (["budget", "deadline"] as const) : [p.loose];
+        const othersLack = kinds.every((k) => real.filter((o) => o !== g).every((o) => !(k === "budget" ? o.budget : o.deadline)));
+        if (TOTAL.test(p.text) || othersLack) shared.push(p);
+      }
+    for (const g of real) {
+      for (const p of shared) if (!g.pieces.includes(p)) g.pieces.push(p);
+      g.pieces.sort((a, b) => (a.sourceId === b.sourceId ? a.start - b.start : sources.findIndex((d) => d.id === a.sourceId) - sources.findIndex((d) => d.id === b.sourceId)));
+      g.budget ??= shared.map((p) => budgetOf(p.text)).find(Boolean);
+      g.deadline ??= shared.map((p) => deadlineOf(p.text, ref)).find(Boolean);
+    }
+  }
+
   return real.map((g, k) => {
     const parts = sources
       .map((doc) => {
@@ -277,10 +307,17 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
       })
       .filter((d): d is SourceDoc => !!d);
     const kind = g.type ? PROJECT_TYPE_LABEL[g.type] : "Request";
-    const noun = g.deliverable && g.type !== "content" ? g.deliverable.charAt(0).toUpperCase() + g.deliverable.slice(1) : kind;
     const excerpt = joinPieces(g.pieces, sources);
+    const social = /\b(instagram|facebook|linkedin)\b/i.exec(excerpt)?.[1] ?? (/\bsocial media\b/i.test(excerpt) ? "social media" : undefined);
+    const noun =
+      g.type === "content" && social
+        ? `${social.charAt(0).toUpperCase() + social.slice(1)} posts`
+        : g.deliverable && g.type !== "content"
+          ? g.deliverable.charAt(0).toUpperCase() + g.deliverable.slice(1)
+          : kind;
     const business = g.business ?? runsBusiness(excerpt);
-    const brand = brandOf(excerpt);
+    // One client's message: a part that doesn't name the business shares the one the message names.
+    const brand = brandOf(excerpt) ?? (!business && new Set(real.map((x) => x.sender).filter(Boolean)).size <= 1 ? brandOf(sources.map((d) => d.text).join("\n")) : undefined);
     const label = brand ? `${noun} for ${brand}` : business ? `${noun} for the ${business}` : noun;
     return {
       id: `r${k + 1}`,
@@ -290,6 +327,15 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
       deadline: g.deadline ? fmtDate(g.deadline) : undefined,
       sources: parts,
       excerpt: excerpt.length > 160 ? `${excerpt.slice(0, 157)}…` : excerpt,
+      ...(shared.length
+        ? {
+            shared: shared.map((p) => p.text.trim()),
+            sharedKeys: [
+              ...(g.budget && shared.some((p) => budgetOf(p.text) === g.budget) ? (["budget"] as const) : []),
+              ...(g.deadline && shared.some((p) => deadlineOf(p.text, ref) === g.deadline) ? (["deadline"] as const) : []),
+            ],
+          }
+        : {}),
     };
   });
 }
