@@ -1422,9 +1422,15 @@ test.describe("Quick check and Full brief", () => {
     // The named feature is found; only the 4 most important asks are in the reply, one tick adds another.
     await expect(full.locator('[data-check="features-list"]')).toContainText("Found in the message");
     await expect(full.getByRole("checkbox", { name: "In the reply" })).toHaveCount(4);
-    await full.locator('[data-check="logo"]').getByRole("checkbox").check();
+    const optionalId = await full.locator("[data-check]").filter({ has: page.locator("input[type=checkbox]:not(:checked)") }).first().getAttribute("data-check");
+    const optional = full.locator(`[data-check="${optionalId}"]`);
+    await optional.getByRole("checkbox").check();
     await expect(full.getByRole("checkbox", { name: "In the reply" })).toHaveCount(5);
-    await full.locator('[data-check="logo"]').getByRole("checkbox").uncheck();
+    await optional.getByRole("checkbox").uncheck();
+
+    // The bar counts every question the reply will hold, Go deeper's included.
+    const bar = await page.getByText(/still open, \d+ questions to send/).first().innerText();
+    const toSend = Number(/(\d+) questions to send/.exec(bar)![1]);
 
     await full.getByRole("button", { name: "See the questions" }).click();
     await expect(page.getByText("Full brief · extra check")).toHaveCount(4);
@@ -1432,6 +1438,7 @@ test.describe("Quick check and Full brief", () => {
     await expect(reply).toHaveValue(/class timings/);
     expect(((await reply.inputValue()).match(/pay/gi) ?? []).length).toBe(1);
     await expect(reply).not.toHaveValue(/GST|rounds of changes|measure/);
+    expect((await reply.inputValue()).match(/^\d+\. /gm)?.length).toBe(toSend);
   });
 
   test("a logo's Full brief has no hosting or legal checks, and finds the client's colours", async ({ page }) => {
