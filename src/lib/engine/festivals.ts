@@ -8,6 +8,10 @@ type Festival = { name: string; pattern: string; dates: string[] | ((year: numbe
 const FESTIVALS: Festival[] = [
   { name: "Diwali", pattern: "diwali|deepavali|dipawali|दिवाली|दीवाली|दीपावली", dates: ["2027-10-29"] },
   { name: "Holi", pattern: "holi|होली", dates: ["2027-03-22"] },
+  // Sharad Navratri starts nine days before Dussehra.
+  { name: "Navratri", pattern: "navratri|navaratri|navratra|नवरात्रि|नवरात्र", dates: ["2027-09-30"] },
+  { name: "Lohri", pattern: "lohri|लोहड़ी", dates: (y) => `${y}-01-13` },
+  { name: "Makar Sankranti", pattern: "makar\\s?sankranti|sankranti|pongal|मकर संक्रांति", dates: (y) => `${y}-01-14` },
   { name: "Dussehra", pattern: "dussehra|dussera|dasara|vijayadashami|दशहरा|दशहरे|विजयादशमी", dates: ["2027-10-09"] },
   { name: "Raksha Bandhan", pattern: "raksha\\s?bandhan|rakhi|रक्षाबंधन|रक्षा बंधन|राखी", dates: ["2027-08-17"] },
   { name: "Ganesh Chaturthi", pattern: "ganesh\\s?chaturthi|ganpati|गणेश चतुर्थी|गणपति", dates: ["2027-09-04"] },
@@ -20,8 +24,10 @@ const FESTIVALS: Festival[] = [
 
 const NAMES = FESTIVALS.map((f) => f.pattern).join("|");
 /** "before Diwali", "by Holi", "Diwali se pehle", "Holi tak", "Christmas ke pehle". */
+/** "actually", "I mean", "sorry": the client correcting what they just said. */
+export const CORRECTION = "actually|i mean|sorry|no wait|correction|rather|or rather|make (?:it|that)|matlab|nahi nahi";
 export const FESTIVAL_DEADLINE = new RegExp(
-  `(?<![\\p{L}\\p{M}\\p{N}])(?:(?:before|by|till|until|in time for|for)\\s+(?:${NAMES})|(?:${NAMES})\\s+(?:se\\s+pehle|se\\s+pahle|ke\\s+pehle|ke\\s+pahle|tak|se\\s+pehele|से\\s+पहले|से\\s+पेहले|के\\s+पहले|तक))(?![\\p{L}\\p{M}\\p{N}])`,
+  `(?<![\\p{L}\\p{M}\\p{N}])(?:(?:before|by|till|until|in time for|for)\\s+(?:${NAMES})|(?:${NAMES})\\s+(?:se\\s+pehle|se\\s+pahle|ke\\s+pehle|ke\\s+pahle|tak|se\\s+pehele|से\\s+पहले|से\\s+पेहले|के\\s+पहले|तक))(?:,?\\s*(?:${CORRECTION}),?\\s*(?:(?:before|by)\\s+)?(?:${NAMES}))?(?![\\p{L}\\p{M}\\p{N}])`,
   "iu",
 );
 
@@ -29,19 +35,26 @@ export interface FestivalDate {
   festival: string;
   date: Date;
   approx: boolean;
+  /** "before Diwali, actually Navratri": the client changed it; this is the latest. */
+  updated?: boolean;
 }
 
 /** Next date of the festival named in `phrase`, on or after `ref`; null when unknown. */
 export function festivalDate(phrase: string, ref: Date): FestivalDate | null {
-  const f = FESTIVALS.find((x) => new RegExp(`(?<![\\p{L}\\p{M}])(?:${x.pattern})(?![\\p{L}\\p{M}])`, "iu").test(phrase));
-  if (!f) return null;
+  // The festival named first, unless the client corrected it ("…, actually Navratri"): then the last.
+  const named = FESTIVALS.map((x) => ({ x, at: new RegExp(`(?<![\\p{L}\\p{M}])(?:${x.pattern})(?![\\p{L}\\p{M}])`, "iu").exec(phrase)?.index ?? -1 }))
+    .filter((n) => n.at >= 0)
+    .sort((a, b) => a.at - b.at);
+  if (!named.length) return null;
+  const updated = named.length > 1 && new RegExp(`\\b(?:${CORRECTION})\\b`, "i").test(phrase.slice(named[0].at, named[named.length - 1].at));
+  const f = (updated ? named[named.length - 1] : named[0]).x;
   const day = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
   const candidates =
     typeof f.dates === "function" ? [f.dates(ref.getFullYear()), f.dates(ref.getFullYear() + 1)] : f.dates;
   for (const iso of candidates) {
     const [y, m, d] = iso.split("-").map(Number);
     const date = new Date(y, m - 1, d);
-    if (date >= day) return { festival: f.name, date, approx: !!f.approx };
+    if (date >= day) return { festival: f.name, date, approx: !!f.approx, ...(updated ? { updated } : {}) };
   }
   return null;
 }

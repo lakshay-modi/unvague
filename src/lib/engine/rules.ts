@@ -1,5 +1,5 @@
 import * as chrono from "chrono-node";
-import { formatBudget, resolveDeadline, toISODate } from "./values";
+import { formatBudget, realDate, resolveDeadline, toISODate } from "./values";
 import {
   BUDGET_PATTERN,
   CONTENT_OWNER_PATTERN,
@@ -14,7 +14,7 @@ import {
   VAGUE_TERMS,
   describesBusiness,
 } from "./lexicon";
-import { FESTIVAL_DEADLINE, festivalDate, formatFestival } from "./festivals";
+import { CORRECTION, FESTIVAL_DEADLINE, festivalDate, formatFestival } from "./festivals";
 import type { DecisionKey, Item, ProjectType, Receipt, SourceDoc, Tension } from "./types";
 
 let counter = 0;
@@ -152,7 +152,8 @@ export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate =
   // Festival deadlines ("Diwali se pehle") resolve to a real date; the receipt stays the client's words.
   const festival = firstMatch(sources, FESTIVAL_DEADLINE);
   const fd = festival ? festivalDate(festival.quote, refDate) : null;
-  if (festival && fd) items.push(item("confirmed", "deadline", `Deadline: before ${fd.festival} (${formatFestival(fd)})`, festival));
+  const fdLabel = festival && fd ? resolveDeadline(festival.quote, refDate)?.label : undefined;
+  if (festival && fd) items.push(item("confirmed", "deadline", fdLabel ? `Deadline: ${fdLabel.charAt(0).toLowerCase()}${fdLabel.slice(1)}` : `Deadline: before ${fd.festival} (${formatFestival(fd)})`, festival));
   const hinglishDeadline = festival && fd ? null : firstMatch(sources, HINGLISH_DEADLINE_PATTERN);
   if (hinglishDeadline) {
     // "10 din me" → "Deadline: within 10 days, by Tue, 22 Dec 2026"; the receipt keeps the client's words.
@@ -166,14 +167,27 @@ export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate =
   for (const doc of sources) {
     if (hinglishDeadline || (festival && fd)) break;
     const dates = chrono.parse(doc.text, refDate, { forwardDate: true });
+    let last: Item | undefined;
     for (const d of dates) {
+      // Only real date words: "Couples" or a chat's "9:41 PM" is never a deadline.
+      if (!realDate(d.text)) continue;
       if (!(d.start.isCertain("day") || d.start.isCertain("month") || d.start.isCertain("weekday") || d.text.match(/\b(week|month|days?)\b/i))) continue;
       const lead = doc.text.slice(Math.max(0, d.index - 24), d.index);
-      if (seenDates.size > 0 && !/\b(?:by|due|before|deadline|till|until|within|in|latest|live|ready|deliver\w*|launch\w*|tak)\b[^.!?\n]*$/i.test(lead)) continue;
+      // "by 10 Jan, actually 15 Jan": the client corrected the date, so the new one replaces it.
+      const corrected = !!last && new RegExp(`\\b(?:${CORRECTION})\\b[^.!?\\n]*$`, "i").test(lead);
+      if (seenDates.size > 0 && !corrected && !/\b(?:by|due|before|deadline|till|until|within|in|latest|live|ready|deliver\w*|launch\w*|tak)\b[^.!?\n]*$/i.test(lead)) continue;
       const day = toISODate(d.start.date());
       if (seenDates.has(day)) continue;
       seenDates.add(day);
-      items.push(item("confirmed", "deadline", `Date mentioned: ${d.text}`, receiptAt(doc, d.index, d.index + d.text.length)));
+      // The receipt keeps "before", so "before 9 January" is read as by 8 January.
+      const before = /\bbefore\s+$/i.exec(lead);
+      const start = before ? d.index - before[0].length : d.index;
+      const quote = doc.text.slice(start, d.index + d.text.length);
+      const real = resolveDeadline(quote, refDate);
+      const title = real ? `Deadline: ${corrected ? "updated by client: " : ""}${real.label.charAt(0).toLowerCase()}${real.label.slice(1)}` : `Date mentioned: ${d.text}`;
+      if (corrected && last) items.splice(items.indexOf(last), 1);
+      last = item("confirmed", "deadline", title, receiptAt(doc, start, d.index + d.text.length));
+      items.push(last);
       if (seenDates.size >= 3) break;
     }
   }

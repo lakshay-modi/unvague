@@ -1,5 +1,5 @@
 import * as chrono from "chrono-node";
-import { festivalDate, formatFestival } from "./festivals";
+import { CORRECTION, festivalDate, formatFestival } from "./festivals";
 
 /**
  * Turns the client's words into values code can use: "10 din me" → a real date,
@@ -52,7 +52,14 @@ export function resolveDeadline(text: string, ref: Date): Deadline | null {
   const day = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
 
   const fd = festivalDate(text, day);
-  if (fd) return { date: fd.date, label: `Before ${fd.festival}, ${formatFestival(fd)}` };
+  if (fd) {
+    // "before Navratri" is the day before it; "by Diwali" or "Diwali tak" is the day itself.
+    const before = /\bbefore\b|pehle|pahle|पहले|पेहले/i.test(text);
+    const date = new Date(fd.date);
+    if (before) date.setDate(date.getDate() - 1);
+    const label = `${fd.updated ? "Updated by client: " : ""}By ${formatDay(date)} (${fd.festival} is ${formatFestival(fd)})`;
+    return { date, label };
+  }
 
   const m = text.match(RELATIVE);
   if (m) {
@@ -67,12 +74,27 @@ export function resolveDeadline(text: string, ref: Date): Deadline | null {
     }
   }
 
-  const parsed = chrono.parse(text, day, { forwardDate: true })[0];
-  if (parsed && (parsed.start.isCertain("day") || parsed.start.isCertain("weekday") || parsed.start.isCertain("month"))) {
-    const date = parsed.start.date();
-    return { date: new Date(date.getFullYear(), date.getMonth(), date.getDate()), label: `By ${formatDay(date)}` };
+  // Only real date words make a deadline: "Couples" or a lone number never does.
+  const all = chrono.parse(text, day, { forwardDate: true }).filter((p) => realDate(p.text) && (p.start.isCertain("day") || p.start.isCertain("weekday") || p.start.isCertain("month")));
+  // "10 Jan, actually 15 Jan": the client corrected it, so the last date counts.
+  const updated = all.length > 1 && new RegExp(`\\b(?:${CORRECTION})\\b`, "i").test(text.slice(all[0].index, all[all.length - 1].index));
+  const parsed = updated ? all[all.length - 1] : all[0];
+  if (parsed) {
+    const d = parsed.start.date();
+    let date = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const lead = text.slice(Math.max(0, parsed.index - 12), parsed.index);
+    // "before 9 January" is by 8 January; "before November" is by 31 October.
+    if (/\b(?:before|pehle)\s*$/i.test(lead) || /^\s*(?:se|ke)\s+(?:pehle|pahle)\b/i.test(text.slice(parsed.index + parsed.text.length))) {
+      date = parsed.start.isCertain("day") ? new Date(date.getFullYear(), date.getMonth(), date.getDate() - 1) : new Date(date.getFullYear(), date.getMonth(), 0);
+    }
+    return { date, label: `${updated ? "Updated by client: " : ""}By ${formatDay(date)}` };
   }
   return null;
+}
+
+/** Words that really name a date or day, so chrono's guesses from other words are ignored. */
+export function realDate(t: string): boolean {
+  return /\d|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\b|\b(?:mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)(?:day)?\b|\b(?:today|tomorrow|tonight|next|this|coming|end of)\b/i.test(t) && !/^\s*\d{1,2}[:.]\d{2}\s*(?:am|pm)?\s*$/i.test(t);
 }
 
 /* ---------------- Money ---------------- */
