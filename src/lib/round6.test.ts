@@ -203,7 +203,7 @@ describe("question numbers stay as in the review", () => {
   });
 
   it("an older draft with a question removed keeps the others' review numbers", () => {
-    const kept = a.questions.filter((_, k) => k !== 1).map(({ n: _n, ...q }) => q);
+    const kept = a.questions.filter((_, k) => k !== 1).map((q) => ({ ...q, n: undefined }));
     const old = { id: "d", title: "t", createdAt: 0, updatedAt: 0, sources: src(GYM), analysis: a, brief: buildBrief(a, ref), questions: kept } as unknown as Draft;
     expect(upgrade(old).questions.map((q) => q.n)).toEqual(a.questions.map((_, k) => k + 1).filter((k) => k !== 2));
   });
