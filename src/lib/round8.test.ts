@@ -412,3 +412,13 @@ describe("UPI is payment info", async () => {
     expect(a.items.find((i) => i.title === "Advance")?.receipt?.quote).toBe("advance 5000");
   });
 });
+
+describe("polish", async () => {
+  const { sentenceCase } = await import("./engine/brief");
+  const { fixOcrText } = await import("./extract");
+  it("sentence case keeps names; OCR's lone | is I", () => {
+    expect(sentenceCase("Online Store Feature")).toBe("Online store feature");
+    expect(sentenceCase("website for Sweet Crumbs")).toBe("Website for Sweet Crumbs");
+    expect(fixOcrText("| need a website. | want it by Diwali.\nPrice | 20000")).toBe("I need a website. I want it by Diwali.\nPrice | 20000");
+  });
+});
