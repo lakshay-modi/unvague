@@ -7,8 +7,11 @@ import { countsOf, pointsOf, questionsOf } from "./points";
 import { detectProjectType, mergeJoined, newId, rulesAnalysis } from "./rules";
 import type { Analysis, Contact, DecisionKey, Item, ProjectType, Receipt, SourceDoc, Tension } from "./types";
 
-/** Names written their own way in a label, however the AI or the client typed them. */
-const NAMES = ["Android", "iOS", "iPhone", "iPad", "WhatsApp", "Instagram", "Facebook", "YouTube", "Google", "Shopify", "WordPress", "Razorpay", "Paytm", "UPI", "Diwali", "Holi", "Eid", "Christmas", "English", "Hindi", "Hinglish"];
+/** Names written their own way in a label, however the AI or the client typed them: brands, festivals, languages, months and days. */
+const NAMES = ["Android", "iOS", "iPhone", "iPad", "WhatsApp", "Instagram", "Facebook", "YouTube", "Google", "Shopify", "WordPress", "Razorpay", "Paytm", "UPI", "Diwali", "Holi", "Eid", "Christmas", "English", "Hindi", "Hinglish",
+  "January", "February", "March", "April", "June", "July", "August", "September", "October", "November", "December",
+  "Jan", "Feb", "Mar", "Apr", "Jun", "Jul", "Aug", "Sep", "Sept", "Oct", "Nov", "Dec",
+  "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 /**
  * One style for the AI's labels: sentence case. It wrote "Online Ordering Feature" one run and
@@ -24,7 +27,7 @@ export function labelCase(label: string, sourceText = ""): string {
   const shouting = !/\p{Ll}/u.test(label) && /\s/.test(label.trim());
   const acronym = shouting ? /^\p{Lu}{2,4}$/u : /^\p{Lu}{2,}$/u;
   let first = true;
-  return label.replace(/[\p{L}\p{M}][\p{L}\p{M}'’]*/gu, (w) => {
+  const cased = label.replace(/[\p{L}\p{M}][\p{L}\p{M}'’]*/gu, (w) => {
     const isFirst = first;
     first = false;
     const name = names.get(w.toLowerCase());
@@ -33,6 +36,8 @@ export function labelCase(label: string, sourceText = ""): string {
     const lower = w.toLowerCase();
     return isFirst ? lower.charAt(0).toUpperCase() + lower.slice(1) : lower;
   });
+  // "may" is a month only beside a day or after "in", "by"…: "by 5 May", not "delivery may slip".
+  return cased.replace(/(\d{1,2}(?:st|nd|rd|th)?\s+|\b(?:in|by|before|till|until|of|mid|early|late|end)\s+)may\b|\bmay(?=\s+\d)/gi, (m) => m.replace(/may$/i, "May").replace(/^may/i, "May"));
 }
 
 export interface AiItem {
