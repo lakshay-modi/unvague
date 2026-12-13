@@ -151,7 +151,7 @@ export function brandOf(text: string): string | undefined {
   const NAME = "(\\p{Lu}[\\p{L}'’&.-]*(?:\\s+(?:&\\s+)?\\p{Lu}[\\p{L}'’&.-]*){0,3})";
   const patterns = [
     // "a small florist shop Petal Story", "our studio Sattva Yoga"
-    new RegExp(`\\b(?:shop|store|studio|salon|caf[eé]|bakery|boutique|clinic|firm|company|business|brand|restaurant|gym|academy|agency)\\s+(?:called\\s+|named\\s+)?${NAME}`, "u"),
+    new RegExp(`\\b(?:shop|store|studio|salon|caf[eé]|bakery|boutique|clinic|firm|company|business|brand|restaurant|gym|academy|agency|tapri|dukaan|dukan|dhaba|parlour|parlor)\\s+(?:hai\\s+|is\\s+)?(?:called\\s+|named\\s+)?${NAME}`, "u"),
     new RegExp(`\\bfor\\s+(?:my|our|the)\\s+(?:[a-z]+\\s+){1,2}${NAME}`, "u"),
     new RegExp(`\\b(?:called|named)\\s+${NAME}`, "u"),
     new RegExp(`\\b(?:from|at|for)\\s+${NAME}`, "u"),
@@ -163,6 +163,9 @@ export function brandOf(text: string): string | undefined {
     if (!m) continue;
     // Drop leading and trailing words that aren't part of a name ("Sattva Yoga Diwali" → "Sattva Yoga").
     const words = m[1].split(/\s+/);
+    // A name ends where its sentence does: "Chai Adda. Ek simple…" is "Chai Adda".
+    const end = words.findIndex((w) => /[.]$/.test(w) && !/^(?:[A-Z]\.)+$|^(?:Co|Pvt|Ltd|Inc|St)\.$/.test(w));
+    if (end >= 0) words.splice(end + 1);
     while (words.length && NOT_A_NAME.test(words[0].replace(/[.'’]$/, ""))) words.shift();
     while (words.length && NOT_A_NAME.test(words[words.length - 1].replace(/[.'’,]$/, ""))) words.pop();
     const name = words.join(" ").replace(/[.,’']+$/, "");
