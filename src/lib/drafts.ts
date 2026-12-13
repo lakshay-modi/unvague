@@ -96,6 +96,20 @@ export function requestKey(sources: { text: string }[]): string {
  * The newest saved draft of the same request, if any. Reading a request again updates that
  * draft instead of piling up copies with different scores.
  */
+/**
+ * How alike two requests are by their words, from 0 to 1. An edit of a request (a date changed, a
+ * line added) stays well above half; a different client's request falls far below.
+ */
+export function likeness(a: string, b: string): number {
+  const words = (t: string) => new Set(t.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []);
+  const A = words(a);
+  const B = words(b);
+  if (!A.size || !B.size) return 0;
+  let both = 0;
+  for (const w of A) if (B.has(w)) both++;
+  return both / (A.size + B.size - both);
+}
+
 export function sameRequest(drafts: Draft[], sources: { text: string }[]): Draft | undefined {
   const key = requestKey(sources);
   return key ? drafts.find((d) => requestKey(d.sources) === key) : undefined;

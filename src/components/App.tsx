@@ -11,7 +11,9 @@ import type { SourceDoc } from "@/lib/engine/types";
 import {
   deleteDraft,
   listDrafts,
+  likeness,
   loadDraft,
+  requestKey,
   sameRequest,
   saveDraft,
   type Draft,
@@ -71,6 +73,10 @@ export default function App() {
   const [chooseFrom, setChooseFrom] = useState<SourceDoc[]>([]);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const unsaved = useRef<Draft | null>(null);
+  /** The saved review the request box's text belongs to (it was reviewed from there). */
+  const linked = useRef<string | null>(null);
+  /** An edited request about to replace its earlier review: asked first. */
+  const [changed, setChanged] = useState<{ draft: Draft; sources: SourceDoc[] } | null>(null);
   const [analyzingText, setAnalyzingText] = useState("");
   const [deleted, setDeleted] = useState<Draft | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -249,7 +255,7 @@ export default function App() {
    * request again updates its draft instead of adding another copy with a different score;
    * the plan settings and the client's name are kept.
    */
-  const readAndSave = useCallback(async (sources: SourceDoc[]): Promise<Draft> => {
+  const readAndSave = useCallback(async (sources: SourceDoc[], replace?: Draft): Promise<Draft> => {
     const [{ buildAnalysis }, { buildBrief }, { maskText }] = await loadEngine();
     let maskMap: Record<string, string> = {};
     const masked = sources.map((s) => {
@@ -286,14 +292,16 @@ export default function App() {
     const analysis = buildAnalysis(sources, ai, maskMap, note);
     const now = Date.now();
     const fresh = { title: titleFor(sources), createdAt: now, updatedAt: now, sources, analysis, brief: buildBrief(analysis), questions: analysis.questions };
-    const before = sameRequest(await listDrafts(), sources);
-    const d: Draft = before ? { ...before, ...fresh, seen: undefined } : { id: uid(), ...fresh };
+    // Replacing an earlier review (the user said so): same draft, new brief, questions and plan.
+    const d: Draft = replace
+      ? { id: replace.id, ...fresh, createdAt: replace.createdAt, reply: replace.reply?.clientName ? { clientName: replace.reply.clientName } : undefined }
+      : { id: uid(), ...fresh };
     await saveDraft(d);
     return d;
   }, []);
 
   const analyze = useCallback(
-    async (sources: SourceDoc[]) => {
+    async (sources: SourceDoc[], replace?: Draft) => {
       setAnalyzingText(
         sources
           .map((s) => s.text)
@@ -304,7 +312,8 @@ export default function App() {
       window.scrollTo({ top: 0 });
       const started = Date.now();
       const myRun = ++run.current;
-      const d = await readAndSave(sources);
+      const d = await readAndSave(sources, replace);
+      linked.current = d.id;
       // Keep the reading screen up long enough to be read, not flash past.
       const wait = 1400 - (Date.now() - started);
       if (wait > 0) await new Promise((r) => setTimeout(r, wait));
@@ -321,7 +330,8 @@ export default function App() {
     (part: RequestPart, all: RequestPart[]) => {
       analyze(part.sources);
       void (async () => {
-        for (const other of all.filter((p) => p !== part)) await readAndSave(other.sources);
+        // A part already reviewed keeps its saved review.
+        for (const other of all.filter((p) => p !== part)) if (!sameRequest(await listDrafts(), other.sources)) await readAndSave(other.sources);
         setDrafts(await listDrafts());
       })();
     },
@@ -356,9 +366,36 @@ export default function App() {
       setView("confirm");
       history.pushState({ view: "confirm" }, "", "#check");
       window.scrollTo({ top: 0 });
-    } else if (await startReview(sources)) {
+    } else if (!(await reopenIfUnchanged(sources, typed)) && (await startReview(sources))) {
       analyze(sources);
     }
+  };
+
+  /**
+   * Review pressed on a request that already has a saved review. Unchanged: that review opens as
+   * it is, brief edits, plan and progress kept. Edited since it was reviewed: ask before its
+   * brief, questions and plan are replaced. Anything else is a new request. True when handled.
+   */
+  const reopenIfUnchanged = async (sources: SourceDoc[], typed: string): Promise<boolean> => {
+    const same = sameRequest(await listDrafts(), sources);
+    if (same) {
+      linked.current = same.id;
+      await openDraft(same);
+      return true;
+    }
+    const prior = linked.current && !files.length ? await loadDraft(linked.current) : undefined;
+    const priorTyped = prior?.sources.find((s) => s.id === "typed")?.text ?? "";
+    if (!prior || !priorTyped) return false;
+    // The same words as its review (its files were cleared after reading): open that review.
+    if (requestKey([{ text: priorTyped }]) === requestKey([{ text: typed }])) {
+      await openDraft(prior);
+      return true;
+    }
+    if (likeness(priorTyped, typed) >= 0.5) {
+      setChanged({ draft: prior, sources });
+      return true;
+    }
+    return false;
   };
 
   /** From the check screen: the files' text must read as a request too. */
@@ -370,7 +407,7 @@ export default function App() {
       return;
     }
     setConfirmError(undefined);
-    if (await startReview(ready)) analyze(ready);
+    if (!(await reopenIfUnchanged(ready, "")) && (await startReview(ready))) analyze(ready);
   };
 
   /** Saving is held back while typing, so a keystroke never waits on storage. */
@@ -416,6 +453,8 @@ export default function App() {
   };
 
   const startNew = () => {
+    linked.current = null;
+    setChanged(null);
     setText("");
     setFiles([]);
     setPending([]);
@@ -443,6 +482,7 @@ export default function App() {
             setText={(t) => {
               setText(t);
               setErrorState(undefined);
+              setChanged(null);
             }}
             files={files}
             onAddFiles={addFiles}
@@ -497,6 +537,24 @@ export default function App() {
               }
             }}
             error={error}
+            changed={
+              changed && {
+                title: changed.draft.title,
+                onReplace: () => {
+                  const { draft: old, sources } = changed;
+                  setChanged(null);
+                  analyze(sources, old);
+                },
+                onKeepBoth: () => {
+                  const { sources } = changed;
+                  setChanged(null);
+                  startReview(sources).then((one) => {
+                    if (one) analyze(sources);
+                  });
+                },
+                onCancel: () => setChanged(null),
+              }
+            }
           />
         )}
         {view === "confirm" && (

@@ -83,6 +83,8 @@ export function InputView(props: {
   onLoadSamples: () => Promise<void>;
   /** A message about what was typed; it shows only while that text is unchanged. */
   error?: { message: string; text: string };
+  /** The request was edited after its review: replace that review, or keep both? */
+  changed?: { title: string; onReplace: () => void; onKeepBoth: () => void; onCancel: () => void } | null;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const cardRef = useRef<HTMLElement>(null);
@@ -447,6 +449,26 @@ export function InputView(props: {
           >
             {shownError}
           </p>
+        )}
+
+        {props.changed && (
+          <div role="alertdialog" aria-labelledby="changed-title" aria-describedby="changed-body" className="toast-in w-full rounded-2xl border border-warn/40 bg-warn-bg px-4 py-3 text-sm text-ink">
+            <p id="changed-title" className="font-semibold">You changed this request after reviewing it</p>
+            <p id="changed-body" className="mt-1 text-ink-2">
+              Reviewing it again replaces the brief, questions and plan saved for “{props.changed.title}”. To keep them, review the changed text as a new request.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" onClick={props.changed.onReplace} className="min-h-10 rounded-xl bg-ink px-4 font-semibold text-white">
+                Replace the earlier review
+              </button>
+              <button type="button" onClick={props.changed.onKeepBoth} className="min-h-10 rounded-xl border border-line bg-white px-4 font-semibold text-ink">
+                Review as a new request
+              </button>
+              <button type="button" onClick={props.changed.onCancel} className="min-h-10 rounded-xl px-3 font-medium text-ink-2 hover:bg-white">
+                Cancel
+              </button>
+            </div>
+          </div>
         )}
 
         <div className="rise w-full [--d:260ms]">
