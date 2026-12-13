@@ -1,5 +1,6 @@
 import { clientQuestions } from "./asks";
 import { decisionsFor, variantOf } from "./checklists";
+import { CORRECTION } from "./festivals";
 import { describesBusiness, EXAMPLES_OF } from "./lexicon";
 import { contactSpans, unmaskText } from "./mask";
 import { findQuote } from "./normalize";
@@ -144,6 +145,15 @@ function fitsProject(question: string, type: ProjectType, sources: SourceDoc[]):
 }
 
 /** A one- or two-word quote that only describes the client's business: "small", "small bakery". */
+/** The words are about what the client has now ("our current site is outdated"), not what they want. */
+function aboutTheOld(r: Receipt, sources: SourceDoc[]): boolean {
+  const text = sources.find((d) => d.id === r.sourceId)?.text ?? "";
+  const from = Math.max(text.lastIndexOf(".", r.start - 1), text.lastIndexOf("\n", r.start - 1), text.lastIndexOf("!", r.start - 1), text.lastIndexOf("?", r.start - 1)) + 1;
+  const ends = [".", "\n", "!", "?"].map((c) => text.indexOf(c, r.end)).filter((i) => i >= 0);
+  const sentence = text.slice(from, ends.length ? Math.min(...ends) : text.length);
+  return /\b(?:current|existing|old|present|outdated|right now|currently|at the moment|abhi wali|purani|purana)\b/i.test(sentence) && !/\b(?:new|redesign(?:ed)?|want|need|should|must|naya|nayi)\b/i.test(sentence.slice(0, Math.max(0, r.start - from)));
+}
+
 function aboutTheBusiness(r: Receipt, sources: SourceDoc[]): boolean {
   const doc = sources.find((d) => d.id === r.sourceId);
   const words = r.quote.trim().split(/\s+/);
@@ -300,6 +310,20 @@ export function buildAnalysis(
     if (r && handedOver.some((q) => q.sourceId === r.sourceId && q.start <= r.start && q.end >= r.end)) items.splice(items.indexOf(i), 1);
   }
 
+  // A client correcting themselves ("before Diwali, actually Navratri", "20k… sorry, 25k") gave one
+  // value, the latest: the earlier one goes, and the later one says it was updated.
+  for (const key of ["deadline", "budget"] as const) {
+    const hits = items.filter((i) => i.decisionKey === key && i.status === "confirmed" && i.receipt).sort((x, y) => x.receipt!.start - y.receipt!.start);
+    for (let k = hits.length - 1; k > 0; k--) {
+      const [x, y] = [hits[k - 1].receipt!, hits[k].receipt!];
+      const doc = sources.find((d) => d.id === x.sourceId);
+      if (!doc || x.sourceId !== y.sourceId) continue;
+      if (!new RegExp(`\\b(?:${CORRECTION})\\b`, "i").test(doc.text.slice(x.start, y.end))) continue;
+      items.splice(items.indexOf(hits[k - 1]), 1);
+      if (!/updated by client/i.test(hits[k].title)) hits[k].title = `${hits[k].title} (updated by client)`;
+    }
+  }
+
   const tensions: Tension[] = [...rules.tensions];
   for (const t of ai?.tensions ?? []) {
     if (judgesEnough(t.why, t.question)) continue;
@@ -311,6 +335,15 @@ export function buildAnalysis(
     }
     if (tensions.some((x) => (overlaps(x.a, a) && overlaps(x.b, b)) || (overlaps(x.a, b) && overlaps(x.b, a)))) continue;
     tensions.push({ id: newId("t"), a, b, why: t.why, question: t.question });
+  }
+  // Not conflicts: words about the old site set against the new one ("outdated and confusing" vs
+  // "modern"), words about the business ("small boutique" vs "payment"), and a date the client
+  // corrected themselves.
+  for (const t of [...tensions]) {
+    const old = [t.a, t.b].map((r) => aboutTheOld(r, sources));
+    const business = [t.a, t.b].some((r) => aboutTheBusiness(r, sources) || describesBusiness(sources.find((d) => d.id === r.sourceId)?.text ?? "", r.end));
+    const corrected = t.a.sourceId === t.b.sourceId && new RegExp(`\\b(?:${CORRECTION})\\b`, "i").test(sources.find((d) => d.id === t.a.sourceId)?.text.slice(Math.min(t.a.start, t.b.start), Math.max(t.a.end, t.b.end)) ?? "");
+    if (old[0] !== old[1] || business || corrected) tensions.splice(tensions.indexOf(t), 1);
   }
 
   for (const d of decisions) {
