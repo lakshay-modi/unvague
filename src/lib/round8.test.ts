@@ -377,3 +377,27 @@ describe("never asks what the client said", async () => {
     expect(deep.checks.find((c) => c.id === "goal")?.status).toBe("found");
   });
 });
+
+describe("reply style", async () => {
+  const { templateReply, recapLines, detectStyle, clientNameOf } = await import("./reply");
+  const { buildAnalysis } = await import("./engine/analyze");
+  const { askIn } = await import("./phrasing");
+  const ref = new Date(2026, 11, 14);
+  it("no raw Feature labels in the recap", () => {
+    const lines = recapLines(["Deliverable: Website for your salon", "Feature: Online booking", "Feature: Pick their stylist", "Budget: ₹30,000"]);
+    expect(lines).toEqual(["- What you need: Website for your salon", "- It should include: online booking and pick their stylist", "- Budget: ₹30,000"]);
+    const r = templateReply({ style: "email", lang: "english", confirmed: ["Feature: Pick their stylist"], questions: ["Which pages do you need?"] });
+    expect(r.text).not.toMatch(/Feature:/);
+  });
+  it("speaks as I throughout, in English and Hinglish, and picks channel and name from the message", () => {
+    const text = "Hi, I'm Kabir. Need a website for my studio, budget 30000.";
+    const a = buildAnalysis([{ id: "typed", name: "t", kind: "text", text }], null, {}, undefined, ref);
+    for (const lang of ["english", "hinglish"] as const) {
+      const qs = a.questions.map((q) => askIn(q, lang, a.projectType)).join("\n");
+      expect(qs).not.toMatch(/\bwe\b|\bhum\b|\bhume\b/i);
+    }
+    expect(clientNameOf([{ text }])).toBe("Kabir");
+    expect(detectStyle([{ text: "Dear Sir,\nWe require a website.\nRegards,\nAnita" }])).toBe("email");
+    expect(clientNameOf([{ text: "Dear Sir,\nWe require a website.\nRegards,\nAnita Rao" }])).toMatch(/^Anita/);
+  });
+});
