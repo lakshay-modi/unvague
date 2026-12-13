@@ -1039,4 +1039,39 @@ test.describe("round 5 fixes", () => {
     await page.getByRole("button", { name: "View plan" }).click();
     await expect(page.getByRole("button", { name: "Go to Plan", exact: true })).toHaveAttribute("aria-current", "step");
   });
+
+  test("Review on the same text reopens its review with progress kept; edited text asks first", async ({ page }) => {
+    await page.route("**/api/analyze", (route) => route.fulfill({ status: 503, json: { error: "no_ai", message: "Read by rules only." } }));
+    const text = "Need a logo for my bakery Sweet Crumbs by 20 December, budget 8000.";
+    await page.goto("/");
+    await page.getByLabel("Client request").fill(text);
+    await page.getByRole("button", { name: "Review request" }).click();
+    await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("button", { name: "Go to Brief", exact: true }).click();
+    await page.getByRole("button", { name: "Go to Plan", exact: true }).click();
+
+    // Home (the text is still in the box) and Review again, unchanged: the same review, same step.
+    await page.getByRole("button", { name: "Unvague home" }).click();
+    await expect(page.getByLabel("Client request")).toHaveValue(text);
+    await page.getByRole("button", { name: "Review request" }).click();
+    await expect(page.getByRole("button", { name: "Go to Plan", exact: true })).toHaveAttribute("aria-current", "step");
+    await expect(page.getByRole("button", { name: "Go to Brief", exact: true })).toHaveAttribute("data-done", "true");
+
+    // Edited: nothing is replaced without asking.
+    await page.getByRole("button", { name: "Unvague home" }).click();
+    await page.getByLabel("Client request").fill(text.replace("20 December", "24 December"));
+    await page.getByRole("button", { name: "Review request" }).click();
+    const ask = page.getByRole("alertdialog", { name: "You changed this request after reviewing it" });
+    await expect(ask).toBeVisible();
+    await ask.getByRole("button", { name: "Cancel" }).click();
+    await expect(ask).toHaveCount(0);
+    await page.getByRole("button", { name: "Review request" }).click();
+    await ask.getByRole("button", { name: "Review as a new request" }).click();
+    await expect(page.getByText("in the request").first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("button", { name: "Go to Review", exact: true })).toHaveAttribute("aria-current", "step");
+    // Both reviews are kept.
+    await page.getByRole("button", { name: "Unvague home" }).click();
+    const drafts = page.locator("section", { has: page.getByRole("heading", { name: "Pick up where you left off" }) });
+    await expect(drafts.getByRole("listitem").filter({ hasText: "Sweet Crumbs" })).toHaveCount(2);
+  });
 });
