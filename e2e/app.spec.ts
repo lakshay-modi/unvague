@@ -1091,4 +1091,38 @@ test.describe("round 5 fixes", () => {
     await expect(page.getByLabel("Client request")).toBeVisible();
     await expect(page.getByText("brief.txt")).toHaveCount(0);
   });
+
+  test("a real PNG screenshot is read, also after a cut-off model was cached", async ({ page }) => {
+    test.setTimeout(180_000);
+    const png = join(__dirname, "fixtures", "bakery-request.png");
+    const chip = page.getByRole("listitem").filter({ hasText: "bakery-request.png" });
+    await page.goto("/");
+    await page.locator('input[type="file"]').setInputFiles(png);
+    await expect(chip).toContainText(/\d+ chars/, { timeout: 90_000 });
+
+    // Cut the cached models short, as a closed tab or a full disk would, and read it again.
+    await page.getByRole("button", { name: "Remove bakery-request.png" }).click();
+    const cut = await page.evaluate(
+      () =>
+        new Promise<number>((done) => {
+          const open = indexedDB.open("keyval-store");
+          open.onsuccess = () => {
+            const store = open.result.transaction("keyval", "readwrite").objectStore("keyval");
+            const keys = store.getAllKeys();
+            keys.onsuccess = () => {
+              for (const key of keys.result) {
+                const get = store.get(key);
+                get.onsuccess = () => store.put((get.result as Uint8Array).slice(0, 50_000), key);
+              }
+              done(keys.result.length);
+            };
+          };
+        }),
+    );
+    expect(cut).toBeGreaterThan(0);
+    await page.locator('input[type="file"]').setInputFiles(png);
+    await expect(chip).toContainText(/\d+ chars/, { timeout: 90_000 });
+    await page.getByRole("button", { name: "Review request" }).click();
+    await expect(page.locator("textarea").first()).toHaveValue(/bakery Sweet\s+Crumbs[\s\S]*15,000/);
+  });
 });
