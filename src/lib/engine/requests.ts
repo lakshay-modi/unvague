@@ -63,6 +63,20 @@ function sentences(doc: SourceDoc): Piece[] {
       prev.text = t.slice(prev.start, end);
       return;
     }
+    // "a website for the studio and also Instagram posts": two kinds of work in one sentence are
+    // two pieces, cut at "and also", so the second can be its own request.
+    const cut = /(?:,\s*|\s+)(?=(?:and also|as well as|and separately|plus|aur saath mein|aur)\s)/gi;
+    let c: RegExpExecArray | null;
+    while ((c = cut.exec(text))) {
+      const head = typeOf(text.slice(0, c.index));
+      const tail = typeOf(text.slice(c.index + c[0].length));
+      if (head && tail && head.type !== tail.type) {
+        const at = start + c.index + c[0].length;
+        out.push({ sourceId: doc.id, start, end: at, text: t.slice(start, at) });
+        out.push({ sourceId: doc.id, start: at, end, text: t.slice(at, end) });
+        return;
+      }
+    }
     out.push({ sourceId: doc.id, start, end, text });
   };
   const stop = /[.!?।]+(?=\s|$)|\n+/g;
@@ -105,7 +119,7 @@ function typeOf(text: string): { type: ProjectType; noun: string } | undefined {
 
 /** Words after "for my" that name people or occasions, not a business: never a reason to split. */
 const NOT_A_BUSINESS =
-  /^(?:page|pages|account|handle|profile|feed|channel|late|delay(?:ed)?|reply|response|trouble|confusion|inconvenience|wait(?:ing)?|now|today|tomorrow|example|instance|sure|real|free|sale|customers?|clients?|users?|people|family|friends?|kids|children|students|team|staff|members|visitors|audience|followers|business|company|brand|work|project|me|us|it|this|that|launch|event|sale|offer|marketing|ads|diwali|festival|website|site|app|logo|home|phone|mobile|desktop)$/;
+  /^(?:both|all|each|them|these|those|before|total|page|pages|account|handle|profile|feed|channel|late|delay(?:ed)?|reply|response|trouble|confusion|inconvenience|wait(?:ing)?|now|today|tomorrow|example|instance|sure|real|free|sale|customers?|clients?|users?|people|family|friends?|kids|children|students|team|staff|members|visitors|audience|followers|business|company|brand|work|project|me|us|it|this|that|launch|event|sale|offer|marketing|ads|diwali|festival|website|site|app|logo|home|phone|mobile|desktop)$/;
 
 /** "for my gym" → "gym"; "bakery logo" → "bakery". */
 function businessOf(text: string, noun?: string): string | undefined {
@@ -141,7 +155,7 @@ function runsBusiness(text: string): string | undefined {
 
 /** Capitalised words that are not a business's own name. */
 const NOT_A_NAME =
-  /^(?:I|I'm|Im|Hi|Hello|Hey|Dear|Thanks|Thank|Please|Also|And|But|So|We|Our|My|Me|The|A|An|This|That|It|Its|Need|Needs|Budget|Rs|INR|Website|Site|App|Logo|Brand|Instagram|Facebook|WhatsApp|Google|YouTube|Android|iOS|Play|Store|India|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|Diwali|Navratri|Holi|Lohri|Eid|Christmas|Dussehra|Pongal|Onam|Ganesh|New|Year|ASAP|UI|UX|SEO|CA|Bhai|Sir|Madam|Ma'am|Regards|Best|Warm|Kind)$/;
+  /^(?:I|I'm|Im|Hi|Hello|Hey|Dear|Thanks|Before|After|By|Till|Until|Total|Both|For|From|With|Looking|Calm|Soft|Need|Thank|Please|Also|And|But|So|We|Our|My|Me|The|A|An|This|That|It|Its|Need|Needs|Budget|Rs|INR|Website|Site|App|Logo|Brand|Instagram|Facebook|WhatsApp|Google|YouTube|Android|iOS|Play|Store|India|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|Diwali|Navratri|Holi|Lohri|Eid|Christmas|Dussehra|Pongal|Onam|Ganesh|New|Year|ASAP|UI|UX|SEO|CA|Bhai|Sir|Madam|Ma'am|Regards|Best|Warm|Kind)$/;
 
 /**
  * The business's own name, when the client writes it: "for Sattva Yoga", "for my bakery Sweet
