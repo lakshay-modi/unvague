@@ -1517,4 +1517,14 @@ test.describe("Quick check and Full brief", () => {
     await page.reload();
     await expect(page.getByText("Just looking around?")).toBeVisible();
   });
+
+  test("the Record button is in the first HTML, at 1280 wide, before any script runs", async ({ page, request }) => {
+    const html = await (await request.get("/")).text();
+    expect(html).toContain('aria-label="Record a voice note"');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.route(/\.js(\?|$)/, (route) => route.abort());
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: "Record a voice note" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Attach files" })).toBeVisible();
+  });
 });
