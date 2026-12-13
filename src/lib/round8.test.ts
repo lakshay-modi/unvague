@@ -504,3 +504,14 @@ describe("Hinglish AI drafts stay Hinglish", async () => {
     expect(checkAiReply(input, fitted)).toEqual([]);
   });
 });
+
+describe("rule-read dates win", async () => {
+  const { buildAnalysis } = await import("./engine/analyze");
+  const ref = new Date(2026, 11, 14);
+  it("“before 9 January” stays by 8 Jan over the AI's “9 January”; no exact-date question for “Before Navratri”", () => {
+    const a = buildAnalysis([{ id: "typed", name: "t", kind: "text", text: "Need a website for my studio. Need it before 9 January." }], { projectType: "website", items: [{ status: "confirmed", decisionKey: "deadline", title: "Deadline: 9 January", quote: "9 January", why: "", question: "" }], tensions: [] }, {}, undefined, ref);
+    expect(a.items.filter((i) => i.decisionKey === "deadline").map((i) => i.title)).toEqual(["Deadline: by Fri, 8 Jan 2027"]);
+    const b = buildAnalysis([{ id: "typed", name: "t", kind: "text", text: "Instagram posts for my yoga studio, 3 a week. Before Navratri." }], { projectType: "content", items: [{ status: "unclear", decisionKey: "deadline", title: "Timeline", quote: "Before Navratri", why: "", question: "What exact date should the project be completed by?" }], tensions: [] }, {}, undefined, ref);
+    expect(b.questions.some((q) => /exact date/i.test(q.text))).toBe(false);
+  });
+});
