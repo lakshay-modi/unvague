@@ -19,6 +19,7 @@ import {
   type Draft,
 } from "@/lib/drafts";
 import { extractFile, kindOf, MAX_FILES } from "@/lib/extract";
+import { nearSame } from "@/lib/similar";
 import { Header } from "./Header";
 import { InputView, type FileEntry } from "./InputView";
 import { readSpoken } from "./Recorder";
@@ -198,13 +199,15 @@ export default function App() {
         )
           .then((source) =>
             setFiles((fs) => {
-              // Two files with the same text (a PDF and its screenshot): keep one, say why.
-              const same = fs.find((f) => f.id !== id && f.status === "ready" && f.source && flat(f.source.text) === flat(source.text) && flat(source.text));
+              // Two files with the same text (a PDF and its screenshot, a PNG and a JPG whose text reader
+              // got a letter different): keep one, say why, so the request isn't counted twice.
+              const same = fs.find((f) => f.id !== id && f.status === "ready" && f.source && nearSame(f.source.text, source.text));
+              const exact = same && flat(same.source!.text) === flat(source.text);
               return fs.map((f) =>
                 f.id !== id
                   ? f
                   : same
-                    ? { ...f, status: "error", message: `Same text as “${same.name}”, so it was left out.` }
+                    ? { ...f, status: "error", message: `${exact ? "Same text" : "Almost the same text"} as “${same.name}”, so it was left out.` }
                     : { ...f, status: "ready", source, message: undefined },
               );
             }),
