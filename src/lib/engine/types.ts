@@ -104,7 +104,11 @@ export interface Analysis {
   contacts?: Contact[];
   /** Questions the client asked ("Can you also suggest colours?"): to answer in the reply. */
   clientAsks?: Receipt[];
+  /** Social media posts (a content job with its own checklist), or design only (no build). */
+  variant?: Variant;
 }
+
+export type Variant = "social" | "design";
 
 export interface Contact {
   kind: "phone" | "email" | "upi";

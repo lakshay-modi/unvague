@@ -104,7 +104,7 @@ export function buildBrief(analysis: Analysis, ref: Date = new Date()): Brief {
   // or a clash such as "simple" vs "online booking") is open here too, whatever its parts say.
   const open = new Set(pointsOf(analysis, ref).filter((p) => p.status !== "confirmed").map((p) => p.key));
   const confirmed = analysis.items.filter((i) => i.status === "confirmed" && !open.has(i.decisionKey));
-  const fields: BriefField[] = decisionsFor(analysis.projectType).map((d) => {
+  const fields: BriefField[] = decisionsFor(analysis.projectType, analysis.variant).map((d) => {
     // Two budgets or two deadlines: show both, keep neither until the client says which.
     if (d.key === "budget" || d.key === "deadline") {
       const hits = analysis.items.filter((i) => i.status === "confirmed" && i.decisionKey === d.key);

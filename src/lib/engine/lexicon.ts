@@ -110,7 +110,7 @@ export const DELIVERABLE_TERMS: Record<ProjectType, RegExp> = {
 };
 
 export const BUDGET_PATTERN = /(?:₹|rs\.?|inr|\$|usd)\s?\d[\d,.]*\s?(?:k|lakh|lakhs|thousand)?|\b\d[\d,.]*\s?(?:k|lakh|lakhs|thousand|rupees|rs)\b|\bbudget(?: is| hai| of| around|:)?\s*\d[\d,.]{2,}(?:\s?(?:k|lakhs?|thousand)\b)?|\d[\d,.]*\s?(?:रुपये|रुपए|रूपये|हज़ार|हजार)|बजट(?: है| का| लगभग)?\s*\d[\d,.]{2,}/i;
-export const PAGES_PATTERN = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)[- ]?(?:pages?|screens?|sections?|(?:blog )?articles|blog posts)\b|\d+\s?(?:पेज|पन्ने)/i;
+export const PAGES_PATTERN = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)[- ]?(?:pages?|screens?|sections?|(?:blog )?articles|blog posts|(?:instagram |facebook |linkedin |social media )?(?:posts|reels)(?: (?:a|per|every) (?:week|day|month))?)\b|\d+\s?(?:पेज|पन्ने)/i;
 export const CONTENT_OWNER_PATTERN = /\b(?:we(?:'ll| will)? (?:provide|send|share|give)|i(?:'ll| will)? (?:provide|send|share|give)|you (?:write|arrange|provide) (?:the )?(?:content|text|photos|images))[^.!?\n]{0,40}|\b(?:content|photos?|text|images?)(?: sab)? hum (?:denge|bhejenge|de denge)|(?:कंटेंट|फोटो|फ़ोटो|टेक्स्ट)(?: सब)? (?:हम|मैं) (?:देंगे|भेजेंगे|दे देंगे|दूंगा|भेज दूंगा)/i;
 export const STYLE_REF_PATTERN = /\b(?:like|similar to|inspired by|reference:?)\s+(?:https?:\/\/[^\s)]+[^\s).,]|[\w.-]+\.(?:com|in|io|app|co)\b|[A-Z][\w]+(?: [A-Z][\w]+){0,3}(?:'s)?(?: (?:website|site|app))?)|\bjaisi [\w ]{2,20} ki hai/;
 /** Hinglish time spans like “10 din me”, “2 hafte mein”. */

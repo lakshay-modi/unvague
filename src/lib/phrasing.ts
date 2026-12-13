@@ -105,7 +105,27 @@ const MISSING_HI: Record<ProjectType, Partial<Record<DecisionKey, string>>> = {
   },
 };
 
+/** Hinglish for the social-posts and design-only checklists, by their English question. */
+const VARIANT_HI: Record<string, string> = {
+  "Which platforms are the posts for: Instagram, Facebook, LinkedIn or others?": "Posts kin platforms ke liye hain: Instagram, Facebook, LinkedIn ya koi aur?",
+  "How many posts or reels a week, and for how many weeks or months?": "Hafte mein kitne posts ya reels chahiye, aur kitne hafte ya mahine tak?",
+  "Who will supply the photos and videos for the posts?": "Posts ke liye photos aur videos kaun dega?",
+  "Any accounts whose posts you like, or brand colours and fonts to follow?": "Koi accounts jinke posts aapko pasand hain, ya brand colours aur fonts jo follow karne hain?",
+  "From what date should the posts start?": "Posts kis date se shuru hone chahiye?",
+  "Who will approve each post before it goes out?": "Har post jaane se pehle use approve kaun karega?",
+  "Is this a full redesign of every screen, or only some screens?": "Kya saari screens ka poora redesign hai, ya sirf kuch screens ka?",
+  "Should the designs be for Android, iPhone, or both?": "Designs Android ke liye chahiye, iPhone ke liye, ya dono?",
+  "Which screens need designing?": "Kaun kaun si screens design karni hain?",
+  "Will you share the current app, its screens or brand files?": "Kya aap abhi ka app, uski screens ya brand files share karenge?",
+  "By what date do you need the designs?": "Designs aapko kis date tak chahiye?",
+  "Who approves the final designs, and which tool should they be handed over in, for example Figma?": "Final designs kaun approve karega, aur unhe kis tool mein dena hai, jaise Figma?",
+  "Is this a full redesign of the site, or only some pages?": "Kya poori site ka redesign hai, ya sirf kuch pages ka?",
+  "Which pages need designing?": "Kaun kaun se pages design karne hain?",
+  "Will you share the current site, its text or brand files?": "Kya aap abhi ki site, uska text ya brand files share karenge?",
+};
+
 function hinglishAsk(q: Question, type: ProjectType): string {
+  if (q.kind === "missing" && VARIANT_HI[(q.original ?? q.text).trim()]) return VARIANT_HI[(q.original ?? q.text).trim()];
   const [a, b] = q.quotes ?? [];
   // Every word the client used for this point: “nice” aur “clean and fresh”.
   const said = (q.quotes ?? []).map((x) => `“${x}”`).join(" aur ");

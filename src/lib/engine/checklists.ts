@@ -1,4 +1,4 @@
-import type { DecisionKey, Priority, ProjectType } from "./types";
+import type { DecisionKey, Priority, ProjectType, Variant } from "./types";
 
 export interface Decision {
   key: DecisionKey;
@@ -72,8 +72,51 @@ export const CHECKLISTS: Record<ProjectType, Decision[]> = {
   ],
 };
 
-export function decisionsFor(type: ProjectType): Decision[] {
+/** Social media posts: platforms, how often, who supplies photos. Never logo or page checks. */
+const SOCIAL: Decision[] = [
+  { key: "deliverable", label: "Platforms", priority: "blocker", question: "Which platforms are the posts for: Instagram, Facebook, LinkedIn or others?" },
+  { key: "scope", label: "Posts per week", priority: "blocker", question: "How many posts or reels a week, and for how many weeks or months?" },
+  common.content("Who will supply the photos and videos for the posts?"),
+  common.style("Any accounts whose posts you like, or brand colours and fonts to follow?"),
+  common.deadline("From what date should the posts start?"),
+  common.budget(),
+  common.done("Who will approve each post before it goes out?"),
+];
+
+/** Design only ("no development, only design"): screens and handoff, no build or app store. */
+const DESIGN_ONLY: Partial<Record<ProjectType, Decision[]>> = {
+  mobile_app: [
+    { key: "deliverable", label: "Deliverable", priority: "blocker", question: "Is this a full redesign of every screen, or only some screens?" },
+    { key: "platform", label: "Platforms", priority: "important", question: "Should the designs be for Android, iPhone, or both?" },
+    { key: "scope", label: "Screens", priority: "blocker", question: "Which screens need designing?" },
+    common.content("Will you share the current app, its screens or brand files?"),
+    common.deadline("By what date do you need the designs?"),
+    common.budget(),
+    common.style("Can you share 2–3 apps whose look you like?"),
+    { key: "done", label: "Handoff", priority: "nice", question: "Who approves the final designs, and which tool should they be handed over in, for example Figma?" },
+  ],
+  website: [
+    { key: "deliverable", label: "Deliverable", priority: "blocker", question: "Is this a full redesign of the site, or only some pages?" },
+    { key: "scope", label: "Pages", priority: "blocker", question: "Which pages need designing?" },
+    common.content("Will you share the current site, its text or brand files?"),
+    common.deadline("By what date do you need the designs?"),
+    common.budget(),
+    common.style("Can you share 2–3 websites whose look you like?"),
+    { key: "done", label: "Handoff", priority: "nice", question: "Who approves the final designs, and which tool should they be handed over in, for example Figma?" },
+  ],
+};
+
+export function decisionsFor(type: ProjectType, variant?: Variant): Decision[] {
+  if (variant === "social" && type === "content") return SOCIAL;
+  if (variant === "design" && DESIGN_ONLY[type]) return DESIGN_ONLY[type]!;
   return CHECKLISTS[type];
+}
+
+/** Social posts, or design with no build, from the client's words. */
+export function variantOf(type: ProjectType, text: string): Variant | undefined {
+  if (type === "content" && /\b(?:instagram|facebook|linkedin|social media|reels?|posts? (?:a|per|every) (?:week|day|month))\b/i.test(text)) return "social";
+  if ((type === "mobile_app" || type === "website") && /\b(?:only (?:the )?(?:design|ui|ux|figma)|design only|just (?:the )?(?:design|ui)|no (?:development|coding|code|build)|(?:ui|ux|ui\/ux) (?:design|redesign) only|without (?:development|coding))\b/i.test(text)) return "design";
+  return undefined;
 }
 
 export const PROJECT_TYPE_LABEL: Record<ProjectType, string> = {

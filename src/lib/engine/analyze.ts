@@ -1,5 +1,5 @@
 import { clientQuestions } from "./asks";
-import { decisionsFor } from "./checklists";
+import { decisionsFor, variantOf } from "./checklists";
 import { describesBusiness, EXAMPLES_OF } from "./lexicon";
 import { contactSpans, unmaskText } from "./mask";
 import { findQuote } from "./normalize";
@@ -183,7 +183,8 @@ export function buildAnalysis(
 ): Analysis {
   const projectType: ProjectType = ai && TYPES.includes(ai.projectType) ? ai.projectType : detectProjectType(sources);
   const rules = rulesAnalysis(sources, projectType, refDate);
-  const decisions = decisionsFor(projectType);
+  const variant = variantOf(projectType, sources.map((s) => s.text).join("\n"));
+  const decisions = decisionsFor(projectType, variant);
 
   let droppedQuotes = 0;
   const items: Item[] = [];
@@ -312,11 +313,12 @@ export function buildAnalysis(
     }
   }
 
-  const points = pointsOf({ projectType, items, tensions }, refDate);
+  const points = pointsOf({ projectType, items, tensions, variant }, refDate);
   const counts = countsOf(points);
 
   return {
     projectType,
+    ...(variant ? { variant } : {}),
     items,
     tensions,
     questions: questionsOf(points, newId),
@@ -331,14 +333,14 @@ export function buildAnalysis(
 
 /** Recompute missing points, clarity and questions after the user changes a label. */
 export function refreshAnalysis(analysis: Analysis): Analysis {
-  const decisions = decisionsFor(analysis.projectType);
+  const decisions = decisionsFor(analysis.projectType, analysis.variant);
   const items = analysis.items.filter((i) => i.status !== "missing");
   for (const d of decisions) {
     if (!items.some((i) => i.decisionKey === d.key)) {
       items.push({ id: newId("m"), status: "missing", decisionKey: d.key, title: d.label, question: d.question, origin: "rules" });
     }
   }
-  const points = pointsOf({ projectType: analysis.projectType, items, tensions: analysis.tensions });
+  const points = pointsOf({ projectType: analysis.projectType, items, tensions: analysis.tensions, variant: analysis.variant });
   const counts = countsOf(points);
   return {
     ...analysis,

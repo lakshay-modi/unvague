@@ -74,8 +74,8 @@ const quoted = (items: Item[]) =>
 
 const CONFLICT_NAME: Partial<Record<DecisionKey, string>> = { budget: "budgets", deadline: "deadlines" };
 
-export function pointsOf(analysis: Pick<Analysis, "projectType" | "items" | "tensions">, ref: Date = new Date()): Point[] {
-  const decisions = decisionsFor(analysis.projectType);
+export function pointsOf(analysis: Pick<Analysis, "projectType" | "items" | "tensions" | "variant">, ref: Date = new Date()): Point[] {
+  const decisions = decisionsFor(analysis.projectType, analysis.variant);
   const known = new Set<string>(decisions.map((d) => d.key));
   const points: (Omit<Point, "status" | "ask" | "from"> & { question?: string })[] = decisions.map((d) => ({
     key: d.key,
