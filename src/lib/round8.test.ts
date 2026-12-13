@@ -401,3 +401,14 @@ describe("reply style", async () => {
     expect(clientNameOf([{ text: "Dear Sir,\nWe require a website.\nRegards,\nAnita Rao" }])).toMatch(/^Anita/);
   });
 });
+
+describe("UPI is payment info", async () => {
+  const { buildAnalysis } = await import("./engine/analyze");
+  it("a UPI line is never a feature, and no UPI ID shows in any quote", () => {
+    const text = "Need a website for my bakery Sweet Crumbs with a menu. Budget 20000, advance 5000 via UPI sweetcrumbs@okaxis.\nPayment: UPI sweetcrumbs@okaxis";
+    const a = buildAnalysis([{ id: "typed", name: "t", kind: "text", text }], { projectType: "website", items: [{ status: "confirmed", decisionKey: "features", title: "UPI payments", quote: "Payment: UPI sweetcrumbs@okaxis", why: "", question: "" }, { status: "confirmed", decisionKey: "budget", title: "Advance", quote: "advance 5000 via UPI sweetcrumbs@okaxis", why: "", question: "" }], tensions: [] }, {}, undefined, new Date(2026, 11, 14));
+    expect(a.items.some((i) => i.decisionKey === "features" && /pay|upi/i.test(i.title))).toBe(false);
+    expect(a.items.map((i) => i.receipt?.quote ?? "").join("\n")).not.toMatch(/okaxis/);
+    expect(a.items.find((i) => i.title === "Advance")?.receipt?.quote).toBe("advance 5000");
+  });
+});
