@@ -117,9 +117,16 @@ function typeOf(text: string): { type: ProjectType; noun: string } | undefined {
   return best && { type: best.type, noun: best.noun };
 }
 
+/**
+ * Words that are never a business's name or kind: pronouns and connectors in English and Hindi
+ * ("humko", "aur", "mera"), and words about the work's age ("current", "old", "existing").
+ */
+export const NOT_A_NAME_WORD =
+  /^(?:the|a|an|this|that|these|those|current|old|older|existing|previous|present|new|latest|own|same|other|another|whole|entire|i|we|us|me|my|our|you|your|it|its|he|she|they|them|his|her|their|hum|humko|hamko|humein|hamein|humne|main|mai|mujhe|mujhko|mera|meri|mere|mero|apna|apni|apne|hamara|hamari|hamare|humara|humari|humare|aap|aapka|aapki|aapke|tum|tumhara|aur|ya|par|lekin|magar|toh|to|bhi|ki|ka|ke|ko|se|me|mein|ek|yeh|ye|woh|wo|isko|usko|iska|uska|jo|kya|koi|kuch|sab|dono|liye)$/i;
+
 /** Words after "for my" that name people or occasions, not a business: never a reason to split. */
 const NOT_A_BUSINESS =
-  /^(?:both|all|each|them|these|those|before|total|page|pages|account|handle|profile|feed|channel|late|delay(?:ed)?|reply|response|trouble|confusion|inconvenience|wait(?:ing)?|now|today|tomorrow|example|instance|sure|real|free|sale|customers?|clients?|users?|people|family|friends?|kids|children|students|team|staff|members|visitors|audience|followers|business|company|brand|work|project|me|us|it|this|that|launch|event|sale|offer|marketing|ads|diwali|festival|website|site|app|logo|home|phone|mobile|desktop)$/;
+  /^(?:current|old|existing|previous|present|latest|both|all|each|them|these|those|before|total|page|pages|account|handle|profile|feed|channel|late|delay(?:ed)?|reply|response|trouble|confusion|inconvenience|wait(?:ing)?|now|today|tomorrow|example|instance|sure|real|free|sale|customers?|clients?|users?|people|family|friends?|kids|children|students|team|staff|members|visitors|audience|followers|business|company|brand|work|project|me|us|it|this|that|launch|event|sale|offer|marketing|ads|diwali|festival|website|site|app|logo|home|phone|mobile|desktop)$/;
 
 /** "for my gym" → "gym"; "bakery logo" → "bakery". */
 function businessOf(text: string, noun?: string): string | undefined {
@@ -127,7 +134,7 @@ function businessOf(text: string, noun?: string): string | undefined {
   if (forMy) {
     const w = forMy[1].toLowerCase().split(" ");
     const stop = /^(?:by|before|within|in|on|at|and|with|budget|asap|the|next|around|about|under|max|rs|inr|days?|weeks?|months?|which|that|where|please|pls|urgently|quickly|soon|jaldi|chahiye|needed|ready|also|too|is|was|will|should|can|i|we|so|due|ke|ki|ka|se|me|mein)$/;
-    const first = w[0] && !stop.test(w[0]) && !NOT_A_BUSINESS.test(w[0]) ? w[0] : undefined;
+    const first = w[0] && !stop.test(w[0]) && !NOT_A_BUSINESS.test(w[0]) && !NOT_A_NAME_WORD.test(w[0]) ? w[0] : undefined;
     // "for my bakery Sweet Crumbs": a capitalised word after a plain one is the business's name, not part of its kind.
     const named = /^\p{Lu}/u.test(forMy[1].split(" ")[1] ?? "") && !/^\p{Lu}/u.test(forMy[1]);
     const kept = first && w[1] && !named && !stop.test(w[1]) && !NOT_A_BUSINESS.test(w[1]) ? w.join(" ") : first;
@@ -135,11 +142,11 @@ function businessOf(text: string, noun?: string): string | undefined {
   }
   // "apni bakery ke liye": Hinglish for "for my bakery".
   const apni = /\b(?:apni|apne|meri|mera|mere|hamari|hamara|humari|humara|hamare)\s+(\p{L}+)\s+(?:ke|ki|ka)\s+liye\b/iu.exec(text);
-  if (apni && !NOT_A_BUSINESS.test(apni[1].toLowerCase())) return apni[1].toLowerCase();
+  if (apni && !NOT_A_BUSINESS.test(apni[1].toLowerCase()) && !NOT_A_NAME_WORD.test(apni[1])) return apni[1].toLowerCase();
   if (noun) {
     // Only where the sentence starts with it ("Bakery logo, 8000…"), not "feels like a booking app".
     const before = new RegExp(`^[\\s\\-–•*\\d.)]*(?:(?:also|and|plus|then|aur)\\s+)?(?:(?:a|an|my|our|ek)\\s+)?([a-z]+)\\s+${noun.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").exec(text);
-    if (before && !NOT_A_BUSINESS.test(before[1].toLowerCase()) && !/^(?:a|an|the|my|our|new|ek|simple|modern|nice|good|small|basic|one|need|needs|want|wants|its|premium|clean|mobile|android|ios|landing|web|full|whole|static|single|proper|online|ecommerce|custom|fresh|cool|professional|another|second|also|and|plus|or|also)$/i.test(before[1])) return before[1].toLowerCase();
+    if (before && !NOT_A_BUSINESS.test(before[1].toLowerCase()) && !NOT_A_NAME_WORD.test(before[1]) && !/^(?:a|an|the|my|our|new|ek|simple|modern|nice|good|small|basic|one|need|needs|want|wants|its|premium|clean|mobile|android|ios|landing|web|full|whole|static|single|proper|online|ecommerce|custom|fresh|cool|professional|another|second|also|and|plus|or|also)$/i.test(before[1])) return before[1].toLowerCase();
   }
   return undefined;
 }
@@ -168,7 +175,7 @@ export function brandOf(text: string): string | undefined {
     new RegExp(`\\b(?:shop|store|studio|salon|caf[eé]|bakery|boutique|clinic|firm|company|business|brand|restaurant|gym|academy|agency|tapri|dukaan|dukan|dhaba|parlour|parlor)\\s*,?\\s+(?:hai\\s+|is\\s+)?(?:called\\s+|named\\s+)?${NAME}`, "u"),
     new RegExp(`\\bfor\\s+(?:my|our|the)\\s+(?:[a-z]+\\s+){1,2}${NAME}`, "u"),
     new RegExp(`\\b(?:called|named)\\s+${NAME}`, "u"),
-    new RegExp(`\\b(?:from|at|for)\\s+${NAME}`, "u"),
+    new RegExp(`\\b(?:from|at|for|behalf of)\\s+${NAME}`, "u"),
     new RegExp(`\\b(?:[Ww]e are|[Ww]e're)\\s+${NAME}`, "u"),
     new RegExp(`\\b(?:run|runs|own|owns|manage|manages)\\s+${NAME}`, "u"),
   ];
@@ -236,6 +243,16 @@ function deadlineOf(text: string, ref: Date): string | undefined {
 
 const fmtDate = (s: string) => new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
+/**
+ * One email from one client: it opens with a greeting and closes with a sign-off and a name.
+ * However many things it mentions ("our current website", "a law firm"), it is one request
+ * unless the client says another job is separate.
+ */
+function signedEmail(text: string): boolean {
+  return /^\s*(?:dear|respected|hi|hello|hey|greetings|good (?:morning|afternoon|evening))\b/i.test(text) &&
+    /(?:^|\n)\s*(?:regards|best regards|warm regards|kind regards|thanks(?: and regards| & regards)?|thank you|sincerely|yours (?:sincerely|faithfully|truly)|cheers|dhanyavaad)[,.!]?\s*\n\s*\S/i.test(text);
+}
+
 const SEPARATE = /\b(?:separately|separate(?:ly)? (?:project|job|thing|work|request)|another (?:project|job|thing)|different (?:project|job)|unrelated|alag se)\b/i;
 
 /** Splits the sources into separate requests. One request (the usual case) returns one part. */
@@ -244,6 +261,8 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
   for (const doc of sources) {
     let startedHere = false;
     const sender = sources.length > 1 ? senderOf(doc.text) : undefined;
+    // A signed email is one client's one request, unless the client says a job is separate.
+    const oneEmail = signedEmail(doc.text) && !SEPARATE.test(doc.text);
     for (const p of sentences(doc)) {
       const t = typeOf(p.text);
       // "my sister runs a small bakery and needs a logo": a business someone runs, beside a job.
@@ -262,7 +281,7 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
       const addedOn = otherKind && /^\s*(?:also|and also|plus|aur|saath (?:hi|mein)|along with that)\b/i.test(p.text) && !/\b(?:site|website|app|logo)\b/i.test(p.text.replace(t!.noun, ""));
       const apart = otherKind && (SEPARATE.test(p.text) || addedOn);
       const differs =
-        !!g && !!t && (otherBusiness || apart || (otherKind && !!(budget || deadline) && !!(g.budget || g.deadline)));
+        !!g && !!t && !(oneEmail && startedHere) && (otherBusiness || apart || (otherKind && !!(budget || deadline) && !!(g.budget || g.deadline)));
       // A new file starts a new request when it names a job of its own, or comes from someone else
       // (Meera's yoga studio PDF and Neha's florist screenshot are two clients, never one brief).
       const otherSender = !!g && !startedHere && !!sender && !!g.sender && sender !== g.sender;
