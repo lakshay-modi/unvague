@@ -340,3 +340,14 @@ describe("gym sites list membership plans and trainers", () => {
     expect(askIn(q, "hinglish", "website")).toMatch(/^Kaun kaun se pages chahiye\? Jaise Home, Membership plans, Trainers/);
   });
 });
+
+describe("the enquiry feature reads as a feature", () => {
+  it("\"send us an enquiry\" is \"Enquiry form\", from the rules or the AI", () => {
+    for (const ai of [null, { items: [{ status: "confirmed", decisionKey: "features", title: "Enquiry", quote: "send us an enquiry", why: "", question: "" }] }]) {
+      const brief = buildBrief(buildAnalysis(typed(CA_EMAIL), ai as never, {}, undefined, ref), ref);
+      const lines = confirmedLines(brief, "english").join("\n");
+      expect(lines).toMatch(/Enquiry form/);
+      expect(lines).not.toMatch(/send (?:us|you) an enquiry/i);
+    }
+  });
+});
