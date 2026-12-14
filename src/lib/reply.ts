@@ -102,7 +102,8 @@ export function recapLines(confirmed: string[], lang: ReplyLang = "english"): st
   const features = confirmed.filter((c) => /^Feature:\s*/.test(c)).map((c) => low(c.replace(/^Feature:\s*/, "").trim()));
   // What they need is one line, however many deliverables: "App" and "UI/UX design" are not two
   // "What you need" lines, and a name inside another ("App" in "App design") is said once.
-  const made = confirmed.map((c) => /^(?:Deliverable|Kaam):\s*(.+)$/.exec(c)?.[1].trim()).filter((x): x is string => !!x);
+  // "UI/UX design only" is what they need; "only" is how they said it.
+  const made = confirmed.map((c) => /^(?:Deliverable|Kaam):\s*(.+)$/.exec(c)?.[1].trim().replace(/\s+only$/i, "")).filter((x): x is string => !!x);
   const needs = made.filter((x, i) => made.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i && !made.some((y) => y !== x && y.toLowerCase().includes(x.toLowerCase())));
   const out: string[] = [];
   let featuresAt = -1;

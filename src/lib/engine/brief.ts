@@ -150,7 +150,12 @@ export function buildBrief(analysis: Analysis, ref: Date = new Date()): Brief {
 
   const lineItems = confirmed.filter((i) => i.decisionKey === "deliverable" || i.decisionKey === "features");
   const keep = distinct(lineItems.map(pointText));
+  // Design only: "UI/UX design" already says what is made, so a bare "app" beside it is the same
+  // thing said twice.
+  const designed = analysis.variant === "design" && lineItems.some((i) => i.decisionKey === "deliverable" && /\bdesign\b/i.test(pointText(i)));
+  const bare = (i: Item) => i.decisionKey === "deliverable" && /^(?:an?\s+|the\s+)?(?:mobile\s+|android\s+|ios\s+)?(?:app|application|website|site)$/i.test(pointText(i).trim());
   const deliverables: BriefDeliverable[] = lineItems
+    .filter((i) => !(designed && bare(i)))
     .filter((i, k, arr) => keep.includes(pointText(i)) && arr.findIndex((j) => pointText(j) === pointText(i)) === k)
     .map((i) => {
       const summary = summaryOf(i);
