@@ -245,3 +245,22 @@ describe("saved drafts are worked out again with today's rules and date", async 
     expect(fresh.id).toBe("d1");
   });
 });
+
+describe("the reply never renames the client's pages", async () => {
+  const { youify } = await import("./phrasing");
+  const { fitAiReply } = await import("./reply");
+
+  it("keeps \"Our Lawyers\" and \"Contact Us\", and turns only plain pronouns", () => {
+    expect(youify("Home, Practice Areas, Our Lawyers and Contact Us")).toBe("Home, Practice Areas, Our Lawyers and Contact Us");
+    expect(youify("Pages “Our Story” and My Account")).toBe("Pages “Our Story” and My Account");
+    expect(youify("Website for my gym")).toBe("Website for your gym");
+    expect(youify("we need our logo")).toBe("you need your logo");
+  });
+
+  it("an AI draft that says \"Your Lawyers\" gets the client's page name back", () => {
+    const input = { style: "email" as const, lang: "english" as const, confirmed: ["Pages: Home, Practice Areas, Our Lawyers and Contact Us"], questions: ["Will you provide the text?"] };
+    const out = fitAiReply(input, { subject: "s", opening: "o", nextStep: "n", goalLine: "You'd like a site with Home, Practice Areas, Your Lawyers and Contact Us pages.", questions: ["Will you send the text for Your Lawyers?"] });
+    expect(out.goalLine).toContain("Our Lawyers");
+    expect(out.questions[0]).toContain("Our Lawyers");
+  });
+});
