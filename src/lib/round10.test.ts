@@ -109,3 +109,27 @@ describe("plan phases: one setup phase, never both", () => {
     expect(labels.filter((l) => /framework|setup/i.test(l))).toEqual(["Framework and architecture"]);
   });
 });
+
+describe("page names are pages, not features", () => {
+  it("\"Contact Us\" in the page list is not a contact form; the enquiry sentence is", () => {
+    const a = buildAnalysis(typed("We are Mehra & Sons Chartered Accountants. We need a website with these pages: Home, Services, About Us, Our Team and Contact Us. Budget Rs 50,000."), null, {}, undefined, ref);
+    expect(a.items.some((i) => i.decisionKey === "features" && i.receipt?.quote === "Contact Us")).toBe(false);
+    const b = buildAnalysis(typed(CA_EMAIL), null, {}, undefined, ref);
+    expect(b.items.find((i) => i.decisionKey === "features")?.receipt?.quote).toBe("send us an enquiry");
+  });
+  it("the plan designs exactly the pages listed", async () => {
+    const { buildPlan, defaultSettings, pagesIn } = await import("./plan");
+    for (const text of [CA_EMAIL, "Mehra & Sons needs a website. Pages: Home, About Us, Services, Our Team, Contact Us. Budget Rs 50,000."]) {
+      const a = buildAnalysis(typed(text), null, {}, undefined, ref);
+      const brief = buildBrief(a, ref);
+      expect(pagesIn(brief)).toBe(5);
+      expect(buildPlan(brief, a.questions, "website", defaultSettings(ref), ref).rows.map((r) => r.label)).toContain("Design: 5 pages");
+    }
+  });
+  it("an AI \"Contact Us\" feature is dropped, a page list never counts a form as a page", async () => {
+    const { pagesIn } = await import("./plan");
+    const a = buildAnalysis(typed(CA_EMAIL), { items: [{ status: "confirmed", decisionKey: "features", title: "Contact form", quote: "Contact Us", why: "", question: "" }] } as never, {}, undefined, ref);
+    expect(a.items.some((i) => i.origin === "ai" && i.decisionKey === "features")).toBe(false);
+    expect(pagesIn({ fields: [{ key: "scope", status: "confirmed", value: "Home, Services, About Us, Our Team, Contact Us, contact form, booking" }] } as never)).toBe(5);
+  });
+});
