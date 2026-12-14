@@ -533,3 +533,16 @@ describe("live-found: café, Figma and gym chat", async () => {
     expect(hi).not.toMatch(/exact matlab kya hai/);
   });
 });
+
+describe("live-found: a Hinglish features point", async () => {
+  const { buildAnalysis } = await import("./engine/analyze");
+  const { askIn } = await import("./phrasing");
+  it("asks what to show, never what the sentence means", () => {
+    const t = "Hello, mujhe apne gym ke liye website chahiye. membership plans aur class timings dikhane hain. budget 35k, Holi se pehle";
+    const ai = { projectType: "website" as const, tensions: [], items: [{ status: "unclear" as const, decisionKey: "features", title: "What to show", quote: "membership plans aur class timings dikhane", why: "x", question: "What details should the membership plans and class timings show?" }] };
+    const a = buildAnalysis(typed(t), ai as never, {}, undefined, ref);
+    const hi = a.questions.map((q) => askIn(q, "hinglish", a.projectType)).join("\n");
+    expect(hi).not.toMatch(/matlab kya hai/);
+    expect(hi).toMatch(/kya kya dikhana/);
+  });
+});
