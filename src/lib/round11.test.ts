@@ -116,3 +116,21 @@ describe("the AI email on a formal law firm email", () => {
     }
   });
 });
+
+describe("the Hinglish yoga split", () => {
+  const YOGA = "Namaste, mera yoga studio hai Shakti Yoga. Mujhe ek website chahiye, look calm aur natural hona chahiye. Aur Instagram reels bhi banwani hain, 8 reels a month. Total budget 35000.";
+  it("names each part for its deliverable and business, keeps reels, and gives both parts the look", () => {
+    const parts = splitRequests(typed(YOGA), ref);
+    expect(parts.map((p) => p.label)).toEqual(["Website for Shakti Yoga", "Instagram reels for Shakti Yoga"]);
+    for (const p of parts) {
+      const a = buildAnalysis(p.sources, null, {}, undefined, ref);
+      expect(a.items.find((i) => i.decisionKey === "style")?.receipt?.quote).toBe("calm aur natural");
+    }
+  });
+  it("Go deeper never calls a yoga studio a gym", async () => {
+    const { buildDeep, businessOf } = await import("./engine/deep");
+    expect(businessOf(YOGA)).toBe("yoga");
+    const deep = buildDeep({ projectType: "website" }, typed(YOGA), null);
+    expect(deep.checks.map((c) => `${c.label} ${c.question ?? ""}`).join(" ")).not.toMatch(/\bgym\b/i);
+  });
+});
