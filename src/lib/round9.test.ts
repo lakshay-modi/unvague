@@ -137,3 +137,48 @@ describe("a self-corrected festival uses the latest one everywhere", async () =>
     expect(a.items.find((i) => i.decisionKey === "deadline")?.title).toMatch(/^Deadline: by Sun, 21 Mar 2027/);
   });
 });
+
+describe("voice notes: misheard words are flagged, never turned into amounts", async () => {
+  const { buildAnalysis, namesAmount } = await import("./engine/analyze");
+  const { looksGarbled, shakySpeech } = await import("./transcript");
+  const { readFileSync } = await import("node:fs");
+
+  it("a budget the AI read from a misheard word becomes a question", () => {
+    const text = "Mujhe apni dukaan ke liye website chahiye. Budget Hazaru hai. Design हाई quality.";
+    const ai = {
+      projectType: "website" as const,
+      items: [
+        { status: "confirmed" as const, decisionKey: "budget", title: "Budget of one thousand", quote: "Hazaru", why: "", question: "" },
+        { status: "confirmed" as const, decisionKey: "budget", title: "Budget is high", quote: "हाई", why: "", question: "" },
+      ],
+      tensions: [],
+    };
+    const a = buildAnalysis([{ id: "v", name: "voice", kind: "audio", text }], ai as never, {}, undefined, ref);
+    expect(a.items.filter((i) => i.decisionKey === "budget" && i.status === "confirmed")).toEqual([]);
+    expect(a.questions.some((q) => /Hazaru/.test(q.text) && /budget in rupees/.test(q.text))).toBe(true);
+  });
+
+  it("real amounts in figures or number words still count", () => {
+    for (const q of ["15000", "pandrah hazaar", "fifteen thousand", "Rs. 8,000", "das hazaar rupaye", "पंद्रह हज़ार"]) expect(namesAmount(q), q).toBe(true);
+    for (const q of ["Hazaru", "हाई", "high", "hazaar", "kam"]) expect(namesAmount(q), q).toBe(false);
+  });
+
+  it("the service's own doubt or garbled text marks a transcript to check", () => {
+    const seg = (logprob: number) => ({ start: 0, end: 4, text: "x", noSpeech: 0.01, logprob });
+    expect(shakySpeech({ text: "x", segments: [seg(-0.7)], words: [], duration: 4 })).toBe(true);
+    expect(shakySpeech({ text: "x", segments: [seg(-0.2)], words: [], duration: 4 })).toBe(false);
+    expect(looksGarbled("Bdgt hzr pnch xx qq zz website")).toBe(true);
+    expect(looksGarbled("Mujhe apni dukaan ke liye ek website chahiye, budget 15 hazaar hai.")).toBe(false);
+    expect(looksGarbled("I need a website for my bakery before Diwali.")).toBe(false);
+  });
+
+  it("the check screen warns and the route flags doubtful speech; Hindi on Auto is romanised", () => {
+    const confirm = readFileSync("src/components/ConfirmView.tsx", "utf8");
+    expect(confirm).toMatch(/s\.doubtful \|\| looksGarbled\(s\.text\)/);
+    expect(confirm).toMatch(/may be misheard/);
+    const route = readFileSync("src/app/api/transcribe/route.ts", "utf8");
+    expect(route).toMatch(/doubtful: true/);
+    expect(route).toMatch(/a\.run\(file, "hi"\)/);
+    expect(route).toMatch(/romanise\(/);
+  });
+});
