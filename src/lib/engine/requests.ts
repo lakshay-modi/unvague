@@ -102,7 +102,8 @@ function joinPieces(pieces: Piece[], sources: SourceDoc[]): string {
   for (const p of pieces) {
     const text = sources.find((d) => d.id === p.sourceId)?.text ?? p.text;
     if (last && last.sourceId === p.sourceId && last.end === p.start) out += text.slice(p.start, p.end);
-    else out += (out ? " " : "") + text.slice(p.start, p.end).replace(/^\s+/, "");
+    // Pieces that weren't next to each other are kept apart ("…"), so no quote can run across the gap.
+    else out += (out ? (last && last.sourceId === p.sourceId && !/[.!?]\s*$/.test(out) ? " … " : " ") : "") + text.slice(p.start, p.end).replace(/^\s+/, "");
     last = p;
   }
   return out.trim();
@@ -376,8 +377,27 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
         const othersLack = kinds.every((k) => real.filter((o) => o !== g).every((o) => !(k === "budget" ? o.budget : o.deadline)));
         if (TOTAL.test(p.text) || othersLack) shared.push(p);
       }
+    // "…aur Instagram reels chahiye, calm look, budget 30000 total, 3 hafte mein": a budget or date
+    // said once inside one part's sentence covers every part when it says "total", or when no
+    // other part has one of its own. Only that clause is shared, never the rest of the sentence.
+    for (const g of real)
+      for (const p of g.pieces) {
+        if (p.loose || shared.includes(p)) continue;
+        const re = /[^,;]+/g;
+        for (let m = re.exec(p.text); m; m = re.exec(p.text)) {
+          const clause = m[0];
+          const kinds = [...(budgetOf(clause) ? (["budget"] as const) : []), ...(deadlineOf(clause, ref) ? (["deadline"] as const) : [])];
+          if (!kinds.length) continue;
+          const othersLack = kinds.every((k) => real.filter((o) => o !== g).every((o) => !o.pieces.some((q) => q !== p && (k === "budget" ? budgetOf(q.text) : deadlineOf(q.text, ref)))));
+          if (!TOTAL.test(clause) && !(othersLack && TOTAL.test(p.text))) continue;
+          const lead = clause.length - clause.trimStart().length;
+          const start = p.start + m.index + lead;
+          const text = clause.trim().replace(/[.!]+$/, "");
+          shared.push({ sourceId: p.sourceId, start, end: start + text.length, text } as Piece);
+        }
+      }
     for (const g of real) {
-      for (const p of shared) if (!g.pieces.includes(p)) g.pieces.push(p);
+      for (const p of shared) if (!g.pieces.some((q) => q === p || (q.sourceId === p.sourceId && q.start <= p.start && q.end >= p.end))) g.pieces.push(p);
       g.pieces.sort((a, b) => (a.sourceId === b.sourceId ? a.start - b.start : sources.findIndex((d) => d.id === a.sourceId) - sources.findIndex((d) => d.id === b.sourceId)));
       g.budget ??= shared.map((p) => budgetOf(p.text)).find(Boolean);
       g.deadline ??= shared.map((p) => deadlineOf(p.text, ref)).find(Boolean);

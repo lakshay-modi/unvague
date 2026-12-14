@@ -27,3 +27,21 @@ describe("1. plan duplicates (Mehta & Associates)", () => {
     }
   });
 });
+
+describe("2. one budget and date for both parts", () => {
+  const INPUT = "Mujhe meri yoga studio ke liye website aur Instagram reels chahiye, calm aur natural look, budget 30000 total, 3 hafte mein.";
+  it("shows ₹30,000 and the date on every part as shared", () => {
+    const parts = splitRequests(typed(INPUT), ref);
+    expect(parts.map((p) => p.label)).toEqual(["Website for the yoga studio", "Instagram reels for the yoga studio"]);
+    for (const p of parts) {
+      expect(p.budget).toBe("₹30,000");
+      expect(p.deadline).toBeTruthy();
+      expect(p.sharedKeys).toEqual(["budget", "deadline"]);
+    }
+  });
+  it("never stitches words that weren't next to each other into one quote", async () => {
+    const { findQuote } = await import("./engine/normalize");
+    const site = splitRequests(typed(INPUT), ref)[0].sources;
+    expect(findQuote(site, "Mujhe meri yoga studio ke liye website calm aur natural look")).toBeNull();
+  });
+});
