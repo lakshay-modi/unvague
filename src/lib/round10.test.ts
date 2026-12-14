@@ -351,3 +351,14 @@ describe("the enquiry feature reads as a feature", () => {
     }
   });
 });
+
+describe("a menu card stays a print job when the AI says other", () => {
+  it("keeps the print questions and drops an AI Menu feature", () => {
+    const text = "Need a menu card for Tapri Junction, a5 size, print ready files by 28 Dec. Budget 2500.";
+    const a = buildAnalysis(typed(text), { projectType: "other", items: [{ status: "confirmed", decisionKey: "features", title: "Menu", quote: "menu", why: "", question: "" }] } as never, {}, undefined, ref);
+    expect(a.projectType).toBe("branding");
+    expect(a.variant).toBe("print");
+    expect(a.items.some((i) => i.decisionKey === "features")).toBe(false);
+    expect(a.questions.map((q) => q.text).join(" ")).toMatch(/items and prices/);
+  });
+});
