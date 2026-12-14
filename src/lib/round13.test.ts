@@ -64,3 +64,18 @@ describe("3. print jobs (Sugar Bloom a5 brochure)", () => {
     expect(deep).not.toMatch(/logo/i);
   });
 });
+
+describe("4. Hinglish template (dukaan)", () => {
+  it("asks about \"simple\" once, and never \"Aapne X kaha. Is baare mein thoda aur detail…\"", async () => {
+    const { askAll, askIn } = await import("./phrasing");
+    const qs = [
+      { id: "1", kind: "vague", term: "Size of the project", decisionKey: "scope", text: "?", quotes: ["simple sa"] },
+      { id: "2", kind: "ai", decisionKey: "style", text: "?", quotes: ["simple sa but premium lagna chahiye"] },
+      { id: "3", kind: "missing", decisionKey: "content", text: "Will you provide the text and photos, or should I arrange them?" },
+    ];
+    const out = askAll(qs as never, "hinglish", "website").map((x) => x.text);
+    expect(out.filter((t) => /simple/.test(t))).toHaveLength(1);
+    expect(askIn(qs[1] as never, "hinglish", "website")).not.toMatch(/Is baare mein thoda aur detail/);
+    expect(askIn({ id: "4", kind: "ai", decisionKey: "other", text: "?", quotes: ["dukaan type"] } as never, "hinglish", "website")).not.toMatch(/Aapne .* kaha\. Is baare mein/);
+  });
+});

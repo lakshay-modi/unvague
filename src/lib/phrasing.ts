@@ -228,7 +228,10 @@ function hinglishAsk(q: Question, type: ProjectType): string {
       if (!(q.quotes ?? []).some((x) => !GENERIC_QUOTE.test(x.trim()))) return "Is baare mein thoda detail mein bata sakte hain?";
       // Never "Iska exact matlab kya hai?" about a sentence the client wrote plainly: ask what it needs.
       if (a && q.decisionKey === "features") return `Aapne ${said} kaha. Ismein kya kya dikhana ya karna hai, thoda detail mein bata dijiye?`;
-      return a ? `Aapne ${said} kaha. Is baare mein thoda aur detail de sakte hain, taaki main sahi plan karun?` : "Is baare mein thoda detail mein bata sakte hain?";
+      // One concrete question, never "Aapne X kaha. Is baare mein thoda aur detail…".
+      if (a && q.decisionKey === "style") return `${said} se aapka matlab kya hai? Aisi 2–3 ${EXAMPLES_HI[type]} share kar sakte hain jo aapko pasand hain?`;
+      if (MISSING_HI[type]?.[q.decisionKey] ?? MISSING_HI.other[q.decisionKey]) return (MISSING_HI[type]?.[q.decisionKey] ?? MISSING_HI.other[q.decisionKey])!;
+      return a ? `${said} se aapka exact matlab kya hai?` : "Is baare mein thoda detail mein bata sakte hain?";
   }
   return q.text.trim();
 }
@@ -278,6 +281,27 @@ function englishAsk(q: Question, type: ProjectType): string {
 }
 
 /** The question as it goes to the client, in the reply's language. */
+const STOP = /^(?:sa|si|se|but|aur|and|the|lagna|lagni|chahiye|hona|honi|hai|hain|look|wala|wali|ek|ki|ka|ke|mein|bhi|very|bahut)$/i;
+const wordsOf = (q: Question) => new Set((q.quotes ?? []).flatMap((x) => x.toLowerCase().split(/[^\p{L}]+/u)).filter((w) => w.length >= 3 && !STOP.test(w)));
+
+/**
+ * Every question as sent, in order: a question about a phrase an earlier one already asked about
+ * ("simple" in question 1, then "simple sa but premium lagna chahiye") is left out.
+ */
+export function askAll(qs: Question[], lang: Lang, type: ProjectType): { q: Question; text: string }[] {
+  const seen = new Set<string>();
+  const out: { q: Question; text: string }[] = [];
+  for (const q of qs) {
+    const text = askIn(q, lang, type);
+    if (!text) continue;
+    const words = wordsOf(q);
+    if ([...words].some((w) => seen.has(w))) continue;
+    words.forEach((w) => seen.add(w));
+    out.push({ q, text });
+  }
+  return out;
+}
+
 export function askIn(q: Question, lang: Lang, type: ProjectType): string {
   const edited = q.original !== undefined && q.text.trim() !== q.original.trim();
   if (edited) return q.text.trim();

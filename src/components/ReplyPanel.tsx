@@ -28,7 +28,7 @@ import {
   type ReplyTone,
 } from "@/lib/reply";
 import { brandOf } from "@/lib/engine/requests";
-import { askIn } from "@/lib/phrasing";
+import { askAll } from "@/lib/phrasing";
 import { ChatIcon, CheckIcon, CopyIcon, MailIcon } from "./icons";
 
 const PROFILE_KEY = "unvague:profile";
@@ -81,7 +81,7 @@ export function ReplyPanel({
   const phone = contacts.find((c) => c.kind === "phone")?.value;
   const email = contacts.find((c) => c.kind === "email")?.value;
   // Short asks only the questions that matter most; the rest wait for the brief.
-  const asked = questionsForTone(draft.questions, tone).map((q) => ({ q, text: askIn(q, replyLang, draft.analysis.projectType) })).filter((x) => x.text);
+  const asked = askAll(questionsForTone(draft.questions, tone), replyLang, draft.analysis.projectType);
   const input: ReplyInput = {
     style,
     lang,
