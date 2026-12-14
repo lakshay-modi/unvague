@@ -148,3 +148,18 @@ describe("waiting-on-the-client labels point at the right question", () => {
     expect(b.question).not.toBe(2);
   });
 });
+
+describe("a refreshed draft gets today's title", () => {
+  const sources = typed("Need a menu card for Chai Corner, A4 size, print ready files by 20 Dec. Budget 3000.");
+  it("\"Request for Chai Corner\" becomes \"Menu card for Chai Corner\"", async () => {
+    const { freshTitle } = await import("./engine/requests");
+    expect(freshTitle("Request for Chai Corner", sources)).toBe("Menu card for Chai Corner");
+    expect(freshTitle("Website for the gym", typed("Website bhi chahiye, budget 20000"))).toBe("Website for the gym");
+  });
+  it("refreshDraft recomputes the title", async () => {
+    const { refreshDraft } = await import("./refresh-draft");
+    const analysis = buildAnalysis(sources, null, {}, undefined, ref);
+    const old = { id: "x", title: "Request for Chai Corner", createdAt: 0, updatedAt: 0, sources, analysis, brief: buildBrief(analysis, ref), questions: analysis.questions, engine: "9.1" };
+    expect(refreshDraft(old as never, ref.getTime()).title).toBe("Menu card for Chai Corner");
+  });
+});
