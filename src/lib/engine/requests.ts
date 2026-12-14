@@ -128,7 +128,7 @@ export const NOT_A_NAME_WORD =
 
 /** Words after "for my" that name people or occasions, not a business: never a reason to split. */
 const NOT_A_BUSINESS =
-  /^(?:current|old|existing|previous|present|latest|both|all|each|them|these|those|before|total|page|pages|account|handle|profile|feed|channel|late|delay(?:ed)?|reply|response|trouble|confusion|inconvenience|wait(?:ing)?|now|today|tomorrow|example|instance|sure|real|free|sale|customers?|clients?|users?|people|family|friends?|kids|children|students|team|staff|members|visitors|audience|followers|business|company|brand|work|project|me|us|it|this|that|launch|event|sale|offer|marketing|ads|diwali|festival|website|site|app|logo|home|phone|mobile|desktop)$/;
+  /^(?:current|old|existing|previous|present|latest|both|all|each|them|these|those|before|total|page|pages|account|handle|profile|feed|channel|late|delay(?:ed)?|reply|response|trouble|confusion|inconvenience|wait(?:ing)?|now|today|tomorrow|example|instance|sure|real|free|sale|customers?|clients?|users?|people|family|friends?|kids|children|students|team|staff|members|visitors|audience|followers|business|company|brand|work|project|me|us|it|this|that|launch|event|sale|offer|marketing|ads|diwali|festival|website|site|app|logo|home|phone|mobile|desktop|professional|modern|simple|nice|good|beautiful|premium|basic|clean|new|proper)$/;
 
 /** "for my gym" → "gym"; "bakery logo" → "bakery". */
 function businessOf(text: string, noun?: string): string | undefined {
@@ -280,7 +280,8 @@ const fmtDate = (s: string) => new Date(s).toLocaleDateString("en-GB", { day: "n
  * unless the client says another job is separate.
  */
 function signedEmail(text: string): boolean {
-  return /^\s*(?:dear|respected|hi|hello|hey|greetings|good (?:morning|afternoon|evening))\b/i.test(text) &&
+  // "Subject: …", "To: …" lines above the greeting are the same email.
+  return /^\s*(?:(?:subject|re|fwd?|to|cc|from|date)\s*:[^\n]*\n\s*)*(?:dear|respected|hi|hello|hey|greetings|good (?:morning|afternoon|evening))\b/i.test(text) &&
     /(?:^|\n)\s*(?:regards|best regards|warm regards|kind regards|thanks(?: and regards| & regards)?|thank you|sincerely|yours (?:sincerely|faithfully|truly)|cheers|dhanyavaad)[,.!]?\s*\n\s*\S/i.test(text);
 }
 
