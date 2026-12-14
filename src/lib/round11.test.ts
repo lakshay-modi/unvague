@@ -156,3 +156,22 @@ describe("default pages by business", () => {
     expect(ck).not.toContain("Services");
   });
 });
+
+describe("Go deeper fits the business", () => {
+  const checks = async (text: string, type: "website" | "mobile_app") => {
+    const { buildDeep } = await import("./engine/deep");
+    return buildDeep({ projectType: type }, typed(text), null).checks;
+  };
+  it("a law firm: consultation goals and client types, never book/buy or regulars", async () => {
+    const c = await checks(LAW_EMAIL, "website");
+    const text = c.map((x) => x.question ?? "").join(" ");
+    expect(text).toMatch(/consultation/);
+    expect(text).toMatch(/individuals, businesses/);
+    expect(text).not.toMatch(/book, buy, call you or visit|regulars/);
+  });
+  it("a booking app: app goals, and devices never say computers", async () => {
+    const c = await checks("Need an Android and iPhone app for booking salon appointments. Budget 1 lakh.", "mobile_app");
+    expect(c.find((x) => x.id === "goal")?.question ?? "").not.toMatch(/visit\?/);
+    expect(c.find((x) => x.id === "devices")?.note ?? "").not.toMatch(/computers/);
+  });
+});
