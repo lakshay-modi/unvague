@@ -134,3 +134,13 @@ describe("the Hinglish yoga split", () => {
     expect(deep.checks.map((c) => `${c.label} ${c.question ?? ""}`).join(" ")).not.toMatch(/\bgym\b/i);
   });
 });
+
+describe("a rate-limited AI model doesn't cost a draft", () => {
+  it("is put at the back for a while, and the next model gets an extra round", async () => {
+    const { readFileSync } = await import("node:fs");
+    const route = readFileSync("src/app/api/reply/route.ts", "utf8");
+    expect(route).toMatch(/rateLimitedError\(e\)\) \{\s*cooling\.set\(a\.name, Date\.now\(\) \+ COOL_MS\);\s*spare\+\+;\s*break;/);
+    expect(route).toMatch(/const rounds = 2 \+ \(spare > 0 \? 1 : 0\);/);
+    expect(route).toMatch(/const order = \[\.\.\.ready, \.\.\.list\.filter/);
+  });
+});
