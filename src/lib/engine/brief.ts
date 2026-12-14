@@ -43,7 +43,7 @@ export interface Brief {
   clientAsks?: Receipt[];
 }
 
-const stripPrefix = (t: string) => t.replace(/^(Deliverable|Feature|Size|Budget|Content|Reference|Platform|Date mentioned|Deadline|Time given):\s*/i, "");
+const stripPrefix = (t: string) => t.replace(/^(Deliverable|Feature|Size|Budget|Content|Reference|Platform|Print files|Pages|Colours|Date mentioned|Deadline|Time given):\s*/i, "");
 
 /**
  * For a reply in English, a line in plain English: when the client wrote it in Hinglish

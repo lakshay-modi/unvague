@@ -264,6 +264,8 @@ export function buildAnalysis(
             ? `What exactly do you mean by “${receipt.quote}”?`
             : undefined;
     const key = (KEYS.includes(a.decisionKey as DecisionKey) ? a.decisionKey : "other") as DecisionKey;
+    // A printed piece has no features to build: "print ready" or "double-sided" is its size or files.
+    if (variant === "print" && (key === "features" || (key === "deliverable" && /\bprint|sided|\ba\d\b/i.test(receipt.quote)))) continue;
     // "Content and assets" is who provides the text, photos and the like: a quote naming none of
     // them (the business's name, "Sweet Crumbs") says something else, so it isn't filed there.
     const decisionKey = key === "content" && !CONTENT_WORDS.test(receipt.quote) ? "other" : key;
