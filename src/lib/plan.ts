@@ -42,11 +42,17 @@ export interface PlanResult {
 type Template = { phases: [string, string, number][]; deliverable: number; feature: number; after: [string, string, number][] };
 
 const T = (names: [string, string, string, string, string], h: [number, number, number, number, number, number, number]): Template => ({
-  phases: [
-    ["scope", names[0], h[0]],
-    ["frame", names[1], h[1]],
-    ["setup", names[2], h[2]],
-  ],
+  // No third name: the setup is part of the framework phase, never a second phase beside it.
+  phases: names[2]
+    ? [
+        ["scope", names[0], h[0]],
+        ["frame", names[1], h[1]],
+        ["setup", names[2], h[2]],
+      ]
+    : [
+        ["scope", names[0], h[0]],
+        ["frame", names[1], h[1] + h[2]],
+      ],
   deliverable: h[3],
   feature: h[4],
   after: [
@@ -56,8 +62,8 @@ const T = (names: [string, string, string, string, string], h: [number, number, 
 });
 
 const TEMPLATES: Record<ProjectType, Template> = {
-  website: T(["Outline and scope sign-off", "Framework and architecture", "Tech stack and setup", "Testing and client review", "Hosting and handover"], [4, 6, 4, 12, 8, 6, 3]),
-  mobile_app: T(["Outline and scope sign-off", "Framework and architecture", "Tech stack and setup", "Testing and client review", "Store release and handover"], [6, 10, 6, 24, 12, 12, 6]),
+  website: T(["Outline and scope sign-off", "Framework and architecture", "", "Testing and client review", "Hosting and handover"], [4, 6, 4, 12, 8, 6, 3]),
+  mobile_app: T(["Outline and scope sign-off", "Framework and architecture", "", "Testing and client review", "Store release and handover"], [6, 10, 6, 24, 12, 12, 6]),
   branding: T(["Outline and scope sign-off", "Research and direction", "Moodboard and tools", "Revisions and client review", "Final files and handover"], [3, 6, 2, 10, 6, 6, 2]),
   content: T(["Outline and scope sign-off", "Content plan and calendar", "Templates and setup", "Client review", "Delivery and handover"], [2, 4, 2, 6, 4, 3, 1]),
   other: T(["Outline and scope sign-off", "Framework and approach", "Tools and setup", "Testing and client review", "Handover"], [4, 6, 4, 10, 6, 6, 3]),
@@ -151,17 +157,18 @@ export function buildPlan(brief: Brief, questions: Question[], type: ProjectType
       return true;
     });
   const pages = pagesIn(brief);
-  const everything = [...brief.deliverables.map((d) => d.summary ?? d.text), ...brief.fields.map((f) => f.value)].join("\n");
+  // Only what the client asked for: an example in an open question ("booking, payments?") is not.
+  const everything = [...brief.deliverables.map((d) => d.summary ?? d.text), ...brief.fields.filter((f) => f.status !== "tbc").map((f) => f.value)].join("\n");
   const complex = COMPLEX.test(everything);
-  // A website: a design phase before the build, one setup phase for a brochure site (architecture
-  // only when it has a shop, logins or bookings), and build hours that grow with the pages.
+  // A website: a design phase before the build, then ONE setup phase: "Tech setup" for a brochure
+  // site, "Framework and architecture" (which includes the setup) when it has a shop, logins or
+  // bookings. Never both. Build hours grow with the pages.
   const website = type === "website" && !design;
   const phases = website
     ? [
         ["scope", "Outline and scope sign-off", 4] as [string, string, number],
         ["design", pages ? `Design: ${pages} pages` : "Design: key pages", pages ? Math.max(6, 2 + pages * 2) : 8] as [string, string, number],
-        ...(complex ? [["frame", "Framework and architecture", 6] as [string, string, number]] : []),
-        ["setup", "Tech setup", 4] as [string, string, number],
+        complex ? (["frame", "Framework and architecture", 10] as [string, string, number]) : (["setup", "Tech setup", 4] as [string, string, number]),
       ]
     : t.phases;
   const buildHours = website && pages ? Math.max(t.deliverable, pages * 5) : t.deliverable;
