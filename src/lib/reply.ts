@@ -764,8 +764,14 @@ export function whatsappLink(text: string, phone?: string | null): string {
   return `https://wa.me/${to ?? ""}?text=${encodeURIComponent(sendable(text))}`;
 }
 
-/** Some mail apps and Windows refuse very long mailto links; past this the body can't go in the link. */
+/**
+ * How much email text goes straight into the mail app: 1,800 characters of subject and body (a
+ * full formal email with a recap and eight questions). Counted as text, not as the encoded link,
+ * where every space and line break takes three characters and 1,800 meant only about 1,000.
+ */
 export const MAILTO_MAX = 1800;
+/** Past this the encoded link itself is too long for Windows and some mail apps. */
+const MAILTO_LINK_MAX = 8000;
 
 /**
  * mailto with an encoded subject and body. Line breaks are CRLF (%0D%0A), as RFC 6068 asks and
@@ -782,7 +788,7 @@ export function mailtoLink(reply: Pick<Reply, "subject" | "text">, to?: string |
 
 /** Whether the whole email fits in a mailto link. When it doesn't, the user copies it and pastes it in. */
 export function mailtoFits(reply: Pick<Reply, "subject" | "text">, to?: string | null): boolean {
-  return mailtoLink(reply, to).length <= MAILTO_MAX;
+  return sendable(`${reply.subject ?? ""}${reply.text}`).length <= MAILTO_MAX && mailtoLink(reply, to).length <= MAILTO_LINK_MAX;
 }
 
 /** A short fingerprint of what a draft was written from, so the screen can say when it is out of date. */
