@@ -35,7 +35,13 @@ export function englishCore(text: string): string {
 /** "my gym" → "your gym": the client's words, said back to them. */
 export function youify(text: string): string {
   const map: Record<string, string> = { my: "your", our: "your", mine: "yours", ours: "yours", i: "you", we: "you", me: "you", us: "you", myself: "yourself", ourselves: "yourselves" };
-  return text.replace(/\b(my|our|mine|ours|i|we|me|us|myself|ourselves)\b/gi, (w) => {
+  // The client's own names stay as written: a page called "Our Lawyers" or "My Account", and
+  // anything in quotes, is a name, not a pronoun to turn round.
+  const quoted: [number, number][] = [...text.matchAll(/“[^”]*”|"[^"]*"|‘[^’]*’/g)].map((m) => [m.index!, m.index! + m[0].length]);
+  return text.replace(/\b(my|our|mine|ours|i|we|me|us|myself|ourselves)\b/gi, (w, _g, at: number) => {
+    if (quoted.some(([a, b]) => at > a && at < b)) return w;
+    // A capitalised pronoun beside another capitalised word is part of a name: "Our Lawyers", "Contact Us".
+    if (w !== "I" && /^\p{Lu}/u.test(w) && (/^\s+\p{Lu}/u.test(text.slice(at + w.length)) || /\p{Lu}[\p{L}'’]*\s+$/u.test(text.slice(0, at)))) return w;
     const r = map[w.toLowerCase()];
     return w[0] === w[0].toUpperCase() && w !== "I" ? r[0].toUpperCase() + r.slice(1) : r;
   });

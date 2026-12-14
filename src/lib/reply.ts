@@ -455,12 +455,23 @@ export function fitAiReply(input: ReplyInput, ai: AiReply): AiReply {
     if (english(ai.nextStep)) out.nextStep = own.nextStep;
     if (ai.goalLine && english(ai.goalLine)) out.goalLine = "";
   }
+  // The client's page names stay as they wrote them: the AI's "Your Lawyers" goes back to "Our Lawyers".
+  const names = [...new Set(input.confirmed.join("\n").match(/\b(?:Our|My)(?:\s+\p{Lu}[\p{L}'’&-]*)+/gu) ?? [])];
+  const theirs = (t: string) => names.reduce((acc, n) => acc.split(n.replace(/^(?:Our|My)/, "Your")).join(n), t);
   // "raha/rahi", "karunga/karungi": one form, never both with a slash.
   const one = (t: string) => t.replace(/\b(\p{L}+)\/(\p{L}+)\b/gu, (m, a: string, b: string) => (/^(?:rah|kar|chah|bhej|d|l|j|ga|gi)/i.test(a) && a.slice(0, 3).toLowerCase() === b.slice(0, 3).toLowerCase() ? a : m));
   out.opening = one(out.opening);
   out.nextStep = one(out.nextStep);
   if (out.goalLine) out.goalLine = one(out.goalLine);
   out.questions = out.questions.map(one);
+  if (names.length) {
+    out.opening = theirs(out.opening);
+    out.nextStep = theirs(out.nextStep);
+    if (out.goalLine) out.goalLine = theirs(out.goalLine);
+    out.questions = out.questions.map(theirs);
+    if (out.defaults) out.defaults = out.defaults.map(theirs);
+    if (out.answers) out.answers = out.answers.map(theirs);
+  }
   return out;
 }
 
