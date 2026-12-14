@@ -248,3 +248,12 @@ describe("design-only recap", () => {
     expect(recap).not.toMatch(/only and app|What you need: App\b/);
   });
 });
+
+describe("saved drafts", () => {
+  it("lists the same text once, the newest copy", async () => {
+    const { uniqueDrafts } = await import("./drafts");
+    const d = (id: string, text: string) => ({ id, sources: [{ text }] }) as never;
+    const out = uniqueDrafts([d("new", "Need a menu card for Chai Corner"), d("old", "need a  menu card for chai corner"), d("x", "Logo for my bakery")]) as { id: string }[];
+    expect(out.map((x) => x.id)).toEqual(["new", "x"]);
+  });
+});
