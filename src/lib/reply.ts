@@ -321,9 +321,18 @@ function assembleAi(input: ReplyInput, parts: AiReply): Reply {
   const tone = input.tone ?? (input.style === "email" ? "formal" : "friendly");
   const h = HEADS[input.lang];
   const idx = parts.questions.map((_, i) => i);
-  const first = idx.filter((i) => plan[i]?.blocker);
-  const rest = idx.filter((i) => !plan[i]?.blocker);
-  const topics = [...new Set(rest.map((i) => plan[i]?.topic ?? ""))];
+  // Questions keep the review's order, so "question 6" in the review and the plan is question 6
+  // here too: the "first" block is only the blockers already at the top, and a topic heading only
+  // groups questions that sit next to each other (never pulls a later one up).
+  const lead = idx.findIndex((i) => !plan[i]?.blocker);
+  const first = lead < 0 ? idx : idx.slice(0, lead);
+  const rest = idx.slice(first.length);
+  const runs: number[][] = [];
+  for (const i of rest) {
+    const last = runs[runs.length - 1];
+    if (last && (plan[last[0]]?.topic ?? "") === (plan[i]?.topic ?? "")) last.push(i);
+    else runs.push([i]);
+  }
   let n = 0;
   const line = (i: number) => {
     n += 1;
@@ -332,11 +341,11 @@ function assembleAi(input: ReplyInput, parts: AiReply): Reply {
   };
   const blocks: string[] = [];
   if (first.length) blocks.push(`${h.first[first.length === 1 ? 0 : 1]}\n${first.map(line).join("\n")}`);
-  if (tone === "short" || topics.length < 2) {
+  if (tone === "short" || runs.length < 2) {
     if (rest.length) blocks.push(`${first.length ? `${h.rest}\n` : ""}${rest.map(line).join("\n")}`);
   } else {
-    for (const t of topics) {
-      const mine = rest.filter((i) => (plan[i]?.topic ?? "") === t);
+    for (const mine of runs) {
+      const t = plan[mine[0]]?.topic ?? "";
       blocks.push(`${t ? `${t}:\n` : ""}${mine.map(line).join("\n")}`);
     }
   }
