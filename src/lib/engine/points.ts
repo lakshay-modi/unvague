@@ -61,6 +61,9 @@ const LABEL: Record<DecisionKey, string> = {
   other: "Other",
 };
 
+/** The print point for paper, sides and copies (see analyze.ts). */
+export const PRINT_SPECS = "Paper, sides and copies";
+
 const ORDER: Record<Priority, number> = { blocker: 0, important: 1, nice: 2 };
 
 function overlaps(a?: { sourceId: string; start: number; end: number }, b?: { sourceId: string; start: number; end: number }) {
@@ -82,10 +85,17 @@ export function pointsOf(analysis: Pick<Analysis, "projectType" | "items" | "ten
     decisionKey: d.key,
     label: d.label,
     priority: d.priority,
-    items: analysis.items.filter((i) => i.decisionKey === d.key),
+    items: analysis.items.filter((i) => i.decisionKey === d.key && i.title !== PRINT_SPECS),
     tensions: [],
     question: d.question,
   }));
+  // A printed piece whose size is given but not its paper, sides or copies: those are a point of
+  // their own, asked as missing, beside the confirmed size.
+  const specs = analysis.variant === "print" ? analysis.items.find((i) => i.title === PRINT_SPECS) : undefined;
+  if (specs) {
+    const at = points.findIndex((p) => p.key === "scope");
+    points.splice(at + 1, 0, { key: "print-specs", decisionKey: "scope", label: PRINT_SPECS, priority: "blocker", items: [specs], tensions: [], question: specs.question });
+  }
 
   // Points the request raises outside the checklist: one per decision, or one per "other" item.
   for (const i of analysis.items) {

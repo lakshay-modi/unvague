@@ -498,6 +498,20 @@ export function buildAnalysis(
     if (wider && !tensions.some((t) => overlaps(t.a, i.receipt) || overlaps(t.b, i.receipt))) items.splice(items.indexOf(i), 1);
   }
   const budgetNote = budgetFit(items, projectType, variant);
+  // A printed piece: "A5" settles the size only. Paper, sides and copies the client didn't give are
+  // still asked, as missing.
+  if (variant === "print" && projectType === "branding") {
+    const all = sources.map((d) => d.text).join("\n");
+    const gaps = [
+      !/\b(?:matte|matt|gloss\w*|textured|art paper|card ?stock|\d{2,3}\s?gsm|paper)\b/i.test(all) && "which paper and finish",
+      !/\b(?:single|double|one|two|both)[- ]sided\b|\bboth sides\b|\bfront and back\b|\b(?:bi|tri)[- ]?fold\b/i.test(all) && "single or double sided",
+      !/\b\d[\d,]*\s*(?:copies|pieces|pcs|nos|prints|units)\b|\b(?:quantity|qty)\b/i.test(all) && "how many copies",
+    ].filter((x): x is string => !!x);
+    if (gaps.length && items.some((i) => i.decisionKey === "scope" && i.status === "confirmed")) {
+      const list = gaps.length < 2 ? gaps[0] : `${gaps.slice(0, -1).join(", ")} and ${gaps[gaps.length - 1]}`;
+      items.push({ id: newId("m"), status: "missing", decisionKey: "scope", title: "Paper, sides and copies", question: `${list.charAt(0).toUpperCase() + list.slice(1)}?`, origin: "rules" });
+    }
+  }
   // A studio's pages question, whoever wrote it (rules or AI), suggests its real pages, never
   // "Home, About, Services, Contact".
   if (projectType === "website" && variant !== "design" && CLASS_STUDIO.test(sources.map((s) => s.text).join("\n")))

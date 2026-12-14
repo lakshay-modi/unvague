@@ -45,3 +45,22 @@ describe("2. one budget and date for both parts", () => {
     expect(findQuote(site, "Mujhe meri yoga studio ke liye website calm aur natural look")).toBeNull();
   });
 });
+
+describe("3. print jobs (Sugar Bloom a5 brochure)", () => {
+  const INPUT = "Hi, need an a5 brochure for Sugar Bloom bakery. Budget 6000, need it by 10 January.";
+  it("confirms only the size, and asks paper, sides and copies as missing", () => {
+    const a = buildAnalysis(typed(INPUT), null, {}, undefined, ref);
+    expect(a.items.filter((i) => i.decisionKey === "scope" && i.status === "confirmed").map((i) => i.title)).toEqual(["Size: A5"]);
+    const asked = a.questions.map((q) => q.text).join("\n");
+    expect(asked).toMatch(/paper/i);
+    expect(asked).toMatch(/single or double sided/i);
+    expect(asked).toMatch(/how many copies/i);
+  });
+  it("Go deeper asks brochure questions, never logo ones", async () => {
+    const { buildDeep } = await import("./engine/deep");
+    const sources = typed(INPUT);
+    const deep = buildDeep(buildAnalysis(sources, null, {}, undefined, ref), sources, null).checks.map((c) => JSON.stringify(c)).join("\n");
+    expect(deep).toMatch(/brochure/);
+    expect(deep).not.toMatch(/logo/i);
+  });
+});

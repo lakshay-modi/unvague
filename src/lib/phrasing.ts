@@ -159,7 +159,10 @@ const DEEP_HI: Record<string, (thing: string, type: ProjectType, en: string) => 
   devices: (t) => `Log ${t} zyada phone par dekhenge, computer par, ya dono par?`,
   "features-list": (t, _type, en) => `${t} mein inme se kya kya chahiye: ${en.split(": ").slice(1).join(": ").replace(/\?$/, "").replace(/, or |, and | or /g, ", ")}?`,
   logo: (t) => `Kya aapke paas pehle se logo hai jo ${t} par use karna hai?`,
-  "brand-colours": (_t, type) => (type === "branding" ? "Logo mein koi colours chahiye, ya koi colours avoid karne hain?" : "Kya aapke brand colours hain jo design mein use karne hain?"),
+  // Printed pieces: the English question names the piece ("brochure"); the Hinglish one keeps it.
+  "print-pages": (_t, _type, en) => { const x = /the (\w+(?: card)?)/.exec(en)?.[1] ?? "brochure"; return /pages or folds/.test(en) ? `${x} mein kitne pages ya folds chahiye, jaise tri-fold ya 8 pages?` : `${x} ke front par kya aayega, aur back par kya?`; },
+  "print-use": (_t, _type, en) => `${/the (\w+(?: card)?) be used/.exec(en)?.[1] ?? "Yeh"} kahan use hoga: dukaan par dene ke liye, kisi event mein, ya orders ke saath bhejne ke liye?`,
+  "brand-colours": (_t, type, en) => (/should use\?$/.test(en) && type === "branding" && !/logo/.test(en) ? "Kya aapke brand colours hain jo isme use karne hain?" : type === "branding" ? "Logo mein koi colours chahiye, ya koi colours avoid karne hain?" : "Kya aapke brand colours hain jo design mein use karne hain?"),
   "brand-fonts": (_t, type) => (type === "branding" ? "Naam ke liye kaisa lettering style pasand hai: classic, handwritten ya modern?" : "Kya aapke brand fonts hain jo design mein use karne hain?"),
   languages: (t) => `${t} sirf English mein chahiye, ya Hindi ya kisi aur language mein bhi?`,
   integrations: (t) => `Kya ${t} par Google Maps, Instagram ya email sign-up ka link chahiye?`,

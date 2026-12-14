@@ -43,6 +43,8 @@ export interface DeepDef {
   types: ProjectType[];
   /** Only for these businesses (gym, food…); all when absent. */
   business?: Business[];
+  /** Only for printed pieces (brochures, flyers, menu cards), and never for anything else. */
+  print?: boolean;
   /** Words in the request that settle it. */
   find?: RegExp;
   /** A safe default when the request says nothing. */
@@ -111,7 +113,30 @@ const FEATURES: [string, RegExp][] = [
   ["photo gallery", /\b(?:gallery|photos?|pictures|portfolio)\b/i],
 ];
 
+/** The printed piece named in the request: "brochure", "menu card", "flyer". */
+const printed = (text: string) => /\b(menu cards?|visiting cards?|business cards?|brochures?|flyers?|leaflets?|pamphlets?|posters?|banners?|hoardings?|standees?|catalogues?|booklets?|menus?)\b/i.exec(text)?.[1].toLowerCase().replace(/s$/, "") ?? "print";
+
 export const DEEP_CHECKS: DeepDef[] = [
+  {
+    id: "print-pages",
+    label: "Pages or folds",
+    hint: "how many pages, panels or folds",
+    rank: 1,
+    types: ["branding"],
+    print: true,
+    find: /\b\d+\s?(?:pages?|panels?|folds?)\b|\b(?:bi|tri)[- ]?fold\b|\bsingle[- ]page\b/i,
+    ask: ({ text }) => /brochure|booklet|catalogue|menu/.test(printed(text)) ? `How many pages or folds should the ${printed(text)} have, for example a tri-fold or 8 pages?` : `What should go on the front, and what on the back, of the ${printed(text)}?`,
+  },
+  {
+    id: "print-use",
+    label: "Where it is used",
+    hint: "where the piece is handed out or shown",
+    rank: 4,
+    types: ["branding"],
+    print: true,
+    find: /\b(?:hand(?:ed)? out|distribut\w*|at the (?:counter|shop|store|event)|in-store|for (?:the )?(?:event|exhibition|expo|launch))\b/i,
+    ask: ({ text }) => `Where will the ${printed(text)} be used: handed out at the shop, at an event, or sent with orders?`,
+  },
   {
     id: "goal",
     label: "Main goal",
@@ -187,7 +212,7 @@ export const DEEP_CHECKS: DeepDef[] = [
     rank: 10,
     types: ["website", "mobile_app", "branding", "content"],
     find: /\b(?:colou?rs?|palette|red|blue|green|pink|brown|gold|black|white|pastel|brand guide\w*)\b/i,
-    ask: ({ type }) => (type === "branding" ? "Any colours you’d like the logo to use, or to avoid?" : "Do you have brand colours the design should use?"),
+    ask: ({ type, text }) => (type === "branding" && variantOf(type, text) === "print" ? `Do you have brand colours the ${printed(text)} should use?` : type === "branding" ? "Any colours you’d like the logo to use, or to avoid?" : "Do you have brand colours the design should use?"),
   },
   {
     id: "brand-fonts",
@@ -347,7 +372,10 @@ export function deepChecksFor(type: ProjectType, sources: Pick<SourceDoc, "text"
   // Design only or a printed piece: nothing about running a live site (updates after launch,
   // privacy policy and terms, integrations) or the business's own lists (class timings, prices).
   const designOnly = !!variantOf(type, text) && variantOf(type, text) !== "social";
-  return DEEP_CHECKS.filter((d) => d.types.includes(type) && (!d.business || (!!business && d.business.includes(business))) && (!designOnly || DESIGN_CHECKS.has(d.id)));
+  // A printed piece is asked about paper, sides, copies and use, and its brand colours: never
+  // what people should feel about a logo.
+  if (variantOf(type, text) === "print") return DEEP_CHECKS.filter((d) => d.print || d.id === "brand-colours");
+  return DEEP_CHECKS.filter((d) => !d.print && d.types.includes(type) && (!d.business || (!!business && d.business.includes(business))) && (!designOnly || DESIGN_CHECKS.has(d.id)));
 }
 
 /** The checks that still matter when only the design is made. */
