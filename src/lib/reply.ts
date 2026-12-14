@@ -593,6 +593,23 @@ export function checkAiReply(input: ReplyInput, ai: AiReply): string[] {
   return problems;
 }
 
+/**
+ * How much of a rewrite repeats the version before, by its words (0 = nothing, 1 = the same
+ * words). Swapping a few synonyms keeps it high; a real new version brings it well down.
+ */
+export function sameness(a: string, b: string): number {
+  const words = (t: string) => new Set(t.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.filter((w) => w.length > 2) ?? []);
+  const x = words(a);
+  const y = words(b);
+  if (!x.size || !y.size) return 0;
+  let both = 0;
+  for (const w of x) if (y.has(w)) both++;
+  return both / (x.size + y.size - both);
+}
+
+/** Above this a rewrite is only the old version with synonyms swapped. */
+export const TOO_SAME = 0.6;
+
 /* ---------------- Sending ---------------- */
 
 /**
