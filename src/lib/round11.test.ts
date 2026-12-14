@@ -175,3 +175,22 @@ describe("Go deeper fits the business", () => {
     expect(c.find((x) => x.id === "devices")?.note ?? "").not.toMatch(/computers/);
   });
 });
+
+describe("Hinglish voice notes: time spans are deadlines, not budgets", () => {
+  const read = (text: string, ai: unknown = null) => {
+    const a = buildAnalysis(typed(text), ai as never, {}, undefined, ref);
+    const f = buildBrief(a, ref).fields;
+    return { budget: f.find((x) => x.key === "budget"), deadline: f.find((x) => x.key === "deadline"), a };
+  };
+  it("das din and do hafte are deadlines", () => {
+    expect(read("Mujhe apni bakery ke liye website chahiye, das din mein chahiye").deadline?.value).toMatch(/10 days/);
+    expect(read("Logo chahiye do hafte mein").deadline?.value).toMatch(/2 weeks/);
+    expect(read("Website chahiye, daswin tak ready ho jaye").a.items.some((i) => i.decisionKey === "budget" && i.status !== "missing")).toBe(false);
+  });
+  it("a budget needs a money word, and an AI budget that is a time span is dropped", () => {
+    expect(read("Logo chahiye do hafte mein, budget paanch hazaar").budget?.value).toBe("₹5,000");
+    expect(read("website banani hai das din me, 15000 rupaye budget hai").budget?.value).toBe("₹15,000");
+    const r = read("Website chahiye das din mein", { items: [{ status: "confirmed", decisionKey: "budget", title: "Budget", quote: "das din", why: "", question: "" }] });
+    expect(r.a.items.some((i) => i.decisionKey === "budget" && i.receipt?.quote === "das din")).toBe(false);
+  });
+});
