@@ -219,13 +219,19 @@ function hinglishAsk(q: Question, type: ProjectType): string {
       return `“${a}” se aapka exact matlab kya hai?`;
     case "ai":
       // A point about pages or content is asked as the checklist asks it, never "what do you mean by" a clear sentence.
-      if ((q.decisionKey === "scope" || q.decisionKey === "content") && (MISSING_HI[type]?.[q.decisionKey] ?? MISSING_HI.other[q.decisionKey])) return (MISSING_HI[type]?.[q.decisionKey] ?? MISSING_HI.other[q.decisionKey])!;
+      // So is hosting and domain, and any point whose only quote is a bare word like "website": never
+      // "Aapne “website” kaha. Is baare mein…".
+      if ((q.decisionKey === "scope" || q.decisionKey === "content" || q.decisionKey === "platform" || !(q.quotes ?? []).some((x) => !GENERIC_QUOTE.test(x.trim()))) && (MISSING_HI[type]?.[q.decisionKey] ?? MISSING_HI.other[q.decisionKey])) return (MISSING_HI[type]?.[q.decisionKey] ?? MISSING_HI.other[q.decisionKey])!;
+      if (!(q.quotes ?? []).some((x) => !GENERIC_QUOTE.test(x.trim()))) return "Is baare mein thoda detail mein bata sakte hain?";
       // Never "Iska exact matlab kya hai?" about a sentence the client wrote plainly: ask what it needs.
       if (a && q.decisionKey === "features") return `Aapne ${said} kaha. Ismein kya kya dikhana ya karna hai, thoda detail mein bata dijiye?`;
       return a ? `Aapne ${said} kaha. Is baare mein thoda aur detail de sakte hain, taaki main sahi plan karun?` : "Is baare mein thoda detail mein bata sakte hain?";
   }
   return q.text.trim();
 }
+
+/** A quote that names only the thing being made ("website", "our new app"), too bare to ask about. */
+const GENERIC_QUOTE = /^(?:(?:a|an|the|our|my|new|ek|naya|nayi|apni|apna|hamari|hamara|mobile|android|ios|business|company|firm's?)\s+)*(?:web ?sites?|sites?|apps?|application|logo|brochure|page|pages|project|kaam)$/i;
 
 const EASY_EN: Record<ProjectType, string> = { website: "website", mobile_app: "app", branding: "brand", content: "piece of writing", other: "app or site" };
 
