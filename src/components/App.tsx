@@ -616,6 +616,8 @@ export default function App() {
                         ...p,
                         text: t,
                         pages: t === p.text ? p.pages : undefined,
+                        // Edited by the user: they have checked the words.
+                        doubtful: undefined,
                       }
                     : p,
                 ),

@@ -183,7 +183,7 @@ async function extractDocx(file: File): Promise<string> {
  */
 export type SpokenLanguage = "auto" | "hi" | "en";
 
-async function transcribe(file: File, language: SpokenLanguage, onProgress?: Progress): Promise<Pick<SourceDoc, "text" | "segments" | "words" | "duration" | "language">> {
+async function transcribe(file: File, language: SpokenLanguage, onProgress?: Progress): Promise<Pick<SourceDoc, "text" | "segments" | "words" | "duration" | "language" | "doubtful">> {
   onProgress?.("Listening to the voice note");
   const form = new FormData();
   form.append("file", file, file.name);
@@ -197,7 +197,7 @@ async function transcribe(file: File, language: SpokenLanguage, onProgress?: Pro
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.message || "Couldn’t read this voice note. Type or paste the message instead.");
   const { text, segments, words, duration, language: heard } = readSegments(data);
-  return { text, segments, words, duration, language: heard };
+  return { text, segments, words, duration, language: heard, ...(data.doubtful ? { doubtful: true } : {}) };
 }
 
 /** Recordings past this size are long enough to be real speech; decoding them all would cost a lot of memory. */

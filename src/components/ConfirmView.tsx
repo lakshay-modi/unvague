@@ -1,7 +1,7 @@
 "use client";
 
 import type { SourceDoc } from "@/lib/engine/types";
-import { formatTime } from "@/lib/transcript";
+import { formatTime, looksGarbled } from "@/lib/transcript";
 import { ArrowIcon } from "./icons";
 import { VoicePlayer } from "./VoicePlayer";
 
@@ -60,6 +60,11 @@ export function ConfirmView({
                 set “Voice in” to Hindi or English, and attach it again.
               </p>
             </>
+          )}
+          {s.kind === "audio" && s.text.trim() && (s.doubtful || looksGarbled(s.text)) && (
+            <p role="alert" data-voice-doubt className="mb-2 rounded-2xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-100">
+              Some of these words may be misheard. Play it back and fix them below, especially amounts and dates, or go back and attach it again with “Voice in” set to Hindi or English.
+            </p>
           )}
           <textarea
             id={`src-${s.id}`}

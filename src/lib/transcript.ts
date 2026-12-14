@@ -269,6 +269,34 @@ export function unclearSpeech(t: Transcript): boolean {
 }
 
 /**
+ * Speech the service heard but isn't sure of: good enough to show, not to trust. Its words may be
+ * misheard ("Hazaru", "da wali si peli"), so the user is asked to check them.
+ */
+export function shakySpeech(t: Transcript): boolean {
+  const scored = t.segments.filter((s) => typeof s.logprob === "number");
+  if (!scored.length) return false;
+  const span = (s: Segment) => Math.max(0.1, s.end - s.start);
+  const total = scored.reduce((n, s) => n + span(s), 0);
+  const mean = scored.reduce((n, s) => n + s.logprob! * span(s), 0) / total;
+  const unsure = scored.filter((s) => s.logprob! < -0.8).reduce((n, s) => n + span(s), 0) / total;
+  return mean < -0.55 || unsure >= 0.3;
+}
+
+const COMMON_SHORT = /^(?:a|i|o|an|am|as|at|be|by|do|go|he|hi|if|in|is|it|me|my|no|of|ok|on|or|so|to|up|us|we|ya|ye|yo|ka|ki|ke|ko|se|hai|ho|na|ne|ji|bhi|ek|do|par|pe|toh|to|aur|kya|kab|tak|mein|main|hum|aap|yeh|woh|sab|jo|ab|kal|din|rs|k)$/i;
+
+/**
+ * Text that doesn't read like English or Hinglish: many words with no vowel, runs of one letter,
+ * or mostly one- and two-letter fragments ("pandr heja ar", "da wali si peli" is not caught; the
+ * service's own doubt is the main signal, see shakySpeech).
+ */
+export function looksGarbled(text: string): boolean {
+  const words = text.match(/\p{L}+/gu) ?? [];
+  if (words.length < 4) return false;
+  const odd = words.filter((w) => (w.length >= 3 && !/[aeiouyAEIOUY\u0900-\u097F]/.test(w)) || /(\p{L})\1\1/u.test(w) || (w.length <= 2 && !COMMON_SHORT.test(w)));
+  return odd.length / words.length >= 0.3;
+}
+
+/**
  * Keeps only what was really heard. Drops stretches Whisper doubts, and returns null when
  * nothing real is left: the whole text is a stock subtitle line, or only repeats a demo line.
  * Better to ask the user to try again than to fill a brief with invented words.

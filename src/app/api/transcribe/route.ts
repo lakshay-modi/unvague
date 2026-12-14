@@ -3,7 +3,7 @@ import { DEMO_LINES } from "@/lib/demo-lines";
 import { DEVANAGARI } from "@/lib/romanize";
 import { isHinglish } from "@/lib/phrasing";
 import { romanise } from "@/lib/server/romanize";
-import { ARABIC_SCRIPT, isAudio, keepHeard, MAX_AUDIO_BYTES, readSegments, segmentsToText, unclearSpeech, type Transcript } from "@/lib/transcript";
+import { ARABIC_SCRIPT, isAudio, keepHeard, looksGarbled, MAX_AUDIO_BYTES, readSegments, segmentsToText, shakySpeech, unclearSpeech, type Transcript } from "@/lib/transcript";
 
 export const maxDuration = 60;
 
@@ -140,7 +140,9 @@ export async function POST(req: Request) {
       }
       const { segments, ...rest } = out;
       // Whisper's confidence numbers stay on the server.
-      return Response.json({ ...rest, segments: segments.map(({ start, end, text }) => ({ start, end, text })), provider: a.name });
+      // Heard, but the service isn't sure of the words: the user is asked to check them.
+      const doubtful = shakySpeech(heard) || looksGarbled(out.text);
+      return Response.json({ ...rest, segments: segments.map(({ start, end, text }) => ({ start, end, text })), provider: a.name, ...(doubtful ? { doubtful: true } : {}) });
     } catch (e) {
       console.error("Transcription attempt failed", a.name, (e instanceof Error ? e.message : String(e)).slice(0, 200));
     }
