@@ -78,6 +78,20 @@ const DESIGN_ONLY: Template = {
   ],
 };
 
+/** A printed piece: layout, design, proofing and print-ready files. */
+const PRINT: Template = {
+  phases: [
+    ["scope", "Outline and scope sign-off", 2],
+    ["layout", "Layout and content", 3],
+  ],
+  deliverable: 6,
+  feature: 2,
+  after: [
+    ["review", "Proofing and client review", 3],
+    ["files", "Print-ready files", 1],
+  ],
+};
+
 /** Below this share of points the client said something about, there is too little to plan: ask first. */
 export const PLAN_MIN_CLARITY = 0.25;
 
@@ -98,7 +112,8 @@ export function defaultSettings(today = new Date()): PlanSettings {
 
 export function buildPlan(brief: Brief, questions: Question[], type: ProjectType, settings: PlanSettings, refDate = new Date(), variant?: Variant): PlanResult {
   const design = variant === "design";
-  const t = design ? DESIGN_ONLY : (TEMPLATES[type] ?? TEMPLATES.other);
+  const print = variant === "print";
+  const t = design ? DESIGN_ONLY : print ? PRINT : (TEMPLATES[type] ?? TEMPLATES.other);
   // One row per deliverable, in sentence case, never the same one twice ("Website" and "website").
   const seen = new Set<string>();
   const made = brief.deliverables
@@ -116,7 +131,7 @@ export function buildPlan(brief: Brief, questions: Question[], type: ProjectType
     ...t.phases.map(([id, label, h]) => ({ id, label, hours: h, build: false })),
     ...made.map(({ d, name }) => ({
       id: `build-${d.id}`,
-      label: `${design ? "UI design" : "Build"}: ${name}`,
+      label: `${design ? "UI design" : print ? "Design" : "Build"}: ${name}`,
       hours: d.key === "features" ? t.feature : t.deliverable,
       build: true,
     })),

@@ -95,10 +95,20 @@ export const FEATURE_TERMS: FeatureTerm[] = [
   { pattern: w("multi-?language|hindi and english|bilingual|translations?"), title: "Multiple languages" },
 ];
 
+/** Printed pieces: designed for print, not a logo or a brand. "brochure website" is a website. */
+export const PRINT_ITEMS =
+  "menu cards?|menu card design|printed menus?|menu design|rate cards?|flyers?|brochures?(?!\\s+(?:web)?site)|posters?|pamphlets?|leaflets?|standees?|invitation cards?|wedding cards?|invites?|letterheads?|print design|print ad";
+/** Print words: the job is a printed piece. */
+export const PRINT_PATTERN = w(PRINT_ITEMS);
+/** Size and sides of a printed piece: "A4", "two-sided", "5x7 inch". */
+export const PRINT_SIZE_PATTERN = w("(?:a[3-6]|dl|letter)(?:\\s+size)?(?:,?\\s+(?:two|double|both|single|one)[- ]sided)?|(?:two|double|single|one)[- ]sided|front and back|\\d+(?:\\.\\d+)?\\s*(?:x|×|by)\\s*\\d+(?:\\.\\d+)?\\s*(?:inch(?:es)?|in|cm|mm)?");
+/** The client wants files ready to print: no file-format question. */
+export const PRINT_READY_PATTERN = w("print[- ]ready(?: (?:pdf|files?))?|ready (?:to|for) print(?:ing)?|press[- ]ready|print files?");
+
 export const TYPE_TERMS: { type: ProjectType; pattern: RegExp }[] = [
   { type: "mobile_app", pattern: w(`mobile app|android app|ios app|iphone app|app for (?:android|ios)|play store|app store|\\bapp\\b|${HI.app}`) },
   { type: "website", pattern: w(`website|web site|webpage|web page|landing page|site|portal|web app|${HI.site}|साइट`) },
-  { type: "branding", pattern: w(`logo|branding|brand identity|brand kit|visiting card|business card|${HI.brand}`) },
+  { type: "branding", pattern: w(`logo|branding|brand identity|brand kit|visiting card|business card|${PRINT_ITEMS}|${HI.brand}`) },
   { type: "content", pattern: w("blog posts?|articles?|copywriting|content writing|captions|social media posts?|instagram|reels|write") },
 ];
 
@@ -106,7 +116,7 @@ export const TYPE_TERMS: { type: ProjectType; pattern: RegExp }[] = [
 export const DELIVERABLE_TERMS: Record<ProjectType, RegExp> = {
   website: w(`(?:new |a |an |our |my )?(?:website|web site|landing page|web app|site|portal)(?: for (?:(?! by | before | within | in \\d| tak| asap| quickly| urgently| soon| jaldi)[^.,!?\\n]){2,40})?|${HI.forA}(?:${HI.site})`),
   mobile_app: w(`(?:an? |our |my )?(?:mobile app|android app|ios app|iphone app|app)(?: for (?:(?! by | before | within | in \\d| tak| asap| quickly| urgently| soon| jaldi)[^.,!?\\n]){2,40})?|${HI.forA}(?:${HI.app})`),
-  branding: w(`(?:a |our |my )?(?:logo|brand identity|branding|brand kit|business cards?)(?: for (?:(?! by | before | within | in \\d| tak| asap| quickly| urgently| soon| jaldi)[^.,!?\\n]){2,40})?|${HI.forA}(?:${HI.brand})`),
+  branding: w(`(?:a |our |my )?(?:logo|brand identity|branding|brand kit|business cards?|${PRINT_ITEMS})(?: for (?:(?! by | before | within | in \\d| tak| asap| quickly| urgently| soon| jaldi)[^.,!?\\n]){2,40})?|${HI.forA}(?:${HI.brand})`),
   content: w("(?:\\d+ )?(?:blog (?:posts?|articles?)|articles?|website copy|captions|social media posts?|instagram (?:posts?|reels?)|reels(?: aur posts)?|posts)"),
   other: /$^/,
 };

@@ -9,6 +9,8 @@ import {
   PAGE_LIST_PATTERN,
   PAGES_PATTERN,
   PLATFORM_PATTERN,
+  PRINT_READY_PATTERN,
+  PRINT_SIZE_PATTERN,
   HINGLISH_DEADLINE_PATTERN,
   STYLE_REF_PATTERN,
   TENSIONS,
@@ -16,6 +18,7 @@ import {
   VAGUE_TERMS,
   describesBusiness,
 } from "./lexicon";
+import { variantOf } from "./checklists";
 import { CORRECTION, FESTIVAL_DEADLINE, festivalDate, formatFestival } from "./festivals";
 import type { DecisionKey, Item, ProjectType, Receipt, SourceDoc, Tension } from "./types";
 
@@ -130,8 +133,16 @@ export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate =
     .sort((a, b) => b.quote.length - a.quote.length)[0];
   if (deliverable) items.push(item("confirmed", "deliverable", `Deliverable: ${deliverable.quote}`, deliverable));
 
+  // A printed piece has a size and print files, not site features ("menu" on a menu card is the job).
+  const print = variantOf(type, sources.map((s) => s.text).join("\n")) === "print";
+  if (print) {
+    const size = firstMatch(sources, PRINT_SIZE_PATTERN);
+    if (size) items.push(item("confirmed", "scope", `Size: ${size.quote}`, size));
+    const ready = firstMatch(sources, PRINT_READY_PATTERN);
+    if (ready) items.push(item("confirmed", "platform", `Print files: ${ready.quote}`, ready));
+  }
   const seenFeatures = new Set<string>();
-  for (const f of FEATURE_TERMS) {
+  for (const f of print ? [] : FEATURE_TERMS) {
     // "Advance on UPI", "Payment: UPI name@okaxis" is how the client pays you, not a feature to build.
     const r = allMatches(sources, f.pattern).find((m) => !(f.title === "Payments" && paysTheFreelancer(sentenceAt(textOf(sources, m), m.start, m.end)))) ?? null;
     if (r && !seenFeatures.has(f.title)) {
@@ -140,7 +151,7 @@ export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate =
     }
   }
 
-  const pages = firstMatch(sources, PAGES_PATTERN);
+  const pages = print ? null : firstMatch(sources, PAGES_PATTERN);
   if (pages) items.push(item("confirmed", "scope", `Size: ${pages.quote}`, pages));
 
   // Every budget the request gives: two different amounts must be asked about, not one picked.

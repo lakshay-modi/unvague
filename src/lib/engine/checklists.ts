@@ -1,3 +1,4 @@
+import { PRINT_PATTERN } from "./lexicon";
 import type { DecisionKey, Priority, ProjectType, Variant } from "./types";
 
 export interface Decision {
@@ -83,6 +84,18 @@ const SOCIAL: Decision[] = [
   common.done("Who will approve each post before it goes out?"),
 ];
 
+/** A printed piece (menu card, flyer): size, content and print files. Never what a logo shows. */
+const PRINT: Decision[] = [
+  { key: "deliverable", label: "Printed items", priority: "blocker", question: "Which printed items do you need, and how many different designs?" },
+  { key: "scope", label: "Size and sides", priority: "blocker", question: "What size should it be, for example A4 or A5, and printed on one side or both?" },
+  common.content("Will you send the final list of items and prices, and any photos or logo to use?"),
+  common.style("Can you share 2–3 designs you like, or colours and fonts to follow?"),
+  common.deadline("By what date do you need the final design?"),
+  common.budget(),
+  { key: "platform", label: "Print files", priority: "nice", question: "Should I send print-ready PDF files, or also arrange the printing?" },
+  common.done("Who will approve the final design before it is printed?"),
+];
+
 /** Design only ("no development, only design"): screens and handoff, no build or app store. */
 const DESIGN_ONLY: Partial<Record<ProjectType, Decision[]>> = {
   mobile_app: [
@@ -108,12 +121,15 @@ const DESIGN_ONLY: Partial<Record<ProjectType, Decision[]>> = {
 
 export function decisionsFor(type: ProjectType, variant?: Variant): Decision[] {
   if (variant === "social" && type === "content") return SOCIAL;
+  if (variant === "print" && type === "branding") return PRINT;
   if (variant === "design" && DESIGN_ONLY[type]) return DESIGN_ONLY[type]!;
   return CHECKLISTS[type];
 }
 
 /** Social posts, or design with no build, from the client's words. */
 export function variantOf(type: ProjectType, text: string): Variant | undefined {
+  // "Menu card, A4, print ready": a printed piece unless a logo or brand is asked for as well.
+  if (type === "branding" && PRINT_PATTERN.test(text) && !/\b(?:logo|branding|brand identity|brand kit)\b/i.test(text)) return "print";
   if (type === "content" && /\b(?:instagram|facebook|linkedin|social media|reels?|posts? (?:a|per|every) (?:week|day|month))\b/i.test(text)) return "social";
   if ((type === "mobile_app" || type === "website") && /\b(?:only (?:the )?(?:design|ui|ux|figma)|design only|just (?:the )?(?:design|ui)|no (?:development|coding|code|build)|(?:ui|ux|ui\/ux) (?:design|redesign) only|without (?:development|coding))\b/i.test(text)) return "design";
   return undefined;

@@ -110,7 +110,7 @@ export interface Analysis {
   variant?: Variant;
 }
 
-export type Variant = "social" | "design";
+export type Variant = "social" | "design" | "print";
 
 export interface Contact {
   kind: "phone" | "email" | "upi";
