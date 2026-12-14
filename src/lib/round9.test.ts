@@ -264,3 +264,40 @@ describe("the reply never renames the client's pages", async () => {
     expect(out.questions[0]).toContain("Our Lawyers");
   });
 });
+
+describe("plan phases are short, merged and sized", async () => {
+  const { buildAnalysis } = await import("./engine/analyze");
+  const { buildBrief } = await import("./engine/brief");
+  const { buildPlan, defaultSettings, phaseName } = await import("./plan");
+  const rows = (text: string) => {
+    const a = buildAnalysis(typed(text), null, {}, undefined, ref);
+    return buildPlan(buildBrief(a, ref), a.questions, a.projectType, defaultSettings(ref), ref, a.variant).rows;
+  };
+
+  it("a Figma-only job gets one UI design row with a clean name", () => {
+    const labels = rows("Hi! Only UI/UX in Figma please, no coding. I need an app design for my salon booking app, around 10 screens, and a clickable Figma prototype of the app. Budget 40k, in 3 weeks.").map((r) => r.label);
+    expect(labels.filter((l) => /^UI design/.test(l))).toEqual(["UI design: 10 screens"]);
+    expect(labels.join("|")).not.toMatch(/Only|Figma|“/);
+  });
+
+  it("a simple brochure site has a design phase, one setup phase and hours that fit its pages", () => {
+    const r = rows("Need a simple brochure website for my dental clinic: Home, About, Services, Gallery, Contact. Budget 30k by end of January.");
+    const labels = r.map((x) => x.label);
+    expect(labels).toContain("Design: 5 pages");
+    expect(labels).toContain("Tech setup");
+    expect(labels).not.toContain("Framework and architecture");
+    expect(labels).not.toContain("Tech stack and setup");
+    expect(r.find((x) => x.label === "Build: Website")!.hours).toBeGreaterThanOrEqual(25);
+  });
+
+  it("a shop with payments and logins still gets its architecture phase", () => {
+    expect(rows("Need an online store website for my saree boutique with payments and login, 8 pages. Budget 80k.").map((x) => x.label)).toContain("Framework and architecture");
+  });
+
+  it("names are the thing, not the client's sentence", () => {
+    expect(phaseName("A logo for my bakery Sweet Crumbs")).toBe("Logo");
+    expect(phaseName("Only UI/UX in Figma")).toBe("UI/UX");
+    expect(phaseName("website for my dental clinic: Home")).toBe("Website");
+    expect(phaseName("a menu card")).toBe("Menu card");
+  });
+});
