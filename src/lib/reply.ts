@@ -192,8 +192,8 @@ function fallbackFor(q: Question, type: ProjectType, lang: ReplyLang, about = ""
     "If you’re not sure, I’ll plan for 5 pages: Home, About, Services, Gallery and Contact.": "Agar pakka nahi hai, toh main 5 pages plan karunga: Home, About, Services, Gallery aur Contact.",
     "If you’re not sure, I’ll plan for Android first.": "Agar pakka nahi hai, toh main pehle Android plan karunga.",
     "If you’re not sure, I’ll send SVG, PNG and PDF files.": "Agar pakka nahi hai, toh main SVG, PNG aur PDF files bhejunga.",
-    "If they aren’t ready, I’ll start with placeholder text and photos and swap yours in later.": "Agar abhi ready nahi hain, toh main placeholder text aur photos se shuru karke baad mein aapke laga dunga.",
-    "If you don’t have examples, I’ll share 2–3 style options for you to pick from.": "Agar examples nahi hain, toh main 2–3 style options bhejunga, aap choose kar lena.",
+    "If they aren’t ready, I’ll start with placeholder text and photos and swap yours in later.": "Agar abhi ready nahi hain, toh main placeholder text aur photos se shuru karunga, aur baad mein aapke bheje hue text aur photos laga dunga.",
+    "If you don’t have examples, I’ll share 2–3 style options for you to pick from.": "Agar examples nahi hain, toh main 2–3 style options bhejunga, aap unmein se ek choose kar lijiye.",
   };
   return hi[en];
 }
@@ -476,6 +476,17 @@ export function fitAiReply(input: ReplyInput, ai: AiReply): AiReply {
   // The client's page names stay as they wrote them: the AI's "Your Lawyers" goes back to "Our Lawyers".
   const names = [...new Set(input.confirmed.join("\n").match(/\b(?:Our|My)(?:\s+\p{Lu}[\p{L}'’&-]*)+/gu) ?? [])];
   const theirs = (t: string) => names.reduce((acc, n) => acc.split(n.replace(/^(?:Our|My)/, "Your")).join(n), t);
+  // Broken Hinglish ("aapke laga dunga": a possessive with no noun) is never sent: the line becomes
+  // code's own wording, or goes.
+  if (input.lang === "hinglish") {
+    const broken = (t: string) => /(?<!\p{L})(?:aapke|aapki|aapka|apne|apni|apna|mere|meri|mera)\s+(?:laga|lagaa|bhej|kar|de|daal|dal|rakh|bana|dikha)\p{L}*/iu.test(t);
+    out.questions = out.questions.map((q, i) => (broken(q) && input.questions[i] ? input.questions[i] : q));
+    if (out.defaults) out.defaults = out.defaults.map((d, i) => (broken(d) ? fallbacks[i] ?? "" : d));
+    if (broken(out.opening)) out.opening = EMAIL.hinglish.opening;
+    if (broken(out.nextStep)) out.nextStep = EMAIL.hinglish.nextStep;
+    if (out.goalLine && broken(out.goalLine)) out.goalLine = "";
+    if (out.answers?.some(broken)) out.answers = undefined;
+  }
   // "raha/rahi", "karunga/karungi": one form, never both with a slash.
   const one = (t: string) => t.replace(/\b(\p{L}+)\/(\p{L}+)\b/gu, (m, a: string, b: string) => (/^(?:rah|kar|chah|bhej|d|l|j|ga|gi)/i.test(a) && a.slice(0, 3).toLowerCase() === b.slice(0, 3).toLowerCase() ? a : m));
   out.opening = one(out.opening);
