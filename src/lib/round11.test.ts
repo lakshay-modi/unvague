@@ -194,3 +194,18 @@ describe("Hinglish voice notes: time spans are deadlines, not budgets", () => {
     expect(r.a.items.some((i) => i.decisionKey === "budget" && i.receipt?.quote === "das din")).toBe(false);
   });
 });
+
+describe("one count for Go deeper", () => {
+  it("the blurb counts the checks the panel shows, with or without the AI", async () => {
+    const { buildDeep } = await import("./engine/deep");
+    const { readFileSync } = await import("node:fs");
+    const src = typed("Need a website for my gym Iron Temple, budget 40000, premium look, online payments.");
+    const a = buildAnalysis(src, null, {}, undefined, ref);
+    const rules = buildDeep(a, src, null).checks.length;
+    const withAi = buildDeep(a, src, [{ id: "goal", status: "found", quote: "premium look", note: "", question: "" }]).checks.length;
+    expect(withAi).toBe(rules);
+    const ui = readFileSync("src/components/FullBrief.tsx", "utf8");
+    expect(ui).toMatch(/Go deeper checks \{planned\} more thing/);
+    expect(ui).toMatch(/Full brief: \{deep\.checks\.length\} extra checks/);
+  });
+});
