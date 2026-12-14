@@ -209,6 +209,8 @@ function hinglishAsk(q: Question, type: ProjectType): string {
       }
       return `“${a}” se aapka exact matlab kya hai?`;
     case "ai":
+      // A point about pages or content is asked as the checklist asks it, never "what do you mean by" a clear sentence.
+      if ((q.decisionKey === "scope" || q.decisionKey === "content") && (MISSING_HI[type]?.[q.decisionKey] ?? MISSING_HI.other[q.decisionKey])) return (MISSING_HI[type]?.[q.decisionKey] ?? MISSING_HI.other[q.decisionKey])!;
       return a ? `Aapne ${said} kaha. Iska exact matlab kya hai? Thoda detail mein bata dijiye.` : "Is baare mein thoda detail mein bata sakte hain?";
   }
   return q.text.trim();
@@ -241,7 +243,7 @@ function englishAsk(q: Question, type: ProjectType): string {
       case "Size of the project":
         return `${a ? `When you say “${a}”, do` : "Do"} you mean a simple design, a small number of pages, or a small budget?`;
       case "Ease of use":
-        return `What would make it feel easy to use for you? Is there a ${EASY_EN[type]} you find easy to use?`;
+        return `What would make it feel easy to use for you? Is there ${/^[aeiou]/i.test(EASY_EN[type]) ? "an" : "a"} ${EASY_EN[type]} you find easy to use?`;
       case "Open-ended list":
         return "What is the complete list?";
       case "Budget":
