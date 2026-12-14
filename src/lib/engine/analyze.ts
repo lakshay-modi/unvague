@@ -196,6 +196,8 @@ const NUMBER_WORD =
  * note ("Hazaru", "हाई") is never read as an amount.
  */
 /** A gym's site lists its membership plans and trainers, so the pages question says so. */
+/** Businesses whose site is classes, timetables, plans and trainers: gyms and yoga, dance or fitness studios. */
+const CLASS_STUDIO = /(?<!\p{L})(?:gym|fitness|crossfit|workout|zumba|yoga|pilates|meditation|dance (?:studio|academy|class(?:es)?)|martial arts|karate|kickboxing|boxing club|aerobics)(?!\p{L})/iu;
 export const GYM_PAGES_QUESTION = "Which pages do you need? For example Home, Classes and timetable, Membership plans, Trainers, Contact.";
 
 /**
@@ -481,7 +483,7 @@ export function buildAnalysis(
       // Never ask what the client already said: "in Figma" names the tool the designs go in.
       const tool = /\b(figma|adobe xd|sketch|canva|photoshop|illustrator)\b/i.exec(sources.map((s) => s.text).join("\n"))?.[1];
       const food = projectType === "website" && d.key === "scope" && variant !== "design" && /(?<!\p{L})(?:restaurant|cafe|café|bakery|cloud kitchen|dhaba|food|catering|tiffin|pizza|biryani|chai)(?!\p{L})/iu.test(sources.map((s) => s.text).join("\n"));
-      const gym = projectType === "website" && d.key === "scope" && variant !== "design" && /(?<!\p{L})(?:gym|fitness|crossfit|workout|zumba|yoga|pilates)(?!\p{L})/iu.test(sources.map((s) => s.text).join("\n"));
+      const gym = projectType === "website" && d.key === "scope" && variant !== "design" && CLASS_STUDIO.test(sources.map((s) => s.text).join("\n"));
       // A menu card's content is its items and prices.
       const menu = variant === "print" && d.key === "content" && /\bmenu\b/i.test(sources.map((s) => s.text).join("\n"));
       const question = menu ? "Will you send the final list of items and prices, and any photos or logo to use?" : d.key === "done" && variant === "design" && tool ? "Who will approve the final designs?" : food ? "Which pages do you need? For example Home, Menu, About, Contact." : gym ? GYM_PAGES_QUESTION : d.question;
@@ -496,6 +498,10 @@ export function buildAnalysis(
     if (wider && !tensions.some((t) => overlaps(t.a, i.receipt) || overlaps(t.b, i.receipt))) items.splice(items.indexOf(i), 1);
   }
   const budgetNote = budgetFit(items, projectType, variant);
+  // A studio's pages question, whoever wrote it (rules or AI), suggests its real pages, never
+  // "Home, About, Services, Contact".
+  if (projectType === "website" && variant !== "design" && CLASS_STUDIO.test(sources.map((s) => s.text).join("\n")))
+    for (const i of items) if (i.decisionKey === "scope" && i.status !== "confirmed" && (i.status === "missing" || !i.receipt || /\bpages?\b/i.test(i.question ?? "")) && !/Classes and timetable/.test(i.question ?? "")) i.question = GYM_PAGES_QUESTION;
 
   const points = pointsOf({ projectType, items, tensions, variant }, refDate);
   const counts = countsOf(points);
@@ -522,7 +528,9 @@ export function refreshAnalysis(analysis: Analysis): Analysis {
   const items = analysis.items.filter((i) => i.status !== "missing");
   for (const d of decisions) {
     if (!items.some((i) => i.decisionKey === d.key)) {
-      items.push({ id: newId("m"), status: "missing", decisionKey: d.key, title: d.label, question: d.question, origin: "rules" });
+      // Keep a business-fitted question ("Classes and timetable…") the first read chose.
+      const before = analysis.items.find((i) => i.status === "missing" && i.decisionKey === d.key)?.question;
+      items.push({ id: newId("m"), status: "missing", decisionKey: d.key, title: d.label, question: before ?? d.question, origin: "rules" });
     }
   }
   const points = pointsOf({ projectType: analysis.projectType, items, tensions: analysis.tensions, variant: analysis.variant });
