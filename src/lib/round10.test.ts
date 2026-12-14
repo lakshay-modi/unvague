@@ -297,3 +297,24 @@ describe("AI email headings match their questions", () => {
     expect(plan.map((p) => p.topic)).not.toContain("Timing and budget");
   });
 });
+
+describe("Short is clearly shorter", () => {
+  const a = buildAnalysis(typed(CA_EMAIL), null, {}, undefined, ref);
+  const brief = buildBrief(a, ref);
+  const make = async (tone: "short" | "formal", ai: boolean) => {
+    const { assemble, replyPlan, templateReply } = await import("./reply");
+    const questions = [...a.questions.map((q) => askIn(q, "english", a.projectType)), "Who will update the site after launch?", "Do you need a blog?"];
+    const input: ReplyInput = { style: "email", lang: "english", tone, confirmed: confirmedLines(brief, "english"), questions, plan: replyPlan(a.questions, "website", "english"), clientAsks: ["Kindly share your quotation and timeline."], goal: "Website for Mehra & Sons Chartered Accountants" };
+    if (!ai) return templateReply(input).text;
+    return assemble(input, { subject: "", goalLine: "You need a five-page website.", opening: "Thank you for the details. I have a few questions so the work matches your needs.", nextStep: "Once you reply, I will send the brief. After that we can start.", questions, defaults: questions.map(() => "If you are not sure, I will suggest options.") }).text;
+  };
+  it.each([false, true])("ai=%s: one-line intro and close, ≤5 questions, no recap or explanation lines", async (ai) => {
+    const text = await make("short", ai);
+    expect(text).not.toMatch(/From your message|I have noted|If you are not sure|Before I can start/);
+    expect(text.match(/^\d+\. /gm)?.length ?? 0).toBeLessThanOrEqual(5);
+    const paragraphs = text.split("\n\n");
+    expect(paragraphs[1].split("\n")).toHaveLength(1);
+    expect(paragraphs[1].match(/[.!?:](\s|$)/g)?.length ?? 1).toBe(1);
+    expect(text.length).toBeLessThan((await make("formal", ai)).length * 0.7);
+  });
+});
