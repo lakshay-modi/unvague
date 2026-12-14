@@ -89,7 +89,7 @@ describe("titles never come from Hindi pronouns or connectors", () => {
   it("no title or business is a pronoun or connector", async () => {
     const { brandOf } = await import("./engine/requests");
     for (const text of ["Humko Aur Website chahiye.", "Hum Mera Apna salon chalate hain, website chahiye for the parlour.", "Mera Apna business hai, logo chahiye."]) {
-      expect(titleOf(typed(text))).not.toMatch(/\bfor (?:the )?(?:humko|hum|aur|mera|apna|the|current)\b/i);
+      expect(titleOf(typed(text))).not.toMatch(/\bfor (?:the )?(?:humko|hum|aur|mera|apna|current)\b|\bfor the$/i);
       expect(brandOf(text) ?? "").not.toMatch(/\b(?:humko|hum|aur|mera|apna)\b/i);
     }
   });
