@@ -13,7 +13,7 @@ export type Lang = "english" | "hinglish";
 /** Romanised Hindi words that never appear in English sentences (so "me" and "do" are left out). */
 const HINDI_WORDS =
   "hai|hain|tha|thi|chahiye|chaiye|mujhe|humein|hume|aap|aapka|aapki|aapko|apna|apni|mera|meri|hamara|bhai|bhaiya|kya|kab|kitna|kitne|karna|karo|kardo|karke|ke|ki|ka|ko|liye|wala|wali|wale|sa|si|se|pehle|tak|mein|aur|bhi|nahi|nahin|accha|acha|achha|jaldi|din|dino|hafte|mahine|thoda|ekdum|dukaan|dukan|bana|banana|banwana|dena|chalega|lagna|lagta|lage|hona|ho|ek|jaisa|jaisi|jaise|sab|kuch|abhi|baad|matlab";
-const HINDI_RE = new RegExp(`(?<![\\p{L}])(?:${HINDI_WORDS})(?![\\p{L}])`, "giu");
+export const HINDI_RE = new RegExp(`(?<![\\p{L}])(?:${HINDI_WORDS})(?![\\p{L}])`, "giu");
 const DEVANAGARI = /[\u0900-\u097F]/;
 
 /** True when the words are (partly) Hindi or Hinglish. */

@@ -10,7 +10,7 @@
  */
 import { isInChecklist, type Brief } from "./engine/brief";
 import type { ProjectType, Question, SourceDoc } from "./engine/types";
-import { englishCore, isHinglish, youify } from "./phrasing";
+import { englishCore, HINDI_RE as HINDI_WORDS_RE, isHinglish, youify } from "./phrasing";
 
 export type ReplyStyle = "whatsapp" | "email";
 export type ReplyLang = "english" | "hinglish";
@@ -378,7 +378,23 @@ const WORDS = new RegExp(`(?<![\\p{L}])(${MONTHS}|${DAYS}|${FESTIVALS}|${RELATIV
  * Every claim in the AI's words that the brief and questions don't already contain:
  * numbers and amounts (₹15,000 = 15000 = 15k), months, weekdays, festivals and relative dates.
  */
-export function unsupportedClaims(aiText: string, allowed: string): string[] {
+const NUMBER_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, thirty: 30, fifty: 50, hundred: 100, ek: 1, do: 2, teen: 3, char: 4, chaar: 4, paanch: 5, panch: 5, das: 10 };
+const MONTH_NAMES = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+
+/**
+ * What the brief allows, said the other ways a formal reply may say it: "four pages" also allows
+ * "4 pages", and "30 Jan" also allows "January".
+ */
+function allowedForms(allowed: string): string {
+  const t = allowed.toLowerCase();
+  const extra: string[] = [];
+  for (const [w, n] of Object.entries(NUMBER_WORDS)) if (new RegExp(`(?<![\\p{L}])${w}(?![\\p{L}])`, "u").test(t)) extra.push(String(n));
+  for (const m of MONTH_NAMES) if (new RegExp(`(?<![\\p{L}])${m.slice(0, 3)}`, "u").test(t)) extra.push(m);
+  return extra.length ? `${allowed}\n${extra.join(" ")}` : allowed;
+}
+
+export function unsupportedClaims(aiText: string, given: string): string[] {
+  const allowed = allowedForms(given);
   const nums = (t: string) =>
     (t.match(/\d[\d,.]*\s*(?:k|lakh|lac|thousand)?/gi) ?? []).map((n) => {
       const base = Number(n.replace(/[^\d.]/g, "").replace(/\.$/, ""));
@@ -488,7 +504,15 @@ export function checkAiReply(input: ReplyInput, ai: AiReply): string[] {
   // One language per reply: an email or English WhatsApp has no Hinglish the brief didn't have;
   // a Hinglish WhatsApp asks every question in Hinglish.
   const lang = input.lang;
-  if (lang === "english" && [ai.opening, ai.nextStep, ai.subject, ai.goalLine ?? ""].some(isHinglish)) problems.push("Hinglish in an English reply");
+  // Names are not Hindi: "Desai Ka Dhaba" in an English email is the business, not Hinglish. One
+  // stray word ("sa", "ho") is not a Hindi sentence either.
+  const names = [input.clientBusiness, input.clientName, input.goal].filter(Boolean) as string[];
+  const hindiIn = (t: string) => {
+    let rest = t;
+    for (const n of names) rest = rest.split(n).join(" ");
+    return /[\u0900-\u097F]/.test(rest) || (rest.match(HINDI_WORDS_RE)?.length ?? 0) >= 2;
+  };
+  if (lang === "english" && [ai.opening, ai.nextStep, ai.subject, ai.goalLine ?? ""].some(hindiIn)) problems.push("Hinglish in an English reply");
   if (lang === "hinglish" && ai.questions.some((q) => !isHinglish(q))) problems.push("English question in a Hinglish reply");
   return problems;
 }
