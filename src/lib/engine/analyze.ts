@@ -262,7 +262,7 @@ export function buildAnalysis(
     }
     // A page's name ("Contact Us", "Our Team") is a page to design, not a feature to build. A
     // "Menu" or "Gallery" can be either, so those stay.
-    if (a.decisionKey === "features" && PAGE_NAME_PATTERN.test(receipt.quote.trim()) && /^(?:home|about(?: us)?|contact(?: us)?|(?:our|my) \p{L}+)$/iu.test(receipt.quote.trim())) continue;
+    if (a.decisionKey === "features" && PAGE_NAME_PATTERN.test(receipt.quote.trim().replace(/ pages?$/i, "")) && /^(?:home|about(?: us)?|contact(?: us)?|(?:our|my) \p{L}+)(?: pages?)?$/iu.test(receipt.quote.trim())) continue;
     // Selling words ("the best", "world-class") aren't requirements to question.
     if (a.status === "unclear" && MARKETING.test(receipt.quote.trim())) continue;
     // A budget is confirmed only when the quote says an amount: "Hazaru" or "हाई" heard in a voice

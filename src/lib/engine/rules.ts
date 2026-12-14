@@ -164,7 +164,11 @@ export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate =
   const pages = print ? null : firstMatch(sources, PAGES_PATTERN);
   if (pages) items.push(item("confirmed", "scope", `Size: ${pages.quote}`, pages));
   // Pages named one by one ("Home, About, Services, Gallery, Contact") settle which pages are needed.
-  const pageList = print || pages || type !== "website" ? null : firstMatch(sources, PAGE_LIST_PATTERN);
+  // "these pages: Home, Practice Areas, About Us, Our Lawyers and Contact Us": the whole list after
+  // the colon, whatever the pages are called, so the plan designs exactly that many.
+  const colon = print || pages || type !== "website" ? null : firstMatch(sources, /(?<=\bpages?\b[^:.\n]{0,25}:[ \t]*)[^.\n]+/i);
+  const listed = colon && colon.quote.split(/\s*(?:,|\band\b|\baur\b)\s*/i).filter((x) => /\p{L}/u.test(x) && x.split(/\s+/).length <= 4).length >= 2 ? colon : null;
+  const pageList = print || pages || type !== "website" ? null : listed ?? firstMatch(sources, PAGE_LIST_PATTERN);
   if (pageList) items.push(item("confirmed", "scope", `Pages: ${pageList.quote}`, pageList));
 
   // Every budget the request gives: two different amounts must be asked about, not one picked.
