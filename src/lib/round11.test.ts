@@ -278,3 +278,10 @@ describe("plan hours for a small brochure site", () => {
     expect(rows.find((r) => r.label.startsWith("Build:"))!.hours).toBeGreaterThanOrEqual(12);
   });
 });
+
+describe("Contact Us in any page list", () => {
+  it("is a page even when the other pages have unusual names", () => {
+    const a = buildAnalysis(typed("Mehta & Rao Legal is a law firm in Jaipur. We need a website with these pages: Home, Practice Areas, About Us, Our Advocates and Contact Us. Budget Rs 65,000."), null, {}, undefined, ref);
+    expect(a.items.some((i) => i.decisionKey === "features" && i.status === "confirmed")).toBe(false);
+  });
+});
