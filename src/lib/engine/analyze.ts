@@ -4,6 +4,7 @@ import { CORRECTION } from "./festivals";
 import { describesBusiness, EXAMPLES_OF, PAGE_LIST_PATTERN, PAGE_NAME_PATTERN, PAGES_PATTERN } from "./lexicon";
 import { contactSpans, unmaskText } from "./mask";
 import { findQuote } from "./normalize";
+import { formatBudget } from "./values";
 import { countsOf, pointsOf, questionsOf } from "./points";
 import { detectProjectType, mergeJoined, newId, rulesAnalysis, SMALL_ITEM } from "./rules";
 import type { Analysis, Contact, DecisionKey, Item, ProjectType, Receipt, SourceDoc, Tension } from "./types";
@@ -196,6 +197,25 @@ const NUMBER_WORD =
  */
 /** A gym's site lists its membership plans and trainers, so the pages question says so. */
 export const GYM_PAGES_QUESTION = "Which pages do you need? For example Home, Classes and timetable, Membership plans, Trainers, Contact.";
+
+/**
+ * A gentle heads-up, never a conflict: a premium look, payments, bookings or logins on a small
+ * budget ("a premium look, online payments and booking usually cost more than ₹40,000").
+ */
+export function budgetFit(items: Item[], type: ProjectType, variant?: string): string | undefined {
+  if ((type !== "website" && type !== "mobile_app") || variant) return undefined;
+  const budget = items.find((i) => i.decisionKey === "budget" && i.status === "confirmed");
+  const value = budget ? formatBudget(`${budget.receipt?.quote ?? ""} ${budget.title}`) : null;
+  const amount = value ? Number(value.replace(/[^\d]/g, "")) : 0;
+  if (!amount || /–/.test(value ?? "")) return undefined;
+  const rich = items.some((i) => i.decisionKey === "style" && /\b(?:premium|luxury|luxurious|high[- ]end|world[- ]class|like (?:nike|apple|zomato|swiggy|airbnb|cred|uber))\b/i.test(`${i.receipt?.quote ?? ""} ${i.title}`));
+  const heavy = [...new Set(items.filter((i) => i.decisionKey === "features" && i.status === "confirmed").map((i) => i.title.replace(/^Feature:\s*/, "")).filter((t) => /payment|booking|login|account|e-?commerce|store|membership|dashboard/i.test(t)))];
+  const limit = type === "mobile_app" ? (rich ? 150_000 : 100_000) : rich ? 50_000 : 30_000;
+  if (amount >= limit || (!rich && heavy.length < (type === "mobile_app" ? 1 : 2)) || (rich && !heavy.length && type === "website")) return undefined;
+  const names = [...(rich ? ["a premium look"] : []), ...heavy.map((h) => (/payment/i.test(h) ? "online payments" : h.toLowerCase()))];
+  const list = names.length < 2 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return `Heads-up: ${list} usually cost more than ${value}. Worth agreeing what goes in the first version before you quote.`;
+}
 
 export function namesAmount(quote: string): boolean {
   return /[\d०-९]/.test(quote) || NUMBER_WORD.test(quote);
@@ -469,6 +489,14 @@ export function buildAnalysis(
     }
   }
 
+  // One look, one card: "premium" inside "look premium like Nike Training Club" is the same wish.
+  for (const i of [...items]) {
+    if (i.decisionKey !== "style" || !i.receipt) continue;
+    const wider = items.find((o) => o !== i && o.decisionKey === "style" && o.receipt && o.receipt.sourceId === i.receipt!.sourceId && o.receipt.start <= i.receipt!.start && o.receipt.end >= i.receipt!.end && (o.receipt.end - o.receipt.start > i.receipt!.end - i.receipt!.start));
+    if (wider && !tensions.some((t) => overlaps(t.a, i.receipt) || overlaps(t.b, i.receipt))) items.splice(items.indexOf(i), 1);
+  }
+  const budgetNote = budgetFit(items, projectType, variant);
+
   const points = pointsOf({ projectType, items, tensions, variant }, refDate);
   const counts = countsOf(points);
 
@@ -481,6 +509,7 @@ export function buildAnalysis(
     clarity: { settled: counts.settled, total: counts.total },
     usedAI: !!ai,
     aiNote,
+    ...(budgetNote ? { budgetNote } : {}),
     droppedQuotes,
     contacts,
     clientAsks,

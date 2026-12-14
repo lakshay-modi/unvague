@@ -103,6 +103,8 @@ export interface Analysis {
   clarity: { settled: number; total: number };
   usedAI: boolean;
   aiNote?: string;
+  /** A gentle heads-up when the look or features asked for may not fit the budget. */
+  budgetNote?: string;
   droppedQuotes: number;
   /** Phone numbers, emails and UPI IDs in the request: contact details, never a project decision. */
   contacts?: Contact[];

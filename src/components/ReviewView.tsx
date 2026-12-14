@@ -260,6 +260,11 @@ export function ReviewView({
             {analysis.droppedQuotes > 0 &&
               ` · ${analysis.droppedQuotes} AI point${analysis.droppedQuotes > 1 ? "s" : ""} dropped because the quote wasn’t in the request`}
           </div>
+          {analysis.budgetNote && (
+            <p data-budget-note className="w-full rounded-xl bg-paper px-3 py-2 text-sm text-ink-2">
+              {analysis.budgetNote}
+            </p>
+          )}
         </section>
 
         {tab === "review" && (
