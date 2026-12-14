@@ -19,6 +19,8 @@ export interface SourceDoc {
   /** Voice notes: the language the speech was written out in ("hi", "en"). */
   language?: string;
   audio?: Blob;
+  /** A pasted WhatsApp chat: who sent it ("Simran"), read before the names were taken off. */
+  chatFrom?: string;
   /** Voice notes: the speech service wasn't sure of the words, so the user is asked to check them. */
   doubtful?: boolean;
   duration?: number;

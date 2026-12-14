@@ -64,3 +64,22 @@ export function stripChatStamps(raw: string): string {
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
+
+/**
+ * Who the client is in a chat: the sender of most of its messages ("Simran"), first name only.
+ * "You", phone numbers and the user's own side are not the client. Undefined when there is no chat.
+ */
+export function chatSender(raw: string): string | undefined {
+  const count = new Map<string, number>();
+  for (const line of raw.replace(/[‎‏]/g, "").split(/\r?\n/)) {
+    const m = LINE_STAMP.exec(line);
+    if (!m) continue;
+    const s = line.slice(m[0].length).match(SENDER);
+    const who = s?.[1].trim();
+    if (!who || /^(?:you|me|aap)$/i.test(who) || /^[+\d\s()-]+$/.test(who)) continue;
+    count.set(who, (count.get(who) ?? 0) + 1);
+  }
+  const top = [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const first = top?.split(/\s+/)[0].replace(/[^\p{L}'’-]/gu, "");
+  return first && /^\p{L}/u.test(first) ? first.charAt(0).toUpperCase() + first.slice(1) : undefined;
+}

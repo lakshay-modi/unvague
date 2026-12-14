@@ -20,7 +20,7 @@ import {
   saveDraft,
   type Draft,
 } from "@/lib/drafts";
-import { stripChatStamps } from "@/lib/whatsapp";
+import { chatSender, stripChatStamps } from "@/lib/whatsapp";
 import { extractFile, kindOf, MAX_FILES, type SpokenLanguage } from "@/lib/extract";
 import { nearSame } from "@/lib/similar";
 import { Header } from "./Header";
@@ -384,7 +384,10 @@ export default function App() {
   const submit = async (textOverride?: string) => {
     setError(undefined);
     // WhatsApp timestamps and names come off before anything is read (typed text and screenshots).
-    const typed = stripChatStamps((textOverride ?? text).trim());
+    const raw = (textOverride ?? text).trim();
+    const typed = stripChatStamps(raw);
+    // The sender's name is read first: it comes off with the timestamps, but the reply greets them by it.
+    const typedFrom = chatSender(raw);
     const sources: SourceDoc[] = [];
     if (typed)
       sources.push({
@@ -392,10 +395,11 @@ export default function App() {
         name: "Typed message",
         kind: "text",
         text: typed,
+        ...(typedFrom ? { chatFrom: typedFrom } : {}),
       });
     const fileSources = files
       .filter((f) => f.status === "ready" && f.source)
-      .map((f) => (f.source!.kind === "image" || f.source!.kind === "text" || f.source!.kind === "txt" ? { ...f.source!, text: stripChatStamps(f.source!.text) } : f.source!));
+      .map((f) => (f.source!.kind === "image" || f.source!.kind === "text" || f.source!.kind === "txt" ? { ...f.source!, text: stripChatStamps(f.source!.text), ...(chatSender(f.source!.text) ? { chatFrom: chatSender(f.source!.text) } : {}) } : f.source!));
     sources.push(...fileSources);
     if (sources.length === 0) return;
     // "hi" or keyboard mashing is not a project: ask for the request instead of reading it.

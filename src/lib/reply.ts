@@ -120,7 +120,10 @@ export function detectLang(sources: Pick<SourceDoc, "text">[]): ReplyLang {
 }
 
 /** The client's own name, when they give it: "I'm Kabir", "This is Meera", or a sign-off line. */
-export function clientNameOf(sources: Pick<SourceDoc, "text">[]): string | undefined {
+export function clientNameOf(sources: Pick<SourceDoc, "text" | "chatFrom">[]): string | undefined {
+  // A WhatsApp chat says who sent it ("Simran: …"), the same as an email's sign-off.
+  const from = sources.find((s) => s.chatFrom)?.chatFrom;
+  if (from) return from;
   const text = sources.map((s) => s.text).join("\n");
   const NOT = /^(?:a|an|the|looking|planning|from|in|on|at|here|interested|sure|not|very|so|just|also|writing|reaching|starting|opening|running|trying|hoping|happy|glad|going|ok|okay|good|fine|available|free|new|your|our|my)$/i;
   const said = /\b(?:I'm|I’m|I am|this is|my name is|mera naam|main)\s+(\p{Lu}[\p{Ll}]+)(?:\s+(\p{Lu}[\p{Ll}]+))?/u.exec(text);
@@ -139,7 +142,8 @@ export function detectTone(sources: Pick<SourceDoc, "text">[]): ReplyTone {
 }
 
 /** Where the client wrote from: an email (subject, "Dear", a sign-off) gets an email back. */
-export function detectStyle(sources: Pick<SourceDoc, "text">[]): ReplyStyle {
+export function detectStyle(sources: Pick<SourceDoc, "text" | "chatFrom">[]): ReplyStyle {
+  if (sources.some((s) => s.chatFrom)) return "whatsapp";
   const text = sources.map((s) => s.text).join("\n");
   return /^\s*subject\s*:|\b(?:dear (?:sir|madam|team|\p{Lu})|regards|sincerely|yours (?:truly|faithfully))\b/imu.test(text) ? "email" : "whatsapp";
 }
