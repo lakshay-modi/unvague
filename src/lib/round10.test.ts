@@ -53,3 +53,15 @@ describe("the AI email for a long formal CA-firm email passes the check", () => 
     expect(problems.join(" ")).toMatch(/20|75/);
   });
 });
+
+describe("review titles are never numbered", () => {
+  it("a second gym website keeps its name, or takes the business name, never \"(2)\"", async () => {
+    const { distinctTitle, plainTitle, upgrade } = await import("./drafts");
+    const saved = [{ id: "a", title: "Website for the gym" }];
+    expect(distinctTitle("Website for the gym", saved)).toBe("Website for the gym");
+    expect(distinctTitle("Website for the gym", saved, undefined, "Website for Iron Temple Fitness")).toBe("Website for Iron Temple Fitness");
+    expect(plainTitle("Website for the gym (2)")).toBe("Website for the gym");
+    const old = upgrade({ id: "b", title: "Website for the gym (2)", brief: { fields: [], deliverables: [] }, questions: [] } as never);
+    expect(old.title).toBe("Website for the gym");
+  });
+});
