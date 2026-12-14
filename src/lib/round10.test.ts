@@ -198,3 +198,12 @@ describe("the email recap lists what they need once", () => {
     expect(lines).toContain("- Budget: ₹40,000");
   });
 });
+
+describe("Figma is a tool, not a platform", () => {
+  it("an AI \"platform: Figma\" becomes the design tool and the platform is still asked", () => {
+    const a = buildAnalysis(typed(DESIGN_ONLY), { items: [{ status: "confirmed", decisionKey: "platform", title: "Platform: Figma", quote: "Figma", why: "", question: "" }] } as never, {}, undefined, ref);
+    expect(a.items.some((i) => i.decisionKey === "platform" && i.status === "confirmed")).toBe(false);
+    expect(a.items.find((i) => i.title.startsWith("Design tool"))?.title).toBe("Design tool: Figma");
+    expect(a.questions.some((q) => q.decisionKey === "platform")).toBe(true);
+  });
+});
