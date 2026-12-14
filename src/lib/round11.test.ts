@@ -31,3 +31,20 @@ describe("uploads from different clients are separate requests", () => {
     expect(splitRequests(typed("We coach students for JEE and NEET and need a website. Budget 50000."), ref)[0].label).not.toMatch(/jee/i);
   });
 });
+
+describe("print jobs get print questions only", () => {
+  const text = "Need an a5 brochure for Sugar Bloom, our bakery. Budget 6000, need print files by 5 Jan.";
+  it("Sugar Bloom's brochure: no domain, hosting, contact form or site questions, even if the AI says website", async () => {
+    const { titleOf } = await import("./engine/requests");
+    expect(titleOf(typed(text))).toBe("Brochure for Sugar Bloom");
+    for (const ai of [null, { projectType: "website", items: [{ status: "confirmed", decisionKey: "features", title: "Contact form", quote: "Sugar Bloom", why: "", question: "" }] }]) {
+      const a = buildAnalysis(typed(text), ai as never, {}, undefined, ref);
+      expect(a.variant).toBe("print");
+      const qs = a.questions.map((q) => q.text).join(" ");
+      expect(qs).not.toMatch(/domain|hosting|contact form|devices|final site/i);
+      const brief = buildBrief(a, ref);
+      expect(brief.fields.find((f) => f.key === "scope")?.value).toMatch(/A5/);
+      expect(brief.fields.map((f) => f.value).join(" ")).not.toMatch(/\ba5\b/);
+    }
+  });
+});
