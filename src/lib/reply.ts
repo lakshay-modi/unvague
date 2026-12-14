@@ -260,7 +260,7 @@ export function theirQuestions(asks: string[] | undefined, lang: ReplyLang): str
 export function greeting(input: Pick<ReplyInput, "style" | "lang" | "tone" | "clientName">): string {
   const name = input.clientName?.trim();
   const tone = input.tone ?? (input.style === "email" ? "formal" : "friendly");
-  if (input.lang === "hinglish") return tone === "formal" ? `Namaste${name ? ` ${name}` : ""},` : `Hi${name ? ` ${name}` : ""}!${tone === "friendly" ? " 🙏" : ""}`;
+  if (input.lang === "hinglish") return tone === "formal" ? `Namaste${name ? ` ${name}` : ""},` : `Hi${name ? ` ${name}` : ""}!`;
   if (tone === "formal") return name ? `Dear ${name},` : "Hello,";
   return tone === "short" ? `Hi${name ? ` ${name}` : ""},` : `Hi${name ? ` ${name}` : ""}!`;
 }
@@ -328,7 +328,7 @@ export function assemble(input: ReplyInput, parts: AiReply): Reply {
   const theirs = theirQuestions(input.clientAsks, input.lang);
   const sign = signOff(input);
   if (input.style === "whatsapp") {
-    const hi = input.tone ? greeting(input) : input.lang === "hinglish" ? `Hi${name ? ` ${name}` : ""}! 🙏` : `Hi${name ? ` ${name}` : ""}!`;
+    const hi = input.tone ? greeting(input) : `Hi${name ? ` ${name}` : ""}!`;
     const thanks = input.lang === "hinglish" ? "Thanks!" : "Thanks!";
     const text = [hi, parts.opening.trim(), numbered(parts.questions), theirs, parts.nextStep.trim(), sign ? `${thanks}\n${sign}` : thanks]
       .filter(Boolean)
@@ -434,7 +434,8 @@ export function unsupportedClaims(aiText: string, given: string): string[] {
 
 /** Tidy what the AI returns: no numbering of its own (code numbers the questions), no stray spaces. */
 export function cleanAiReply(ai: AiReply): AiReply {
-  const t = (s: string) => s.replace(/\s+\n/g, "\n").trim();
+  // No emoji in any tone: a client message to a business reads cleaner without them.
+  const t = (s: string) => s.replace(/(?:\p{Extended_Pictographic}|\u{FE0F}|\u{200D})+/gu, "").replace(/[ \t]{2,}/g, " ").replace(/\s+\n/g, "\n").trim();
   return {
     subject: t(ai.subject),
     opening: t(ai.opening),
