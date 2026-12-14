@@ -202,7 +202,7 @@ export function namesAmount(quote: string): boolean {
 const ONLY_JOINERS = /^[\s,.;:/&+-]*(?:(?:and|or|but|yet|also|aur|ya|lekin|par|with|the|a|an|n)[\s,.;:/&+-]*)+$/i;
 
 /** Taste words: two of them describe one look ("modern" and "simple", "simple but premium"), never a clash. */
-const TASTE = /^(?:simple|simpler|basic|clean|minimal|minimalist|modern|premium|elegant|sleek|classy|luxury|luxurious|fresh|bold|professional|stylish|trendy|cool|beautiful|attractive|nice|good|user[- ]friendly|easy|use|to|high[- ]end|look(?:ing)?|feel|design|sa|si|lagna|chahiye|and|but|yet|aur|par|lekin|very|keep|it|a|an|the|nice|and|should|be|look|website|site|app)$/i;
+const TASTE = /^(?:warm|cozy|cosy|inviting|friendly|vibrant|colou?rful|fun|playful|calm|soft|earthy|rustic|cheerful|bright|simple|simpler|basic|clean|minimal|minimalist|modern|premium|elegant|sleek|classy|luxury|luxurious|fresh|bold|professional|stylish|trendy|cool|beautiful|attractive|nice|good|user[- ]friendly|easy|use|to|high[- ]end|look(?:ing)?|feel|design|sa|si|lagna|chahiye|and|but|yet|aur|par|lekin|very|keep|it|a|an|the|nice|and|should|be|look|website|site|app)$/i;
 const tasteOnly = (q: string) => {
   const words = q.toLowerCase().split(/[\s,.!?;:/&-]+/).filter(Boolean);
   return words.length > 0 && words.every((w) => TASTE.test(w)) && words.some((w) => !/^(?:and|but|yet|aur|par|lekin|very|keep|it|a|an|the|should|be|look|website|site|app|to|use|sa|si|lagna|chahiye|feel|design|looking)$/.test(w));
@@ -241,6 +241,8 @@ export function buildAnalysis(
     if (!/[\p{L}\p{N}]/u.test(receipt.quote) || ONLY_JOINERS.test(receipt.quote)) continue;
     // "small" in "a small bakery" (or the quote "small bakery") describes the business, not the work.
     if (a.status === "unclear" && aboutTheBusiness(receipt, sources)) continue;
+    // "around 14 screens" is a count to plan with, not a vague word to ask about.
+    if (a.status === "unclear" && /^(?:around|about|approx(?:imately)?|roughly|lagbhag|~)\s*\d+\s*\p{L}+$/iu.test(receipt.quote.trim())) continue;
     // "small" in "a small logo refresh" sizes that item, not the project.
     if (a.status === "unclear" && /^(?:small|tiny|little|minor|quick)$/i.test(receipt.quote.trim()) && SMALL_ITEM.test((sources.find((d) => d.id === receipt.sourceId)?.text ?? "").slice(receipt.end, receipt.end + 30))) continue;
     // Selling words ("the best", "world-class") aren't requirements to question.
