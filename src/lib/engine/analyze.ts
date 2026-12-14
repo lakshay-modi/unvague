@@ -245,6 +245,12 @@ export function buildAnalysis(
     if (a.status === "unclear" && /^(?:around|about|approx(?:imately)?|roughly|lagbhag|~)\s*\d+\s*\p{L}+$/iu.test(receipt.quote.trim())) continue;
     // "small" in "a small logo refresh" sizes that item, not the project.
     if (a.status === "unclear" && /^(?:small|tiny|little|minor|quick)$/i.test(receipt.quote.trim()) && SMALL_ITEM.test((sources.find((d) => d.id === receipt.sourceId)?.text ?? "").slice(receipt.end, receipt.end + 30))) continue;
+    // Figma (or Adobe XD, Canva…) is the tool the designs are made in, not a platform the app runs
+    // on: it never settles "Android, iPhone or both?". It is kept as a confirmed design tool.
+    if (/^(?:in |on |using |via )?(?:figma|adobe xd|xd|sketch|canva|photoshop|illustrator)(?: (?:file|files|designs?|prototype))?$/i.test(receipt.quote.trim()) && a.decisionKey !== "other") {
+      if (!items.some((i) => overlaps(i.receipt, receipt))) items.push({ id: newId("a"), status: "confirmed", decisionKey: "other", title: `Design tool: ${receipt.quote.trim().replace(/^(?:in|on|using|via)\s+/i, "")}`, why: "", question: "", receipt, origin: "ai" });
+      continue;
+    }
     // A page's name ("Contact Us", "Our Team") is a page to design, not a feature to build. A
     // "Menu" or "Gallery" can be either, so those stay.
     if (a.decisionKey === "features" && PAGE_NAME_PATTERN.test(receipt.quote.trim()) && /^(?:home|about(?: us)?|contact(?: us)?|(?:our|my) \p{L}+)$/iu.test(receipt.quote.trim())) continue;
