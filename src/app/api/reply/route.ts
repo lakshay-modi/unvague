@@ -102,6 +102,14 @@ function attempts(): Attempt[] {
 
 const fail = (status: number, error: string, message: string) => Response.json({ error, message }, { status });
 
+/**
+ * Models that hit their rate limit, and until when they are skipped: a model out of its daily
+ * tokens fails every call, so each draft would wait for it to fail first.
+ */
+const cooling = new Map<string, number>();
+const COOL_MS = 10 * 60_000;
+const rateLimitedError = (e: unknown) => /rate limit|\b429\b|too many requests|quota/i.test(e instanceof Error ? `${e.message} ${(e as { statusCode?: number }).statusCode ?? ""}` : String(e));
+
 export async function POST(req: Request) {
   let body: unknown;
   try {
@@ -139,10 +147,16 @@ export async function POST(req: Request) {
     });
     return fitAiReply(input, cleanAiReply(aiSchema.parse(output)));
   };
-  for (const a of list) {
+  // Rate-limited models wait their turn at the back; the next one gets an extra round instead.
+  const now = Date.now();
+  const ready = list.filter((a) => (cooling.get(a.name) ?? 0) <= now);
+  const order = [...ready, ...list.filter((a) => !ready.includes(a))];
+  let spare = list.length - ready.length;
+  for (const a of order) {
     let stricter: string[] = [];
+    const rounds = 2 + (spare > 0 ? 1 : 0);
     // One draft, then once more with the checker's reasons spelled out, then the next model.
-    for (let round = 0; round < 2; round++) {
+    for (let round = 0; round < rounds; round++) {
       try {
         const reply = await draft(a, stricter);
         // "Write it again" must really differ from the version before.
@@ -167,6 +181,12 @@ export async function POST(req: Request) {
         kinds.push("AI did not answer");
         reasons.push(`AI did not answer (${a.name}): ${why}`);
         console.error("Reply attempt failed", a.name, why);
+        // Out of quota: no point asking this model again for a while; the next model gets its round.
+        if (rateLimitedError(e)) {
+          cooling.set(a.name, Date.now() + COOL_MS);
+          spare++;
+          break;
+        }
         // A long brief can come back as broken JSON: once more on this model, told to keep to the shape.
         if (round > 0) break;
         stricter = ["the answer was not valid JSON in the required shape; return only the JSON object with every field, short sentences, same number of questions"];
