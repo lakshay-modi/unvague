@@ -2,7 +2,6 @@
 
 import { motion, useMotionValue, useReducedMotion, useSpring, useTransform } from "motion/react";
 import { FogWords } from "./FogWords";
-import { useEffect, useState } from "react";
 import { ArrowIcon, CheckIcon, LockIcon } from "./icons";
 
 /* ---------------- Backdrop: drifting colour fields, grain and editorial grid ---------------- */
@@ -94,33 +93,18 @@ const CHAT: { t: string; k?: "c" | "u" }[] = [
   { t: " chahiye!" },
 ];
 
+/** The hero card's score: the example request's real share of settled decisions. */
+const HERO_PCT = 56;
+
 function HeroVisual() {
   const reduce = useReducedMotion();
   const mx = useMotionValue(0);
   const my = useMotionValue(0);
   const rx = useSpring(useTransform(my, [-1, 1], [7, -7]), { stiffness: 120, damping: 18 });
   const ry = useSpring(useTransform(mx, [-1, 1], [-9, 9]), { stiffness: 120, damping: 18 });
-  const [pct, setPct] = useState(0);
-
-  useEffect(() => {
-    if (reduce) {
-      const id = requestAnimationFrame(() => setPct(56));
-      return () => cancelAnimationFrame(id);
-    }
-    let v = 0;
-    let tick: ReturnType<typeof setInterval> | undefined;
-    const start = setTimeout(() => {
-      tick = setInterval(() => {
-        v = Math.min(56, v + 1);
-        setPct(v);
-        if (v >= 56) clearInterval(tick);
-      }, 22);
-    }, 1300);
-    return () => {
-      clearTimeout(start);
-      clearInterval(tick);
-    };
-  }, [reduce]);
+  // The score is shown at its final value from the first frame: counting up from 0% left it at 0%
+  // wherever animation frames are slow or paused (background tabs, screenshots, busy phones).
+  const pct = HERO_PCT;
 
   let mark = 0;
   const circ = 2 * Math.PI * 30;

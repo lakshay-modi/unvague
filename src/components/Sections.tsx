@@ -1,7 +1,7 @@
 "use client";
 
-import { animate, motion, useInView, useReducedMotion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { motion } from "motion/react";
+import { useState } from "react";
 import evalResults from "@/data/eval-results.json";
 import { CheckIcon, XIcon } from "./icons";
 
@@ -47,31 +47,10 @@ export function SectionHead({
   );
 }
 
-/* Counts a number like "82.6%" up from zero when it scrolls into view. */
+/* A figure like "82.6%", shown at its real value at once: it no longer counts up from zero, which
+   left it at 0 wherever animation frames were slow or paused. */
 export function CountUp({ value }: { value: string }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const inView = useInView(ref, { once: true, margin: "-40px" });
-  const reduce = useReducedMotion();
-  const m = value.match(/^([\d.]+)(.*)$/);
-  const target = m ? parseFloat(m[1]) : 0;
-  const decimals = m && m[1].includes(".") ? m[1].split(".")[1].length : 0;
-  const [shown, setShown] = useState(value);
-  useEffect(() => {
-    if (!m || !inView || reduce || target === 0) return;
-    const c = animate(0, target, {
-      duration: 1.4,
-      ease: [0.16, 1, 0.3, 1],
-      onUpdate: (v) => setShown(v.toFixed(decimals) + m[2]),
-    });
-    return () => c.stop();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inView]);
-  return (
-    <span ref={ref}>
-      <span className="sr-only">{value}</span>
-      <span aria-hidden>{shown}</span>
-    </span>
-  );
+  return <span className="tabular-nums">{value}</span>;
 }
 
 /* ---------------- 01 The problem ---------------- */

@@ -750,18 +750,9 @@ const DEMO_METER = ["c", "u", "c", "m", "u", "m", "m", "u", "m"] as const;
 function LiveDemo({ onTry }: { onTry: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const inView = useInView(ref, { once: true, margin: "-120px" });
-  const [pct, setPct] = useState(0);
-
-  useEffect(() => {
-    if (!inView) return;
-    let v = 0;
-    const t = setInterval(() => {
-      v = Math.min(22, v + 1);
-      setPct(v);
-      if (v >= 22) clearInterval(t);
-    }, 45);
-    return () => clearInterval(t);
-  }, [inView]);
+  // The real score from the first frame, worked out from the meter: never 0% while an animation waits.
+  const settled = DEMO_METER.filter((x) => x === "c").length;
+  const pct = Math.round((settled / DEMO_METER.length) * 100);
 
   let mark = 0;
   return (
@@ -820,7 +811,7 @@ function LiveDemo({ onTry }: { onTry: () => void }) {
                 {pct}%
               </span>
               <span className="text-[#d4d6db]">
-                clear · 2 of 9 decisions settled
+                clear · {settled} of {DEMO_METER.length} decisions settled
               </span>
             </div>
             <div className="flex h-3 gap-1">
