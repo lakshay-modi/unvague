@@ -233,3 +233,17 @@ describe("the goal question fits the business", () => {
     expect(await goal("Need a website for my company.", "website")).toMatch(/book, buy, call you or visit/);
   });
 });
+
+describe("design-only questions don't ask about brand files twice", () => {
+  it("drops the content question when Go deeper asks about the logo, numbered without a gap", async () => {
+    const { buildDeep } = await import("./engine/deep");
+    const { withDeepQuestions } = await import("@/components/FullBrief");
+    const a = buildAnalysis(typed(DESIGN_ONLY), null, {}, undefined, ref);
+    const deep = buildDeep(a, typed(DESIGN_ONLY), null);
+    for (const c of deep.checks) if (c.status === "ask") c.inReply = true;
+    const qs = withDeepQuestions({ analysis: a, questions: a.questions }, deep);
+    expect(qs.some((q) => q.point === "deep:logo")).toBe(true);
+    expect(qs.some((q) => q.decisionKey === "content")).toBe(false);
+    expect(qs.map((q) => q.n)).toEqual(qs.map((_, i) => i + 1));
+  });
+});
