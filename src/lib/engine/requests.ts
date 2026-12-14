@@ -141,8 +141,10 @@ function businessOf(text: string, noun?: string): string | undefined {
     if (kept) return kept;
   }
   // "apni bakery ke liye": Hinglish for "for my bakery".
-  const apni = /\b(?:apni|apne|meri|mera|mere|hamari|hamara|humari|humara|hamare)\s+(\p{L}+)\s+(?:ke|ki|ka)\s+liye\b/iu.exec(text);
-  if (apni && !NOT_A_BUSINESS.test(apni[1].toLowerCase()) && !NOT_A_NAME_WORD.test(apni[1])) return apni[1].toLowerCase();
+  // "apne cloud kitchen ke liye": up to two words name the kind of business.
+  const apni = /\b(?:apni|apne|meri|mera|mere|hamari|hamara|humari|humara|hamare)\s+(\p{L}+(?:\s+\p{L}+)?)\s+(?:ke|ki|ka)\s+liye\b/iu.exec(text);
+  const apniWords = apni?.[1].toLowerCase().split(/\s+/) ?? [];
+  if (apni && apniWords.every((w) => !NOT_A_BUSINESS.test(w) && !NOT_A_NAME_WORD.test(w))) return apniWords.join(" ");
   if (noun) {
     // Only where the sentence starts with it ("Bakery logo, 8000…"), not "feels like a booking app".
     const before = new RegExp(`^[\\s\\-–•*\\d.)]*(?:(?:also|and|plus|then|aur)\\s+)?(?:(?:a|an|my|our|ek)\\s+)?([a-z]+)\\s+${noun.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").exec(text);
@@ -187,8 +189,11 @@ export function brandOf(text: string): string | undefined {
     // A name ends where its sentence does: "Chai Adda. Ek simple…" is "Chai Adda".
     const end = words.findIndex((w) => /[.]$/.test(w) && !/^(?:[A-Z]\.)+$|^(?:Co|Pvt|Ltd|Inc|St)\.$/.test(w));
     if (end >= 0) words.splice(end + 1);
-    while (words.length && NOT_A_NAME.test(words[0].replace(/[.'’]$/, ""))) words.shift();
-    while (words.length && NOT_A_NAME.test(words[words.length - 1].replace(/[.'’,]$/, ""))) words.pop();
+    const notName = (w: string) => NOT_A_NAME.test(w) || NOT_A_NAME_WORD.test(w);
+    while (words.length && notName(words[0].replace(/[.'’]$/, ""))) words.shift();
+    while (words.length && notName(words[words.length - 1].replace(/[.'’,]$/, ""))) words.pop();
+    // "Humko Aur Website": a name is never only pronouns, connectors or job words.
+    if (words.some((w) => notName(w.replace(/[.'’,]$/, "")))) continue;
     const name = words.join(" ").replace(/[.,’']+$/, "");
     if (name.length >= 3 && !/^\p{Lu}+$/u.test(name.replace(/\s/g, "")) ) return name;
   }
@@ -354,9 +359,12 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
         : g.deliverable && g.type !== "content"
           ? g.deliverable.charAt(0).toUpperCase() + g.deliverable.slice(1)
           : kind;
-    const business = g.business ?? runsBusiness(excerpt);
+    // One client's message: a part that names no business is for the one the other parts name.
+    const oneClient = new Set(real.map((x) => x.sender).filter(Boolean)).size <= 1;
+    const own = g.business ?? runsBusiness(excerpt);
+    const business = own ?? (oneClient ? real.map((x) => x.business).find(Boolean) : undefined);
     // One client's message: a part that doesn't name the business shares the one the message names.
-    const brand = brandOf(excerpt) ?? (!business && new Set(real.map((x) => x.sender).filter(Boolean)).size <= 1 ? brandOf(sources.map((d) => d.text).join("\n")) : undefined);
+    const brand = brandOf(excerpt) ?? (!own && oneClient ? brandOf(sources.map((d) => d.text).join("\n")) : undefined);
     const label = brand ? `${noun} for ${brand}` : business ? `${noun} for the ${business}` : noun;
     return {
       id: `r${k + 1}`,
