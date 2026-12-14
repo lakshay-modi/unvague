@@ -400,3 +400,53 @@ describe("one total for two jobs is shared, and each detail goes to its job", as
     expect(buildBrief(a, ref).fields.find((f) => f.key === "budget")!.value).toBe("₹20,000");
   });
 });
+
+describe("AI reply polish", async () => {
+  const { buildAnalysis } = await import("./engine/analyze");
+  const { cleanAiReply, defaultPages, greeting, questionsForTone, replyPlan, sameness, subjectFor, templateReply, TOO_SAME } = await import("./reply");
+  const { readFileSync } = await import("node:fs");
+
+  it("a café's default pages include Menu; other businesses keep the usual ones", () => {
+    const cafe = "Hi! We need a modern website for our café, quickly. Should have a menu and online booking.";
+    const a = buildAnalysis(typed(cafe), null, {}, undefined, ref);
+    const fallbacks = replyPlan(a.questions, a.projectType, "english", cafe).map((p) => p.fallback).filter(Boolean).join("\n");
+    expect(fallbacks).toMatch(/Home, Menu, About, Gallery and Contact/);
+    expect(defaultPages("Need a website for my CA firm")).toEqual(["Home", "About", "Services", "Gallery", "Contact"]);
+  });
+
+  it("the Short tone asks five questions or fewer, blockers first", () => {
+    const qs = Array.from({ length: 9 }, (_, i) => ({ id: `q${i}`, priority: i === 7 ? "blocker" : i % 2 ? "important" : "nice" }));
+    const short = questionsForTone(qs, "short");
+    expect(short).toHaveLength(5);
+    expect(short.map((q) => q.id)).toContain("q7");
+    expect(questionsForTone(qs, "friendly")).toHaveLength(9);
+  });
+
+  it("no emoji in Friendly, from code or the AI", () => {
+    expect(greeting({ style: "whatsapp", lang: "hinglish", tone: "friendly", clientName: "Simran" })).toBe("Hi Simran!");
+    const text = templateReply({ style: "whatsapp", lang: "hinglish", tone: "friendly", confirmed: [], questions: ["Kaun kaun se pages chahiye?"] }).text;
+    expect(text).not.toMatch(/\p{Extended_Pictographic}/u);
+    expect(cleanAiReply({ subject: "", opening: "Thanks for reaching out! 😊🙏", nextStep: "Talk soon 👍", questions: ["Which pages? ✨"] }).opening).toBe("Thanks for reaching out!");
+  });
+
+  it("the email subject names the project", () => {
+    expect(subjectFor({ goal: "Website for Kapoor Legal Associates", clientBusiness: "Kapoor Legal Associates", lang: "english" })).toBe("Questions about the Kapoor Legal Associates website");
+    expect(subjectFor({ goal: "Website for the cloud kitchen", lang: "english" })).toBe("Questions about your cloud kitchen website");
+    expect(templateReply({ style: "email", lang: "english", tone: "formal", confirmed: [], questions: ["Which pages?"], goal: "Menu card for Chai Corner", clientBusiness: "Chai Corner" }).subject).toBe("Questions about the Chai Corner menu card");
+  });
+
+  it("a synonym swap counts as the same version; a real rewrite does not", () => {
+    const before = "You'd like a new website for Kapoor Legal Associates. To prepare an accurate quote, I need a few details. Could you share the exact date you need it by?";
+    const swapped = "You would like a new website for Kapoor Legal Associates. To prepare a precise quote, I need a few details. Could you share the exact date you need it by?";
+    const fresh = "Happy to build the Kapoor Legal Associates site. Three answers will let me price it properly. When must it go live?";
+    expect(sameness(swapped, before)).toBeGreaterThan(TOO_SAME);
+    expect(sameness(fresh, before)).toBeLessThan(TOO_SAME);
+    expect(readFileSync("src/app/api/reply/route.ts", "utf8")).toMatch(/sameness\(now, d\.avoid\) > TOO_SAME/);
+  });
+
+  it("a new tone or channel is written by the AI again once the user used it", () => {
+    const panel = readFileSync("src/components/ReplyPanel.tsx", "utf8");
+    expect(panel).toMatch(/useAi: true/);
+    expect(panel).toMatch(/void writeWithAi\(false\)/);
+  });
+});
