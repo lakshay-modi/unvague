@@ -86,3 +86,33 @@ describe("the law firm email: no invented features, the right page count", () =>
     }
   });
 });
+
+describe("the AI email on a formal law firm email", () => {
+  it("every question ends with ?, thanks come first, no repeated section, and it passes the check", async () => {
+    const { assemble, checkAiReply, confirmedLines, fitAiReply, replyPlan } = await import("./reply");
+    const { askIn } = await import("./phrasing");
+    const sources = splitRequests(typed(LAW_EMAIL), ref)[0].sources;
+    const a = buildAnalysis(sources, null, {}, undefined, ref);
+    const brief = buildBrief(a, ref);
+    const questions = a.questions.map((q) => askIn(q, "english", a.projectType));
+    for (const tone of ["formal", "friendly", "short"] as const) {
+      const input = { style: "email" as const, lang: "english" as const, tone, confirmed: confirmedLines(brief, "english"), questions, plan: replyPlan(a.questions, a.projectType, "english"), clientAsks: ["Please send your quotation."], goal: "Website for Kapoor & Bhatia Associates", clientBusiness: "Kapoor & Bhatia Associates", clientName: "Ritu", said: a.items.flatMap((i) => (i.status === "confirmed" && i.receipt ? [i.receipt.quote] : [])) };
+      const ai = fitAiReply(input, {
+        subject: "Website for Kapoor & Bhatia Associates",
+        goalLine: "You need a website for Kapoor & Bhatia Associates with Home, Practice Areas, About Us, Our Lawyers and Contact Us, live by 31 January 2027",
+        opening: "Thank you for your email and for considering me for the Kapoor & Bhatia Associates website I have gone through the details and have a few questions",
+        nextStep: "I will send the quotation with the final brief.",
+        questions: questions.map((q) => q.replace(/\?$/, "")),
+        answers: ["I will send the quotation with the final brief."],
+      });
+      expect(checkAiReply(input, ai)).toEqual([]);
+      const text = assemble(input, ai).text;
+      expect(text.match(/^\d+\. .*$/gm)!.every((l) => l.endsWith("?"))).toBe(true);
+      expect(text.match(/^\d+\. /gm)).toHaveLength(questions.length);
+      const paragraphs = text.split("\n\n").map((p) => p.toLowerCase());
+      expect(new Set(paragraphs).size).toBe(paragraphs.length);
+      expect(text.match(/I will send the quotation with the final brief\./g)).toHaveLength(1);
+      if (tone !== "short") expect(text.split("\n\n")[1]).toMatch(/^Thank you[^.]*\. You need a website/);
+    }
+  });
+});
