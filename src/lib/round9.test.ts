@@ -99,3 +99,41 @@ describe("titles never come from Hindi pronouns or connectors", () => {
     expect(splitRequests(typed(chat), ref).map((p) => p.label)).toEqual(["Website for the bakery", "Instagram posts for the bakery"]);
   });
 });
+
+describe("a self-corrected festival uses the latest one everywhere", async () => {
+  const { buildAnalysis } = await import("./engine/analyze");
+  const { buildBrief } = await import("./engine/brief");
+  const { buildPlan, defaultSettings } = await import("./plan");
+  const KITCHEN = "Humko apne cloud kitchen ke liye ek website chahiye. Menu dikhana hai aur WhatsApp pe order lena hai. Budget 25k hai aur Lohri se pehle chahiye, actually nahi, Holi se pehle chahiye.";
+
+  it("review, brief, questions, plan and split chooser all say Holi", () => {
+    const a = buildAnalysis(typed(KITCHEN), null, {}, undefined, ref);
+    const deadline = a.items.find((i) => i.decisionKey === "deadline" && i.status === "confirmed");
+    expect(deadline?.title).toMatch(/Updated by client: By Sun, 21 Mar 2027 \(Holi is 22 Mar 2027\)/i);
+    expect(a.items.map((i) => i.title).join(" ")).not.toMatch(/Lohri is/);
+    expect(a.questions.map((q) => q.text).join(" ")).not.toMatch(/Lohri/);
+    const brief = buildBrief(a, ref);
+    expect(JSON.stringify(brief)).not.toMatch(/Lohri is/);
+    const plan = buildPlan(brief, a.questions, a.projectType, defaultSettings(ref), ref, a.variant);
+    expect(plan.deadline?.toDateString()).toBe(new Date(2027, 2, 21).toDateString());
+    expect(splitRequests(typed(KITCHEN), ref)[0].deadline).toBe("21 Mar 2027");
+  });
+
+  it("the chooser and the review agree on new corrected messages", () => {
+    for (const text of [
+      "Need a logo for my bakery before Diwali, no wait, before Navratri. Budget 8000.",
+      "Website chahiye Lohri tak, nahi, Holi se pehle. Budget 30k.",
+    ]) {
+      const a = buildAnalysis(typed(text), null, {}, undefined, ref);
+      const title = a.items.find((i) => i.decisionKey === "deadline" && i.status === "confirmed")?.title ?? "";
+      const chooser = splitRequests(typed(text), ref)[0].deadline!;
+      expect(title, text).toContain(chooser.replace(/^(\d+) (\w+) (\d+)$/, "$1 $2 $3"));
+      expect(title, text).toMatch(/updated by client/i);
+    }
+  });
+
+  it("\"nahi\" that isn't between two dates changes nothing", () => {
+    const a = buildAnalysis(typed("Website chahiye Holi se pehle, nahi toh koi fayda nahi."), null, {}, undefined, ref);
+    expect(a.items.find((i) => i.decisionKey === "deadline")?.title).toMatch(/^Deadline: by Sun, 21 Mar 2027/);
+  });
+});
