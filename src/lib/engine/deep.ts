@@ -72,6 +72,20 @@ const BUSINESS: [Business, RegExp][] = [
   ["shop", /\b(?:shop|store|boutique|kirana|ecommerce|e-commerce|online store|products?|catalogue|catalog)\b/i],
 ];
 
+/** What a site or app for this business is mostly for, as the goal question's choices. */
+const GOAL_CHOICES: Record<string, string> = {
+  delivery: "order food, reorder their favourites, or track an order",
+  food: "order online, book a table, see the menu or visit",
+  gym: "join, book a trial or class, or visit",
+  salon: "book an appointment, see prices, or call you",
+  clinic: "book an appointment, call you, or find the clinic",
+  school: "enquire, enrol, or book a demo class",
+  hotel: "book a stay, check prices, or call you",
+  property: "enquire about a property, book a site visit, or call you",
+  shop: "buy online, browse products, or visit the shop",
+  any: "book, buy, call you or visit",
+};
+
 export function businessOf(text: string): Business | undefined {
   return BUSINESS.find(([, re]) => re.test(text))?.[0];
 }
@@ -100,12 +114,13 @@ export const DEEP_CHECKS: DeepDef[] = [
     // Booking or ordering online already says what people should do there: no "book, buy, call or visit?".
     find: /\b(?:so that|to get more|more (?:customers|members|clients|bookings|orders|sales|leads|enquiries|footfall)|increase \w+|grow (?:my|our|the)|generate leads|goal is|online booking|book(?:ings?)? online|(?:can|could|should|to) book|book (?:a |an |their )?(?:table|slot|appointment|class|session|shoot|room|stay|trial)|order online|online orders?|buy online|sell online)\b/i,
     // Plain words a small business can answer: no "success measures" (a bakery doesn't measure a logo).
-    ask: ({ thing, type }) =>
+    // The choices fit the business: a food delivery app is for ordering, a clinic's site for appointments.
+    ask: ({ thing, type, business, text }) =>
       type === "branding"
         ? "What should people feel when they see the logo: homely, premium, fun, or something else?"
         : type === "content"
           ? "What should the content mainly do: bring in customers, explain your work, or something else?"
-          : `What should the ${thing} mainly get people to do: book, buy, call you or visit?`,
+          : `What should the ${thing} mainly get people to do: ${GOAL_CHOICES[business === "food" && /\b(?:delivery|cloud kitchen|tiffin|takeaway|order)\b/i.test(text) ? "delivery" : business ?? "any"]}?`,
   },
   {
     id: "audience",
