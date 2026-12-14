@@ -142,13 +142,20 @@ const THING_HI: Record<ProjectType, string> = { website: "site", mobile_app: "ap
 
 /** Go deeper's questions in natural Hinglish, by check id, so a Hinglish reply never switches to English halfway. */
 const DEEP_HI: Record<string, (thing: string, type: ProjectType, en: string) => string> = {
-  goal: (t, type) =>
-    type === "branding"
+  goal: (t, type, en) =>
+    type !== "branding" && type !== "content" && !/book, buy, call you or visit/.test(en) && /:\s*(.+?)\?$/.test(en)
+      ? `${t} par aane wale log mainly kya karein: ${/:\s*(.+?)\?$/.exec(en)![1].replace(/\bcall you\b/, "aapko call karein").replace(/, or /g, ", ya ").replace(/ or /g, " ya ")}?`
+      : type === "branding"
       ? "Logo dekh kar logon ko kaisa feel hona chahiye: homely, premium, fun, ya kuch aur?"
       : type === "content"
         ? "Content ka main kaam kya hai: customers laana, aapka kaam samjhana, ya kuch aur?"
         : `${t} par aane wale log mainly kya karein: book karein, kharidein, call karein ya visit karein?`,
-  audience: (t, type) => (type === "branding" ? "Aapke main customers kaun hain, logo kinhe pasand aana chahiye?" : `${t} mainly kiske liye hai: naye customers, regular customers, ya koi aur?`),
+  audience: (t, type, en) =>
+    type === "branding"
+      ? "Aapke main customers kaun hain, logo kinhe pasand aana chahiye?"
+      : /individuals, businesses/.test(en)
+        ? `${t} mainly kiske liye hai: individuals, businesses, ya dono? Aur kis tarah ke cases ya services ke liye?`
+        : `${t} mainly kiske liye hai: naye customers, regular customers, ya koi aur?`,
   devices: (t) => `Log ${t} zyada phone par dekhenge, computer par, ya dono par?`,
   "features-list": (t, _type, en) => `${t} mein inme se kya kya chahiye: ${en.split(": ").slice(1).join(": ").replace(/\?$/, "").replace(/, or |, and | or /g, ", ")}?`,
   logo: (t) => `Kya aapke paas pehle se logo hai jo ${t} par use karna hai?`,

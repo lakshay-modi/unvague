@@ -50,7 +50,7 @@ export interface DeepDef {
   ask: (ctx: Ctx) => string;
 }
 
-type Business = "yoga" | "gym" | "food" | "salon" | "clinic" | "school" | "shop" | "hotel" | "property";
+type Business = "law" | "yoga" | "gym" | "food" | "salon" | "clinic" | "school" | "shop" | "hotel" | "property";
 
 interface Ctx {
   type: ProjectType;
@@ -62,6 +62,8 @@ interface Ctx {
 const THING: Record<ProjectType, string> = { website: "site", mobile_app: "app", branding: "logo", content: "content", other: "work" };
 
 const BUSINESS: [Business, RegExp][] = [
+  // Law and accounts firms: people come for a consultation, not to "book, buy or visit".
+  ["law", /\b(?:law firm|lawyers?|advocates?|legal|attorneys?|chartered accountants?|ca firm|tax consultants?)\b/i],
   // A yoga studio is never called a gym.
   ["yoga", /\b(?:yoga|pilates|meditation)\b/i],
   ["gym", /\b(?:gym|fitness|crossfit|zumba|workout)\b/i],
@@ -86,6 +88,8 @@ const GOAL_CHOICES: Record<string, string> = {
   hotel: "book a stay, check prices, or call you",
   property: "enquire about a property, book a site visit, or call you",
   shop: "buy online, browse products, or visit the shop",
+  law: "book a consultation, send an enquiry, or call you",
+  app: "book, order, pay, or track something",
   any: "book, buy, call you or visit",
 };
 
@@ -123,7 +127,7 @@ export const DEEP_CHECKS: DeepDef[] = [
         ? "What should people feel when they see the logo: homely, premium, fun, or something else?"
         : type === "content"
           ? "What should the content mainly do: bring in customers, explain your work, or something else?"
-          : `What should the ${thing} mainly get people to do: ${GOAL_CHOICES[business === "food" && /\b(?:delivery|cloud kitchen|tiffin|takeaway|order)\b/i.test(text) ? "delivery" : business ?? "any"]}?`,
+          : `What should the ${thing} mainly get people to do: ${GOAL_CHOICES[business === "food" && /\b(?:delivery|cloud kitchen|tiffin|takeaway|order)\b/i.test(text) ? "delivery" : business ?? (type === "mobile_app" ? "app" : "any")]}?`,
   },
   {
     id: "audience",
@@ -132,8 +136,12 @@ export const DEEP_CHECKS: DeepDef[] = [
     rank: 5,
     types: ALL,
     find: /\b(?:for (?:young|working|college|local|new|existing|regular) [\p{L}]+|(?:students|parents|women|men|kids|tourists|professionals|families|seniors|members|customers|patients|clients) (?:who|in|from|near|aged)|target(?:ing)? (?:audience|customers)|audience is [^.!?\n]{1,40})/iu,
-    ask: ({ thing, type }) =>
-      type === "branding" ? "Who are your main customers: who should the logo appeal to?" : `Who is the ${thing} mainly for: new customers, regulars, or someone else?`,
+    ask: ({ thing, type, business }) =>
+      type === "branding"
+        ? "Who are your main customers: who should the logo appeal to?"
+        : business === "law"
+          ? `Who is the ${thing} mainly for: individuals, businesses, or both, and for which kinds of cases or services?`
+          : `Who is the ${thing} mainly for: new customers, regulars, or someone else?`,
   },
   {
     id: "devices",
@@ -142,7 +150,8 @@ export const DEEP_CHECKS: DeepDef[] = [
     rank: 12,
     types: WEB,
     find: /\b(?:mobile[- ]friendly|responsive|on (?:phones?|mobiles?|desktops?|laptops?|tablets?)|android|iphone|ios)\b/i,
-    assume: () => "Most people will use phones, so it’s designed for phones first and checked on computers too.",
+    // An app runs on phones: no "checked on computers too".
+    assume: ({ type }) => (type === "mobile_app" ? "It’s an app, so it’s designed for phones." : "Most people will use phones, so it’s designed for phones first and checked on computers too."),
     ask: ({ thing }) => `Will people use the ${thing} mostly on phones, computers, or both?`,
   },
   {
