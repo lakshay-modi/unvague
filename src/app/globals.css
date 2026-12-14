@@ -68,6 +68,12 @@ body { background: transparent; }
 
 .field-editor { font-size: 17px; font-weight: 600; line-height: 1.5; min-height: 1.6em; }
 .field-editor p { margin: 0; }
+/* Lines the AI added or reworded, and the badge that explains them: pale lime with ink in the light
+   theme; in the dark theme a faint lime tint under the normal light text (pale lime under light
+   text was unreadable). */
+.ai-mark { background-color: var(--color-lime-soft); color: var(--color-ink); }
+html.dark .ai-mark { background-color: color-mix(in srgb, var(--color-lime) 18%, transparent); color: var(--color-ink); }
+
 /* "To be confirmed": one look wherever it shows, the brief's empty field or the Full brief's checks. */
 .tbc,
 .field-editor p.is-editor-empty:first-child::before {

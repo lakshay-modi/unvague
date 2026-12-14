@@ -339,7 +339,7 @@ export function ReplyPanel({
         <div data-reply-changes className="rounded-2xl border border-line-2 bg-paper p-4 text-[15px] leading-relaxed">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[13px] text-ink-3">
             <span>
-              <mark className="rounded bg-lime-soft px-1 text-ink">Highlighted</mark> lines are new or reworded compared with the template.
+              <mark className="ai-mark rounded px-1">Highlighted</mark> lines are new or reworded compared with the template.
             </span>
             <button type="button" onClick={() => setShowChanges(false)} className="font-semibold text-ink underline underline-offset-2">
               Edit the message
@@ -349,7 +349,7 @@ export function ReplyPanel({
             const marks = changedLines(reply.text, templateReply(input).text);
             return reply.text.split("\n").map((l, i) =>
               l.trim() ? (
-                <p key={i} className={`whitespace-pre-wrap ${marks[i] ? "-mx-1 rounded bg-lime-soft px-1 dark:text-ink" : ""}`} data-changed={marks[i] || undefined}>
+                <p key={i} className={`whitespace-pre-wrap ${marks[i] ? "ai-mark -mx-1 rounded px-1" : ""}`} data-changed={marks[i] || undefined}>
                   {l}
                 </p>
               ) : (
