@@ -122,6 +122,9 @@ export function mergeJoined(items: Item[], sources: SourceDoc[], type: ProjectTy
   }
 }
 
+/** Words after "small" that name one small item, not the project. */
+export const SMALL_ITEM = /^[\s-]+(?:logo|refresh|changes?|tweaks?|updates?|edits?|fix(?:es)?|banners?|icons?|animations?|revamp|touch-?ups?|corrections?)\b/i;
+
 /** Rule-based reading of the request. Runs in the browser with no AI, and also backs up the AI. */
 export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate = new Date()): { items: Item[]; tensions: Tension[] } {
   const items: Item[] = [];
@@ -242,6 +245,8 @@ export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate =
       if (v.title === "Size of the project" && pagesKnown && type !== "branding") continue;
       // "a small bakery", "a modern gym": words about the client's business are context, not a wish for the work.
       if (describesBusiness(textOf(sources, r), r.end)) continue;
+      // "a small logo refresh": the size of that one extra item, not of the whole project.
+      if (v.title === "Size of the project" && SMALL_ITEM.test(textOf(sources, r).slice(r.end, r.end + 30))) continue;
       seenVague.add(key);
       // For a logo, "simple" or "minimal" is about the look: a logo has no pages to count.
       const look = type === "branding" && v.title === "Size of the project" ? VAGUE_TERMS.find((t) => t.decisionKey === "style")! : v;

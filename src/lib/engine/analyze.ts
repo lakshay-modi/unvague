@@ -5,7 +5,7 @@ import { describesBusiness, EXAMPLES_OF, PAGE_LIST_PATTERN, PAGES_PATTERN } from
 import { contactSpans, unmaskText } from "./mask";
 import { findQuote } from "./normalize";
 import { countsOf, pointsOf, questionsOf } from "./points";
-import { detectProjectType, mergeJoined, newId, rulesAnalysis } from "./rules";
+import { detectProjectType, mergeJoined, newId, rulesAnalysis, SMALL_ITEM } from "./rules";
 import type { Analysis, Contact, DecisionKey, Item, ProjectType, Receipt, SourceDoc, Tension } from "./types";
 
 /** Names written their own way in a label, however the AI or the client typed them: brands, festivals, languages, months and days. */
@@ -241,6 +241,8 @@ export function buildAnalysis(
     if (!/[\p{L}\p{N}]/u.test(receipt.quote) || ONLY_JOINERS.test(receipt.quote)) continue;
     // "small" in "a small bakery" (or the quote "small bakery") describes the business, not the work.
     if (a.status === "unclear" && aboutTheBusiness(receipt, sources)) continue;
+    // "small" in "a small logo refresh" sizes that item, not the project.
+    if (a.status === "unclear" && /^(?:small|tiny|little|minor|quick)$/i.test(receipt.quote.trim()) && SMALL_ITEM.test((sources.find((d) => d.id === receipt.sourceId)?.text ?? "").slice(receipt.end, receipt.end + 30))) continue;
     // Selling words ("the best", "world-class") aren't requirements to question.
     if (a.status === "unclear" && MARKETING.test(receipt.quote.trim())) continue;
     // A budget is confirmed only when the quote says an amount: "Hazaru" or "हाई" heard in a voice
