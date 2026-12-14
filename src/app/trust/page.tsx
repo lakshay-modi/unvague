@@ -13,7 +13,7 @@ const SECTIONS: { id: string; title: string; points: string[] }[] = [
     id: "privacy",
     title: "Privacy",
     points: [
-      "There is no account and no database. Unvague does not store your client’s messages on any server.",
+      "There is no account and no database. Nothing is stored on disk or in a database on the server. The AI’s answer is held in server memory for up to an hour, so the same request gives the same result if it is read again; then it is gone.",
       "Drafts are saved only in your own browser (IndexedDB). Clearing site data deletes them; nobody else can see them.",
       "Files you attach are read inside your browser, including on-device OCR for screenshots. The files never leave your device.",
       "Voice notes are the one exception: the recording is sent to a speech-to-text service (Whisper on Groq, with Cloudflare Workers AI as fallback) only to be written out, and is never stored on a server. The recording stays in your browser so you can replay it; the transcript is masked like any other text before the AI reads it.",

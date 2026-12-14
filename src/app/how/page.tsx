@@ -228,8 +228,10 @@ export default function HowPage() {
             No account, no database. Drafts are saved only in your browser.
           </li>
           <li>
-            Only masked text reaches the AI provider. Unvague’s server does not
-            log or store request text.
+            Only masked text reaches the AI provider. The server never logs
+            request text, and nothing is stored on disk or in a database. The
+            AI’s answer is held in server memory for up to an hour, so the same
+            request gives the same result.
           </li>
           <li>
             Files never leave your device; only the text read from them is
