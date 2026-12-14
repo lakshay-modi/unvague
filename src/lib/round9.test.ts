@@ -79,3 +79,23 @@ describe("a formal AI draft is not refused for saying the same thing another way
     expect(readFileSync("src/components/ReplyPanel.tsx", "utf8")).toMatch(/console\.warn\("\[Unvague\] AI draft rejected/);
   });
 });
+
+describe("titles never come from Hindi pronouns or connectors", () => {
+  it("uses the kind of business when no real name is given", () => {
+    expect(titleOf(typed("Humko apne cloud kitchen ke liye ek website chahiye. Menu dikhana hai aur WhatsApp pe order lena hai. Budget 25k hai."))).toBe("Website for the cloud kitchen");
+    expect(titleOf(typed("Mujhe apni bakery ke liye logo chahiye."))).toBe("Logo for the bakery");
+  });
+
+  it("no title or business is a pronoun or connector", async () => {
+    const { brandOf } = await import("./engine/requests");
+    for (const text of ["Humko Aur Website chahiye.", "Hum Mera Apna salon chalate hain, website chahiye for the parlour.", "Mera Apna business hai, logo chahiye."]) {
+      expect(titleOf(typed(text))).not.toMatch(/\bfor (?:the )?(?:humko|hum|aur|mera|apna|the|current)\b/i);
+      expect(brandOf(text) ?? "").not.toMatch(/\b(?:humko|hum|aur|mera|apna)\b/i);
+    }
+  });
+
+  it("each part of one client's chat is named for their business", () => {
+    const chat = "[12/12/26, 10:02 AM] Simran: Hi! Mujhe apne bakery ke liye website aur Instagram posts chahiye\n[12/12/26, 10:03 AM] Simran: 20k dono ke liye";
+    expect(splitRequests(typed(chat), ref).map((p) => p.label)).toEqual(["Website for the bakery", "Instagram posts for the bakery"]);
+  });
+});
