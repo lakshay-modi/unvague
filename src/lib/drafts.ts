@@ -54,6 +54,8 @@ export interface ReplyState {
   emailLang?: ReplyLang;
   /** Friendly, formal or short: by default, how the client wrote. */
   tone?: ReplyTone;
+  /** The user asked the AI to write the reply: a new tone, channel or language is written by it too. */
+  useAi?: boolean;
   /** Per style: the AI's checked parts (names are added live), or the text as the user edited it. */
   drafts?: Partial<Record<ReplyStyle, { by: "ai" | "edited"; parts?: AiReply; text?: string; subject?: string; basis: string; variant?: number }>>;
 }

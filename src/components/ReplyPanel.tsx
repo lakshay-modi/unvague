@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Draft, ReplyState } from "@/lib/drafts";
 import { maskText, unmaskText } from "@/lib/engine/mask";
 import {
@@ -117,14 +117,20 @@ export function ReplyPanel({
   };
 
   /** The AI can't be used this time: show the template (keeping anything the user typed) and say why. */
+  // Once the AI has written this reply, a new tone, channel or language (or changed questions) is
+  // written by the AI again, not thrown back to the template. Each version is tried once.
+  const tried = useRef<string | null>(null);
+  const wantsAi = !!state.useAi && by === "template" && !(saved?.by === "edited");
+
   const fallBack = (why: string) => {
     setNote(why);
     if (saved?.by === "ai") setSaved(undefined);
   };
 
-  const writeWithAi = async () => {
+  const writeWithAi = async (again = true) => {
     setBusy(true);
     setNote(null);
+    tried.current = basis;
     // Personal details never reach the AI: mask the brief and questions, put them back after.
     let map: Record<string, string> = {};
     const mask = (t: string) => {
@@ -133,8 +139,10 @@ export function ReplyPanel({
       return m.text;
     };
     // "Write it again": the next version, told what the last one said so it reads differently.
-    const variant = saved?.by === "ai" ? (saved.variant ?? 0) + 1 : 0;
-    const before = saved?.by === "ai" && saved.parts ? [saved.parts.goalLine, saved.parts.opening, saved.parts.nextStep, ...saved.parts.questions].filter(Boolean).join("\n") : "";
+    // A new tone, channel or language is a first draft in that voice, not a rewrite of the old one.
+    const rewrite = again && saved?.by === "ai" && !stale;
+    const variant = rewrite ? (saved.variant ?? 0) + 1 : 0;
+    const before = rewrite && saved.parts ? [saved.parts.goalLine, saved.parts.opening, saved.parts.nextStep, ...saved.parts.questions].filter(Boolean).join("\n") : "";
     const body = {
       style,
       lang,
@@ -182,7 +190,7 @@ export function ReplyPanel({
         fallBack("The AI draft mentioned something that isn’t in the brief, so this is the template.");
         return;
       }
-      setSaved({ by: "ai", parts, basis, variant });
+      onReply({ ...state, useAi: true, drafts: { ...state.drafts, [style]: { by: "ai", parts, basis, variant } } });
       setShowChanges(true);
     } catch {
       fallBack("Couldn’t reach the AI, so this is the template.");
@@ -190,6 +198,12 @@ export function ReplyPanel({
       setBusy(false);
     }
   };
+
+  useEffect(() => {
+    if (!wantsAi || busy || tried.current === basis) return;
+    void writeWithAi(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the version asked for changes
+  }, [wantsAi, basis, busy]);
 
   const copyLabel = style === "whatsapp" ? "Message copied" : "Email copied";
   const fullText = style === "email" && reply.subject ? `Subject: ${reply.subject}\n\n${reply.text}` : reply.text;
@@ -364,7 +378,9 @@ export function ReplyPanel({
         {by === "template" &&
           (note ??
             (stale && saved?.by === "ai"
-              ? "The questions changed after the AI wrote this, so this is the template. Write it again if you like."
+              ? busy
+                ? "Writing it again with the AI for the new tone or questions…"
+                : "The questions changed after the AI wrote this, so this is the template. Write it again if you like."
               : "Clean and ready to send, or let the AI write it in a warmer tone."))}
         {stale && saved?.by === "edited" && " The questions changed after you edited this."}
       </p>
@@ -377,7 +393,7 @@ export function ReplyPanel({
 
       <div className="flex flex-wrap gap-2">
         <button
-          onClick={writeWithAi}
+          onClick={() => writeWithAi()}
           disabled={busy || input.questions.length === 0}
           className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-ink px-5 font-semibold text-white disabled:opacity-50 sm:w-auto"
         >
