@@ -167,7 +167,7 @@ export function buildPlan(brief: Brief, questions: Question[], type: ProjectType
   const buildHours = website && pages ? Math.max(t.deliverable, pages * 5) : t.deliverable;
   const builds = design
     ? // Design only: the screens are designed once, not once per name the client used for them.
-      [{ id: "build-design", label: made.length ? `UI design: ${pages ? `${pages} screens` : made[0].name}` : "UI design", hours: t.deliverable + Math.max(0, (pages ?? 0) - 8) * 1.5 + made.filter(({ d }) => d.key === "features").length * 3, build: true }]
+      [{ id: "build-design", label: pages ? `UI design: ${pages} screens` : "UI design: all screens", hours: t.deliverable + Math.max(0, (pages ?? 0) - 8) * 1.5 + made.filter(({ d }) => d.key === "features").length * 3, build: true }]
     : made.map(({ d, name }) => ({
         id: `build-${d.id}`,
         label: `${print || type === "branding" ? "Design" : "Build"}: ${name}`,
