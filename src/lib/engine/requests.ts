@@ -45,6 +45,8 @@ interface Group {
   deadline?: string;
   /** The file's whole budget, when it gives one: two files with different budgets are two clients. */
   fileBudget?: string;
+  /** Started because a file came from another client: its sentences never join an earlier client's request. */
+  client?: boolean;
   pieces: Piece[];
 }
 
@@ -292,7 +294,7 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
   const groups: Group[] = [];
   for (const doc of sources) {
     let startedHere = false;
-    const sender = sources.length > 1 ? senderOf(doc.text) : undefined;
+    const sender = sources.length > 1 ? (doc.chatFrom?.toLowerCase() ?? senderOf(doc.text)) : undefined;
     // Each file's own budget: a coaching institute's PDF (₹60,000) and a photographer's screenshot
     // (₹25,000) are two clients, even when neither names who sent it.
     const fileBudget = sources.length > 1 ? budgetOf(doc.text) : undefined;
@@ -323,13 +325,13 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
       const newFile = !!g && !startedHere && (otherSender || (!!t && (otherBusiness || (otherKind && !!(budget || deadline || business)))));
       // "Website pe couples combo…" after the Instagram line: a detail for the job of that kind the
       // same client already asked for, not a new request and not the latest one's.
-      const earlier = !!t && !newFile && !(oneEmail && startedHere) && !otherBusiness && !apart && g?.type !== t.type ? groups.find((o) => o !== g && o.type === t.type && (!o.sender || !sender || o.sender === sender)) : undefined;
+      const earlier = !!t && !newFile && !g?.client && !(oneEmail && startedHere) && !otherBusiness && !apart && g?.type !== t.type ? groups.find((o) => o !== g && o.type === t.type && (!o.sender || !sender || o.sender === sender)) : undefined;
       if (earlier && !SEPARATE.test(p.text)) {
         earlier.pieces.push(p);
         earlier.budget ??= budget;
         earlier.deadline ??= deadline;
       } else if (!g || differs || newFile) {
-        groups.push({ sender, type: t?.type, business, deliverable: t?.noun, budget, deadline, fileBudget, pieces: [p] });
+        groups.push({ sender, type: t?.type, business, deliverable: t?.noun, budget, deadline, fileBudget, ...(otherSender ? { client: true } : {}), pieces: [p] });
       } else {
         g.pieces.push(p);
         g.sender ??= sender;
@@ -347,7 +349,7 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
   const real: Group[] = [];
   for (const g of groups) {
     const prev = real[real.length - 1];
-    if (prev && !g.type && !g.business && !(g.sender && prev.sender && g.sender !== prev.sender)) prev.pieces.push(...g.pieces);
+    if (prev && !g.type && !g.business && !g.client && !(g.sender && prev.sender && g.sender !== prev.sender)) prev.pieces.push(...g.pieces);
     else real.push(g);
   }
   if (real.length > 1 && !real[0].type && !real[0].business && !(real[0].sender && real[1].sender && real[0].sender !== real[1].sender)) {
@@ -420,13 +422,13 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
     // Design only ("UI/UX design only, 10 screens, Figma"): "App design for Tiffin Express", not "App for…".
     const noun = g.type && variantOf(g.type, excerpt) === "design" && !/\bdesign\b/i.test(made) ? `${made.replace(/^Mobile app$/, "App")} design` : made;
     // One client's message: a part that names no business is for the one the other parts name.
-    const oneClient = new Set(real.map((x) => x.sender).filter(Boolean)).size <= 1;
+    const oneClient = new Set(real.map((x) => x.sender).filter(Boolean)).size <= 1 && !real.some((x) => x.client);
     const own = g.business ?? runsBusiness(excerpt);
     const business = own ?? (oneClient ? real.map((x) => x.business).find(Boolean) : undefined);
     // One client's message: a part that doesn't name the business shares the one the message names.
     const brand = brandOf(excerpt) ?? (!own && oneClient ? brandOf(sources.map((d) => d.text).join("\n")) : undefined);
     // A chat with no business name is named for who sent it: "Logo for Rahul Shoots".
-    const who = /^\s*\[[^\]\n]{4,40}\]\s*(\p{Lu}[\p{L}.'-]*(?: \p{Lu}[\p{L}.'-]*){0,2}):/mu.exec(excerpt)?.[1];
+    const who = /^\s*\[[^\]\n]{4,40}\]\s*(\p{Lu}[\p{L}.'-]*(?: \p{Lu}[\p{L}.'-]*){0,2}):/mu.exec(excerpt)?.[1] ?? parts.map((d) => d.chatFrom).find((n) => !!n && /^\p{Lu}/u.test(n));
     const label = brand ? `${noun} for ${brand}` : who && !oneClient ? `${noun} for ${who}` : business ? `${noun} for the ${business}` : noun;
     return {
       id: `r${k + 1}`,
