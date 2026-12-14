@@ -211,7 +211,9 @@ function hinglishAsk(q: Question, type: ProjectType): string {
     case "ai":
       // A point about pages or content is asked as the checklist asks it, never "what do you mean by" a clear sentence.
       if ((q.decisionKey === "scope" || q.decisionKey === "content") && (MISSING_HI[type]?.[q.decisionKey] ?? MISSING_HI.other[q.decisionKey])) return (MISSING_HI[type]?.[q.decisionKey] ?? MISSING_HI.other[q.decisionKey])!;
-      return a ? `Aapne ${said} kaha. Iska exact matlab kya hai? Thoda detail mein bata dijiye.` : "Is baare mein thoda detail mein bata sakte hain?";
+      // Never "Iska exact matlab kya hai?" about a sentence the client wrote plainly: ask what it needs.
+      if (a && q.decisionKey === "features") return `Aapne ${said} kaha. Ismein kya kya dikhana ya karna hai, thoda detail mein bata dijiye?`;
+      return a ? `Aapne ${said} kaha. Is baare mein thoda aur detail de sakte hain, taaki main sahi plan karun?` : "Is baare mein thoda detail mein bata sakte hain?";
   }
   return q.text.trim();
 }
