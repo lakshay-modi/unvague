@@ -266,8 +266,8 @@ function Mark({ v, text }: { v: boolean | null; text: string }) {
 }
 
 /** Test counts shown on the page: update both when tests are added; the total adds itself up. */
-const UNIT_TESTS = 201;
-const BROWSER_TEST_RUNS = 125;
+const UNIT_TESTS = 248;
+const BROWSER_TEST_RUNS = 131;
 
 export function Proof() {
   const h = evalResults.heldout;
