@@ -318,3 +318,14 @@ describe("Short is clearly shorter", () => {
     expect(text.length).toBeLessThan((await make("formal", ai)).length * 0.7);
   });
 });
+
+describe("print labels", () => {
+  const brief = buildBrief(buildAnalysis(typed("Need a menu card for Chai Corner, a4 size, print ready files by 20 Dec. Budget 3000."), null, {}, undefined, ref), ref);
+  it("capitalises paper sizes", () => {
+    expect(brief.fields.find((f) => f.key === "scope")?.value).toBe("A4 size");
+  });
+  it("shows the print-ready deadline once, not also as a Print files card", () => {
+    expect(brief.fields.some((f) => f.key === "platform")).toBe(false);
+    expect(brief.fields.find((f) => f.key === "deadline")?.value).toBe("Print-ready files by Sun, 20 Dec 2026");
+  });
+});
