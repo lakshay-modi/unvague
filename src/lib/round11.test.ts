@@ -219,3 +219,19 @@ describe("the gym example: one premium card, and a budget heads-up", () => {
     expect(buildAnalysis(typed("Need a simple website for my bakery, 5 pages, budget 20000."), null, {}, undefined, ref).budgetNote).toBeUndefined();
   });
 });
+
+describe("no heading twice", () => {
+  it("a topic that comes back later is not headed again", async () => {
+    const { assemble } = await import("./reply");
+    const questions = ["Kaun kaun se pages chahiye?", "Final site ka approval kaun dega?", "Text aur photos aap denge?", "Logo pehle se hai?"];
+    const plan = [
+      { topic: "Kaam ke baare mein", blocker: true },
+      { topic: "Kuch aur baatein", blocker: false },
+      { topic: "Text aur photos", blocker: false },
+      { topic: "Kuch aur baatein", blocker: false },
+    ];
+    const text = assemble({ style: "whatsapp", lang: "hinglish", tone: "friendly", confirmed: [], questions, plan }, { subject: "", goalLine: "", opening: "Thanks!", nextStep: "Jawab bhej dijiye.", questions }).text;
+    expect(text.match(/Kuch aur baatein:/g)).toHaveLength(1);
+    questions.forEach((q, i) => expect(text).toContain(`${i + 1}. ${q}`));
+  });
+});
