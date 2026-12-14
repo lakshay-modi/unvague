@@ -15,6 +15,16 @@ export interface CleanedChat {
   messages: number;
 }
 
+/** Asking for work: "need a logo", "chahiye", "can you make…". */
+const ASKS = /\b(?:need|needs|want|wants|looking for|require|chahiye|chahie|banwana|banwani|banana|bana do|can you (?:make|design|build|do)|could you (?:make|design|build|do)|please (?:make|design|build))\b/i;
+
+/** The client in a chat: the first sender who asks for work, else the first sender. */
+export function clientIn(messages: { who: string; body: string }[]): string | undefined {
+  const people = messages.filter((m) => !/^(?:you|me)$/i.test(m.who));
+  if (new Set(people.map((m) => m.who)).size < 2) return undefined;
+  return (people.find((m) => ASKS.test(m.body)) ?? people[0])?.who;
+}
+
 /** Returns null when the text doesn't look like a WhatsApp chat. */
 export function cleanWhatsApp(raw: string): CleanedChat | null {
   const lines = raw.replace(/[‎‏]/g, "").split(/\r?\n/);
@@ -22,7 +32,14 @@ export function cleanWhatsApp(raw: string): CleanedChat | null {
   const stamped = nonEmpty.filter((l) => ANDROID.test(l.trim()) || IOS.test(l.trim()));
   if (stamped.length < 2 || stamped.length < nonEmpty.length * 0.5) return null;
 
+  // Only the client's messages: the sender who asked for the work. The freelancer's replies
+  // ("Lakshay: Sure, what style?") are never read as the client's words.
+  const client = clientIn(lines.map((l) => l.trim().match(ANDROID) ?? l.trim().match(IOS)).flatMap((m) => {
+    const s = m?.[1].match(SENDER);
+    return s ? [{ who: s[1].trim(), body: s[2] }] : [];
+  }));
   const out: string[] = [];
+  let theirs = true;
   for (const line of lines) {
     const t = line.trim();
     if (!t) continue;
@@ -30,10 +47,12 @@ export function cleanWhatsApp(raw: string): CleanedChat | null {
     if (m) {
       const s = m[1].match(SENDER);
       if (!s) continue; // system line: no sender
+      theirs = !client || s[1].trim() === client;
+      if (!theirs) continue;
       const body = s[2].trim();
       if (!body || NOISE.test(body)) continue;
       out.push(body);
-    } else if (out.length && !NOISE.test(t)) {
+    } else if (theirs && out.length && !NOISE.test(t)) {
       out[out.length - 1] += `\n${t}`; // continuation of a multi-line message
     }
   }
@@ -79,7 +98,12 @@ export function chatSender(raw: string): string | undefined {
     if (!who || /^(?:you|me|aap)$/i.test(who) || /^[+\d\s()-]+$/.test(who)) continue;
     count.set(who, (count.get(who) ?? 0) + 1);
   }
-  const top = [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const said = raw.replace(/[‎‏]/g, "").split(/\r?\n/).flatMap((line) => {
+    const m = LINE_STAMP.exec(line);
+    const s = m ? line.slice(m[0].length).match(SENDER) : null;
+    return s ? [{ who: s[1].trim(), body: s[2] }] : [];
+  });
+  const top = clientIn(said) ?? [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
   const first = top?.split(/\s+/)[0].replace(/[^\p{L}'’-]/gu, "");
   return first && /^\p{L}/u.test(first) ? first.charAt(0).toUpperCase() + first.slice(1) : undefined;
 }

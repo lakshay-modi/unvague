@@ -79,3 +79,24 @@ describe("4. Hinglish template (dukaan)", () => {
     expect(askIn({ id: "4", kind: "ai", decisionKey: "other", text: "?", quotes: ["dukaan type"] } as never, "hinglish", "website")).not.toMatch(/Aapne .* kaha\. Is baare mein/);
   });
 });
+
+describe("5. WhatsApp chat export (Crumbs & Co)", () => {
+  const CHAT = [
+    "[12/12/26, 10:02:11 AM] Meher: Hi! I run Crumbs & Co, a small bakery in Pune.",
+    "[12/12/26, 10:02:40 AM] Meher: Need a new logo and a menu card for the shop.",
+    "[12/12/26, 10:05:03 AM] Lakshay: Sure, what style are you thinking? Also do you want Instagram posts or a website too?",
+    "[12/12/26, 10:07:19 AM] Meher: Warm and cosy, pastel colours. Menu card A4, double sided, 200 copies.",
+    "[12/12/26, 10:08:02 AM] Lakshay: Got it. What's your budget and when do you need it?",
+    "[12/12/26, 10:09:45 AM] Meher: Budget 12000 for both, need it before 5 January.",
+  ].join("\n");
+  it("keeps only the client's lines, and titles and types it from the logo and menu card", async () => {
+    const { stripChatStamps, chatSender } = await import("./whatsapp");
+    const { titleOf } = await import("./engine/requests");
+    const text = stripChatStamps(CHAT);
+    expect(text).not.toMatch(/what style|Instagram|website|budget and when/i);
+    expect(chatSender(CHAT)).toBe("Meher");
+    const sources = typed(text);
+    expect(titleOf(sources)).toBe("Logo and menu card for Crumbs & Co");
+    expect(buildAnalysis(sources, null, {}, undefined, ref).projectType).toBe("branding");
+  });
+});

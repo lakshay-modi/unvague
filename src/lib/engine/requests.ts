@@ -447,7 +447,9 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
         ? "Reels"
         : g.type === "content" && social
         ? `${social.charAt(0).toUpperCase() + social.slice(1)} ${/\breels?\b/i.test(excerpt) && !/\bposts?\b/i.test(excerpt) ? "reels" : /\bstories\b/i.test(excerpt) && !/\bposts?\b/i.test(excerpt) ? "stories" : "posts"}`
-        : g.deliverable && g.type !== "content"
+        : g.deliverable && g.type === "branding" && /\blogo\b/i.test(excerpt) && /\b(menu card|visiting card|business card|brochure|flyer|poster|banner|packaging|labels?|stationery)\b/i.test(excerpt) && !/\b(?:menu card|visiting card|business card|brochure|flyer|poster|banner|packaging|labels?|stationery)\b/i.test(g.deliverable)
+          ? `Logo and ${/\b(menu card|visiting card|business card|brochure|flyer|poster|banner|packaging|labels?|stationery)\b/i.exec(excerpt)![1].toLowerCase()}`
+          : g.deliverable && g.type !== "content"
           ? g.deliverable.charAt(0).toUpperCase() + g.deliverable.slice(1)
           : kind;
     // Design only ("UI/UX design only, 10 screens, Figma"): "App design for Tiffin Express", not "App for…".
