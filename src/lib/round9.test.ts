@@ -472,3 +472,20 @@ describe("Hinglish reply grammar", async () => {
     expect(out.defaults![0]).toBe(input.plan[0].fallback);
   });
 });
+
+describe("live-found: a menu card read with the AI", async () => {
+  const { buildAnalysis } = await import("./engine/analyze");
+  const { buildBrief } = await import("./engine/brief");
+  const { buildPlan, defaultSettings } = await import("./plan");
+  it("has no feature rows and one clean Print files value", () => {
+    const t = "Hello, I run Masala Express. Need a takeaway menu card designed, A5 size, double-sided, print ready, around 40 dishes. Budget 2500.";
+    const ai = { projectType: "branding" as const, tensions: [], items: [
+      { status: "confirmed" as const, decisionKey: "deliverable", title: "Menu card design", quote: "menu card", why: "", question: "" },
+      { status: "confirmed" as const, decisionKey: "features", title: "Print readiness", quote: "print ready", why: "", question: "" },
+    ] };
+    const a = buildAnalysis(typed(t), ai as never, {}, undefined, ref);
+    const b = buildBrief(a, ref);
+    expect(b.fields.find((f) => f.key === "platform")?.value).toBe("print ready");
+    expect(buildPlan(b, a.questions, a.projectType, defaultSettings(ref), ref, a.variant).rows.map((r) => r.label)).not.toContain("Design: Print ready");
+  });
+});
