@@ -68,3 +68,21 @@ describe("one formal email is one request", () => {
     expect(parts.map((p) => p.label)).toEqual(["Website for Kapoor & Bhatia Associates"]);
   });
 });
+
+describe("the law firm email: no invented features, the right page count", () => {
+  it("shows no contact form anywhere and designs 5 pages, with or without the AI", async () => {
+    const { buildPlan, defaultSettings } = await import("./plan");
+    const { confirmedLines } = await import("./reply");
+    const { askIn } = await import("./phrasing");
+    const sources = splitRequests(typed(LAW_EMAIL), ref)[0].sources;
+    for (const ai of [null, { projectType: "website", items: [{ status: "confirmed", decisionKey: "features", title: "Contact form", quote: "Contact Us", why: "", question: "" }] }]) {
+      const a = buildAnalysis(sources, ai as never, {}, undefined, ref);
+      const brief = buildBrief(a, ref);
+      const plan = buildPlan(brief, a.questions, a.projectType, defaultSettings(ref), ref, a.variant);
+      const all = [...confirmedLines(brief, "english"), ...plan.rows.map((r) => r.label), ...a.items.filter((i) => i.status === "confirmed").map((i) => i.title)].join("\n");
+      expect(all).not.toMatch(/contact form/i);
+      expect(plan.rows.map((r) => r.label)).toContain("Design: 5 pages");
+      expect(a.questions.map((q) => askIn(q, "english", a.projectType)).join(" ")).not.toMatch(/^Which pages/m);
+    }
+  });
+});
