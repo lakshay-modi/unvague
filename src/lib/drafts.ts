@@ -76,6 +76,8 @@ export async function saveDraft(d: Draft): Promise<void> {
 
 /** Drafts saved by older versions lack newer brief fields; fill them in so every screen can open them. */
 export function upgrade(d: Draft): Draft {
+  // Titles are never numbered: an old "Website for the gym (2)" reads as "Website for the gym".
+  d.title = plainTitle(d.title);
   d.brief.fields = d.brief.fields.map((f) => ({
     ...f,
     original: f.original ?? (f.status === "confirmed" ? f.value : ""),
@@ -146,14 +148,21 @@ export function sameRequest(drafts: Draft[], sources: { text: string }[]): Draft
   return key ? drafts.find((d) => requestKey(d.sources) === key) : undefined;
 }
 
+/** A title without the " (2)" an older version numbered repeats with. */
+export function plainTitle(title: string): string {
+  return title.replace(/\s+\(\d+\)$/, "");
+}
+
 /**
- * A title no other saved draft has, so two drafts in the list can be told apart: the second
- * "Website for the gym" becomes "Website for the gym (2)".
+ * A title for a new draft, never numbered ("Website for the gym (2)" reads like a mistake). When
+ * another draft already has it, the more specific name is used if one is given ("Website for Iron
+ * Temple Fitness"); otherwise the same title stands, as a re-read of the same request should.
  */
-export function distinctTitle(title: string, drafts: Pick<Draft, "id" | "title">[], self?: string): string {
-  const taken = new Set(drafts.filter((d) => d.id !== self).map((d) => d.title.toLowerCase()));
-  if (!taken.has(title.toLowerCase())) return title;
-  for (let n = 2; ; n++) if (!taken.has(`${title} (${n})`.toLowerCase())) return `${title} (${n})`;
+export function distinctTitle(title: string, drafts: Pick<Draft, "id" | "title">[], self?: string, specific?: string): string {
+  const plain = plainTitle(title);
+  const taken = new Set(drafts.filter((d) => d.id !== self).map((d) => plainTitle(d.title).toLowerCase()));
+  if (!taken.has(plain.toLowerCase())) return plain;
+  return specific && !taken.has(specific.toLowerCase()) ? specific : plain;
 }
 
 export async function listDrafts(): Promise<Draft[]> {

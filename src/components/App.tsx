@@ -281,7 +281,7 @@ export default function App() {
    * the plan settings and the client's name are kept.
    */
   const readAndSave = useCallback(async (sources: SourceDoc[], replace?: Draft, name?: string, shared?: string[], keep = false): Promise<Draft> => {
-    const [{ buildAnalysis }, { buildBrief }, { maskText }, { titleOf }] = await loadEngine();
+    const [{ buildAnalysis }, { buildBrief }, { maskText }, { titleOf, brandOf }] = await loadEngine();
     let maskMap: Record<string, string> = {};
     const masked = sources.map((s) => {
       const m = maskText(s.text, maskMap);
@@ -318,7 +318,9 @@ export default function App() {
     const now = Date.now();
     // A request split out of a longer message is named for what it is ("Logo for the bakery"), not
     // by its first words ("Also, separately, my sister runs…"); no two drafts share a title.
-    const title = distinctTitle(name ?? titleOf(sources), await listDrafts(), replace?.id);
+    const base = name ?? titleOf(sources);
+    const brand = brandOf(sources.map((s) => s.text).join("\n"));
+    const title = distinctTitle(base, await listDrafts(), replace?.id, brand && / for the [^,]+$/.test(base) ? base.replace(/ for the [^,]+$/, ` for ${brand}`) : undefined);
     const fresh = { title, createdAt: now, updatedAt: now, sources, analysis, brief: buildBrief(analysis), questions: analysis.questions, engine: ENGINE_VERSION, readAt: now, ai, maskMap, ...(shared?.length ? { shared } : {}) };
     // Replacing an earlier review (the user said so): same draft, new brief, questions and plan.
     const d: Draft = replace

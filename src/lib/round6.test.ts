@@ -177,9 +177,9 @@ describe("split drafts are named cleanly", () => {
     expect(splitRequests(src("Need a website and a logo for my cafe by 20 December, budget 30000."), ref)).toHaveLength(1);
   });
 
-  it("no two drafts share a title", () => {
+  it("titles are never numbered", () => {
     const drafts = [{ id: "a", title: "Website for the gym" }, { id: "b", title: "Website for the gym (2)" }];
-    expect(distinctTitle("Website for the gym", drafts)).toBe("Website for the gym (3)");
+    expect(distinctTitle("Website for the gym", drafts)).toBe("Website for the gym");
     expect(distinctTitle("Logo for the bakery", drafts)).toBe("Logo for the bakery");
     expect(distinctTitle("Website for the gym", drafts, "a")).toBe("Website for the gym");
   });
