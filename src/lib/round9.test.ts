@@ -73,7 +73,7 @@ describe("a formal AI draft is not refused for saying the same thing another way
 
   it("the server retries once with the checker's reasons and sends them back", () => {
     const route = readFileSync("src/app/api/reply/route.ts", "utf8");
-    expect(route).toMatch(/round < 2/);
+    expect(route).toMatch(/round < rounds/);
     expect(route).toMatch(/previous draft was rejected by the checker/);
     expect(route).toMatch(/reasons: \[\.\.\.new Set\(reasons\)\]/);
     expect(readFileSync("src/components/ReplyPanel.tsx", "utf8")).toMatch(/console\.warn\("\[Unvague\] AI draft rejected/);
