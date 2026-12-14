@@ -43,6 +43,8 @@ interface Group {
   deliverable?: string;
   budget?: string;
   deadline?: string;
+  /** The file's whole budget, when it gives one: two files with different budgets are two clients. */
+  fileBudget?: string;
   pieces: Piece[];
 }
 
@@ -134,7 +136,9 @@ function businessOf(text: string, noun?: string): string | undefined {
   if (forMy) {
     const w = forMy[1].toLowerCase().split(" ");
     const stop = /^(?:by|before|within|in|on|at|and|with|budget|asap|the|next|around|about|under|max|rs|inr|days?|weeks?|months?|which|that|where|please|pls|urgently|quickly|soon|jaldi|chahiye|needed|ready|also|too|is|was|will|should|can|i|we|so|due|ke|ki|ka|se|me|mein)$/;
-    const first = w[0] && !stop.test(w[0]) && !NOT_A_BUSINESS.test(w[0]) && !NOT_A_NAME_WORD.test(w[0]) ? w[0] : undefined;
+    // "for JEE and NEET": an exam or acronym, never the business ("Website for the jee").
+    const acronym = /^\p{Lu}{2,}$/u.test(forMy[1].split(" ")[0]);
+    const first = w[0] && !acronym && w[0].length >= 3 && !stop.test(w[0]) && !NOT_A_BUSINESS.test(w[0]) && !NOT_A_NAME_WORD.test(w[0]) ? w[0] : undefined;
     // "for my bakery Sweet Crumbs": a capitalised word after a plain one is the business's name, not part of its kind.
     const named = /^\p{Lu}/u.test(forMy[1].split(" ")[1] ?? "") && !/^\p{Lu}/u.test(forMy[1]);
     const kept = first && w[1] && !named && !stop.test(w[1]) && !NOT_A_BUSINESS.test(w[1]) ? w.join(" ") : first;
@@ -143,7 +147,8 @@ function businessOf(text: string, noun?: string): string | undefined {
   // "apni bakery ke liye": Hinglish for "for my bakery".
   // "apne cloud kitchen ke liye": up to two words name the kind of business.
   const apni = /\b(?:apni|apne|meri|mera|mere|hamari|hamara|humari|humara|hamare)\s+(\p{L}+(?:\s+\p{L}+)?)\s+(?:ke|ki|ka)\s+liye\b/iu.exec(text);
-  const apniWords = apni?.[1].toLowerCase().split(/\s+/) ?? [];
+  // "apne photography business ke liye": the kind is "photography".
+  const apniWords = (apni?.[1].toLowerCase().split(/\s+/) ?? []).filter((w, i, all) => !(i === all.length - 1 && all.length > 1 && /^(?:business|kaam|company|brand)$/.test(w)));
   if (apni && apniWords.every((w) => !NOT_A_BUSINESS.test(w) && !NOT_A_NAME_WORD.test(w))) return apniWords.join(" ");
   if (noun) {
     // Only where the sentence starts with it ("Bakery logo, 8000…"), not "feels like a booking app".
@@ -164,15 +169,20 @@ function runsBusiness(text: string): string | undefined {
 
 /** Capitalised words that are not a business's own name. */
 const NOT_A_NAME =
-  /^(?:I|I'm|Im|Hi|Hello|Hey|Dear|Thanks|Before|After|By|Till|Until|Total|Both|For|From|With|Looking|Calm|Soft|Need|Thank|Please|Also|And|But|So|We|Our|My|Me|The|A|An|This|That|It|Its|Need|Needs|Budget|Rs|INR|Website|Site|App|Logo|Brand|Instagram|Facebook|WhatsApp|Google|YouTube|Android|iOS|Play|Store|India|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|Diwali|Navratri|Holi|Lohri|Eid|Christmas|Dussehra|Pongal|Onam|Ganesh|New|Year|ASAP|UI|UX|SEO|CA|Bhai|Sir|Madam|Ma'am|Regards|Best|Warm|Kind)$/;
+  /^(?:I|I'm|Im|Hi|Hello|Hey|Dear|Thanks|Before|After|By|Till|Until|Total|Both|For|From|With|Looking|Calm|Soft|Need|Thank|Please|Also|And|But|So|We|Our|My|Me|The|A|An|This|That|It|Its|Need|Needs|Budget|Rs|INR|Website|Site|App|Logo|Brand|Instagram|Facebook|WhatsApp|Google|YouTube|Android|iOS|Play|Store|India|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec|Diwali|Navratri|Holi|Lohri|Eid|Christmas|Dussehra|Pongal|Onam|Ganesh|New|Year|ASAP|UI|UX|SEO|CA|Bhai|Sir|Madam|Ma'am|Regards|Best|Warm|Kind|Team|Subject|Re|Fwd|Hii|Namaste)$/;
 
 /**
  * The business's own name, when the client writes it: "for Sattva Yoga", "for my bakery Sweet
  * Crumbs", "I'm Meera from Sattva Yoga", "called Bloom & Co". Used only to name a request.
  */
 export function brandOf(text: string): string | undefined {
-  const NAME = "(\\p{Lu}[\\p{L}'’&.-]*(?:\\s+(?:&\\s+)?\\p{Lu}[\\p{L}'’&.-]*){0,3})";
+  // A name never runs across a line break: "law firm\n\nDear Team" is not the name "Team".
+  const NAME = "(\\p{Lu}[\\p{L}'’&.-]*(?:[ \\t]+(?:&[ \\t]+)?\\p{Lu}[\\p{L}'’&.-]*){0,3})";
   const patterns = [
+    // A file that opens with the business's name on its own line: "Excel Coaching Institute",
+    // "Priya Lens Photography - website requirements".
+    // Two words at least, and never a greeting ("Dear Ritu", "Hi Rohit").
+    new RegExp(`^[ \\t]*(?!(?:Hi|Hello|Hey|Dear|Namaste|Subject|Re|Fwd|Thanks|Regards)\\b)(\\p{Lu}[\\p{L}'’&.-]*(?:[ \\t]+(?:&[ \\t]+)?\\p{Lu}[\\p{L}'’&.-]*){1,3})[ \\t]*(?:\\n|[-–:|]|$)`, "u"),
     // "a small florist shop Petal Story", "our studio Sattva Yoga"
     new RegExp(`\\b(?:shop|store|studio|salon|caf[eé]|bakery|boutique|clinic|firm|company|business|brand|restaurant|gym|academy|agency|tapri|dukaan|dukan|dhaba|parlour|parlor)\\s*,?\\s+(?:hai\\s+|is\\s+)?(?:called\\s+|named\\s+)?${NAME}`, "u"),
     new RegExp(`\\bfor\\s+(?:my|our|the)\\s+(?:[a-z]+\\s+){1,2}${NAME}`, "u"),
@@ -207,6 +217,9 @@ export function brandOf(text: string): string | undefined {
 export function senderOf(text: string): string | undefined {
   const from = /^\s*from\s*:\s*([^\n<]+)/im.exec(text);
   if (from) return from[1].trim().toLowerCase();
+  // A WhatsApp export or screenshot: "[10/12/26, 4:05 pm] Rahul Shoots: …".
+  const chat = /^\s*\[[^\]\n]{4,40}\]\s*([^:\n]{2,40}):/m.exec(text);
+  if (chat) return chat[1].trim().toLowerCase();
   const said = /\b(?:I'm|I’m|I am|this is|my name is|mera naam)\s+(\p{Lu}[\p{Ll}]+)/u.exec(text);
   if (said && !NOT_A_NAME.test(said[1])) return said[1].toLowerCase();
   const sign = /(?:^|\n)\s*(?:regards|best regards|warm regards|kind regards|thanks|thank you|cheers|sincerely|dhanyavaad)[,.!]?\s*\n\s*(?:[-–]\s*)?(\p{Lu}[\p{Ll}]+)/iu.exec(text);
@@ -279,6 +292,9 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
   for (const doc of sources) {
     let startedHere = false;
     const sender = sources.length > 1 ? senderOf(doc.text) : undefined;
+    // Each file's own budget: a coaching institute's PDF (₹60,000) and a photographer's screenshot
+    // (₹25,000) are two clients, even when neither names who sent it.
+    const fileBudget = sources.length > 1 ? budgetOf(doc.text) : undefined;
     // A signed email is one client's one request, unless the client says a job is separate.
     const oneEmail = signedEmail(doc.text) && !SEPARATE.test(doc.text);
     for (const p of sentences(doc)) {
@@ -302,7 +318,7 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
         !!g && !!t && !(oneEmail && startedHere) && (otherBusiness || apart || (otherKind && !!(budget || deadline) && !!(g.budget || g.deadline)));
       // A new file starts a new request when it names a job of its own, or comes from someone else
       // (Meera's yoga studio PDF and Neha's florist screenshot are two clients, never one brief).
-      const otherSender = !!g && !startedHere && !!sender && !!g.sender && sender !== g.sender;
+      const otherSender = !!g && !startedHere && ((!!sender && !!g.sender && sender !== g.sender) || (!!fileBudget && !!g.fileBudget && fileBudget !== g.fileBudget));
       const newFile = !!g && !startedHere && (otherSender || (!!t && (otherBusiness || (otherKind && !!(budget || deadline || business)))));
       // "Website pe couples combo…" after the Instagram line: a detail for the job of that kind the
       // same client already asked for, not a new request and not the latest one's.
@@ -312,10 +328,11 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
         earlier.budget ??= budget;
         earlier.deadline ??= deadline;
       } else if (!g || differs || newFile) {
-        groups.push({ sender, type: t?.type, business, deliverable: t?.noun, budget, deadline, pieces: [p] });
+        groups.push({ sender, type: t?.type, business, deliverable: t?.noun, budget, deadline, fileBudget, pieces: [p] });
       } else {
         g.pieces.push(p);
         g.sender ??= sender;
+        g.fileBudget ??= fileBudget;
         g.type ??= t?.type;
         g.business ??= business;
         g.deliverable ??= t?.noun;
@@ -387,7 +404,9 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
     const business = own ?? (oneClient ? real.map((x) => x.business).find(Boolean) : undefined);
     // One client's message: a part that doesn't name the business shares the one the message names.
     const brand = brandOf(excerpt) ?? (!own && oneClient ? brandOf(sources.map((d) => d.text).join("\n")) : undefined);
-    const label = brand ? `${noun} for ${brand}` : business ? `${noun} for the ${business}` : noun;
+    // A chat with no business name is named for who sent it: "Logo for Rahul Shoots".
+    const who = /^\s*\[[^\]\n]{4,40}\]\s*(\p{Lu}[\p{L}.'-]*(?: \p{Lu}[\p{L}.'-]*){0,2}):/mu.exec(excerpt)?.[1];
+    const label = brand ? `${noun} for ${brand}` : who && !oneClient ? `${noun} for ${who}` : business ? `${noun} for the ${business}` : noun;
     return {
       id: `r${k + 1}`,
       label,
