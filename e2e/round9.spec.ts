@@ -27,7 +27,7 @@ test.describe("round 9 fixes", () => {
     await expect(message).not.toHaveValue(/\p{Extended_Pictographic}/u);
     const before = ((await message.inputValue()).match(/^\d+\. /gm) ?? []).length;
     await page.getByRole("radiogroup", { name: "Tone" }).getByRole("radio", { name: "Short" }).click();
-    await expect(message).not.toHaveValue(/^Hi Simran!/);
+    await expect(message).toHaveValue(/Shuru karne se pehle kuch quick sawaal|quick questions before I start/);
     const lines = ((await message.inputValue()).match(/^\d+\. /gm) ?? []).length;
     expect(lines).toBe(before);
   });

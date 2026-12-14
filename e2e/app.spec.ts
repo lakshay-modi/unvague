@@ -1493,6 +1493,8 @@ test.describe("Quick check and Full brief", () => {
     const optional = full.getByRole("checkbox", { name: /Optional/ });
     while ((await optional.count()) > 0) await optional.first().check();
     await full.getByRole("button", { name: "See the questions" }).click();
+    // Up to 1,800 characters go in the link (Round 11): past that, it says to paste first.
+    await reply.fill(`${(await reply.inputValue()).trim()}\n\n${"P.S. A few more details to share before we start. ".repeat(40).trim()}`);
     await expect(page.locator("[data-mail-too-long]")).toBeVisible();
     await expect(page.getByRole("link", { name: /Open in mail app/ })).toHaveCount(0);
     await page.getByRole("button", { name: /Copy email, then open mail app/ }).click();
