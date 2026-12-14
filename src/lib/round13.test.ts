@@ -73,8 +73,11 @@ describe("4. Hinglish template (dukaan)", () => {
       { id: "2", kind: "ai", decisionKey: "style", text: "?", quotes: ["simple sa but premium lagna chahiye"] },
       { id: "3", kind: "missing", decisionKey: "content", text: "Will you provide the text and photos, or should I arrange them?" },
     ];
-    const out = askAll(qs as never, "hinglish", "website").map((x) => x.text);
+    // Two questions whose own text asks about the same phrase: only the first is sent.
+    const twice = [qs[0], { ...qs[0], id: "1b" }, qs[2]];
+    const out = askAll(twice as never, "hinglish", "website").map((x) => x.text);
     expect(out.filter((t) => /simple/.test(t))).toHaveLength(1);
+    expect(out).toHaveLength(2);
     expect(askIn(qs[1] as never, "hinglish", "website")).not.toMatch(/Is baare mein thoda aur detail/);
     expect(askIn({ id: "4", kind: "ai", decisionKey: "other", text: "?", quotes: ["dukaan type"] } as never, "hinglish", "website")).not.toMatch(/Aapne .* kaha\. Is baare mein/);
   });
@@ -98,5 +101,22 @@ describe("5. WhatsApp chat export (Crumbs & Co)", () => {
     const sources = typed(text);
     expect(titleOf(sources)).toBe("Logo and menu card for Crumbs & Co");
     expect(buildAnalysis(sources, null, {}, undefined, ref).projectType).toBe("branding");
+  });
+});
+
+describe("final 1. the message sends every question on screen (dukaan)", () => {
+  it("keeps the \"simple sa but premium\" look question even though the pages question quotes \"simple\"", async () => {
+    const { askAll } = await import("./phrasing");
+    const onScreen = [
+      { id: "1", kind: "ai", decisionKey: "scope", text: "Which pages do you need?", quotes: ["simple sa"] },
+      { id: "2", kind: "ai", decisionKey: "style", text: "Can you share 2–3 websites you like?", quotes: ["simple sa but premium lagna chahiye"] },
+      { id: "3", kind: "missing", decisionKey: "content", text: "Will you provide the text and photos, or should I arrange them?" },
+    ];
+    for (const lang of ["hinglish", "english"] as const) {
+      const sent = askAll(onScreen as never, lang, "website");
+      expect(sent).toHaveLength(onScreen.length);
+      expect(sent.map((x) => x.text).join("\n")).toMatch(/2–3 websites/);
+      if (lang === "hinglish") expect(sent.map((x) => x.text).join("\n")).toMatch(/simple sa but premium/);
+    }
   });
 });

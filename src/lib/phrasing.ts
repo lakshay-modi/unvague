@@ -281,22 +281,26 @@ function englishAsk(q: Question, type: ProjectType): string {
 }
 
 /** The question as it goes to the client, in the reply's language. */
-const STOP = /^(?:sa|si|se|but|aur|and|the|lagna|lagni|chahiye|hona|honi|hai|hain|look|wala|wali|ek|ki|ka|ke|mein|bhi|very|bahut)$/i;
-const wordsOf = (q: Question) => new Set((q.quotes ?? []).flatMap((x) => x.toLowerCase().split(/[^\p{L}]+/u)).filter((w) => w.length >= 3 && !STOP.test(w)));
+/** The phrases a question's own text asks about: the words it quotes (“simple sa”). */
+const askedAbout = (text: string) => [...text.matchAll(/“([^”]+)”/g)].map((m) => m[1].toLowerCase().replace(/\s+/g, " ").trim());
 
 /**
- * Every question as sent, in order: a question about a phrase an earlier one already asked about
- * ("simple" in question 1, then "simple sa but premium lagna chahiye") is left out.
+ * Every question as sent, in order. One is left out only when its own text asks about the same
+ * quoted phrase as an earlier question's text, or is the same question word for word; words its
+ * quotes happen to share with another question never drop it.
  */
 export function askAll(qs: Question[], lang: Lang, type: ProjectType): { q: Question; text: string }[] {
-  const seen = new Set<string>();
+  const phrases = new Set<string>();
+  const texts = new Set<string>();
   const out: { q: Question; text: string }[] = [];
   for (const q of qs) {
     const text = askIn(q, lang, type);
     if (!text) continue;
-    const words = wordsOf(q);
-    if ([...words].some((w) => seen.has(w))) continue;
-    words.forEach((w) => seen.add(w));
+    const mine = askedAbout(text);
+    const key = text.toLowerCase().replace(/\s+/g, " ").trim();
+    if (texts.has(key) || (mine.length && mine.every((p) => phrases.has(p)))) continue;
+    texts.add(key);
+    mine.forEach((p) => phrases.add(p));
     out.push({ q, text });
   }
   return out;
