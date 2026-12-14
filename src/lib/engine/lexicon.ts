@@ -132,7 +132,7 @@ export const COLOUR_PATTERN = new RegExp(
   "i",
 );
 /** Names a page goes by ("Home", "About Us", "Our Team", "Membership"). */
-const PAGE_NAME = String.raw`(?:home|about(?: us)?|(?:our |my )?(?:services|team|story|work|clients|products|doctors|lawyers|trainers|classes|plans|courses|projects)|contact(?: us)?|gallery|menu|pricing|blog|portfolio|faq|shop|testimonials|careers|membership)`;
+const PAGE_NAME = String.raw`(?:home|about(?: us)?|(?:our |my )?(?:services|team|story|work|clients|products|doctors|lawyers|advocates|partners|attorneys|faculty|trainers|classes|plans|courses|projects)|contact(?: us)?|gallery|menu|pricing|blog|portfolio|faq|shop|testimonials|careers|membership)`;
 /** Pages named one by one ("Home, About, Services and Contact"): the size is known. */
 export const PAGE_LIST_PATTERN = new RegExp(String.raw`\b${PAGE_NAME}\b(?:\s*(?:,|and|aur|&|\/)\s*(?:pages?\s*)?\b${PAGE_NAME}\b){2,}`, "i");
 /** A page name on its own ("Contact Us"): a page, not a feature to build. */

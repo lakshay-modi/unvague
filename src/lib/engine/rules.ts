@@ -153,7 +153,7 @@ export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate =
         (m) =>
           !(f.title === "Payments" && paysTheFreelancer(sentenceAt(textOf(sources, m), m.start, m.end))) &&
           // "Contact Us" in a list of pages is a page, not a contact form to build.
-          !(PAGE_NAME_PATTERN.test(m.quote.trim()) && /\bpages?\b|,/i.test(sentenceAt(textOf(sources, m), m.start, m.end)) && PAGE_LIST_PATTERN.test(sentenceAt(textOf(sources, m), m.start, m.end))),
+          !(PAGE_NAME_PATTERN.test(m.quote.trim()) && /\bpages?\b|,/i.test(sentenceAt(textOf(sources, m), m.start, m.end)) && (PAGE_LIST_PATTERN.test(sentenceAt(textOf(sources, m), m.start, m.end)) || /\bpages?\b[^:.\n]{0,25}:/i.test(sentenceAt(textOf(sources, m), m.start, m.end)))),
       ) ?? null;
     if (r && !seenFeatures.has(f.title)) {
       seenFeatures.add(f.title);
