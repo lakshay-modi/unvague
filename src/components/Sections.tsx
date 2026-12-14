@@ -50,7 +50,7 @@ export function SectionHead({
 /* A figure like "82.6%", shown at its real value at once: it no longer counts up from zero, which
    left it at 0 wherever animation frames were slow or paused. */
 export function CountUp({ value }: { value: string }) {
-  return <span className="tabular-nums">{value}</span>;
+  return <span style={{ fontVariantNumeric: "tabular-nums" }}>{value}</span>;
 }
 
 /* ---------------- 01 The problem ---------------- */
