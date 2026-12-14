@@ -322,3 +322,32 @@ describe("Go deeper for design-only work", async () => {
     expect(ids).toEqual(expect.arrayContaining(["maintenance", "legal", "gym-timings", "gym-plans"]));
   });
 });
+
+describe("no false flags, repeated asks or false conflicts", async () => {
+  const { buildAnalysis } = await import("./engine/analyze");
+  const CAFE = "Hi! We need a modern website for our café in Indiranagar, quickly. Should have a menu, online booking and a gallery. Keep it simple but premium. Budget is ₹25,000.";
+  const ai = {
+    projectType: "website" as const,
+    items: [{ status: "unclear" as const, decisionKey: "style", title: "and", quote: "and", why: "x", question: "What do you mean by this?" }],
+    tensions: [
+      { quoteA: "modern", quoteB: "simple", why: "Modern and simple may conflict.", question: "Which matters more?" },
+      { quoteA: "premium", quoteB: "₹25,000", why: "Premium design may not fit ₹25,000.", question: "Is the budget flexible?" },
+    ],
+  };
+
+  it("\"modern\" vs \"simple\" and \"premium\" vs the budget are not conflicts; a lone \"and\" is not a point", () => {
+    const a = buildAnalysis(typed(CAFE), ai as never, {}, undefined, ref);
+    expect(a.tensions).toEqual([]);
+    expect(a.items.some((i) => i.receipt?.quote.trim() === "and")).toBe(false);
+  });
+
+  it("\"simple\" against \"premium\" is still asked about", () => {
+    const a = buildAnalysis(typed(CAFE), { ...ai, tensions: [{ quoteA: "simple", quoteB: "premium", why: "pull apart", question: "Which matters more?" }] } as never, {}, undefined, ref);
+    expect(a.tensions).toHaveLength(1);
+  });
+
+  it("a Figma job is never asked which tool to use", () => {
+    const a = buildAnalysis(typed("Hello! I need only UI/UX design in Figma for a fitness tracking app, around 12 screens. No development needed."), null, {}, undefined, ref);
+    expect(a.questions.map((q) => q.text).join("\n")).not.toMatch(/which tool|for example Figma/i);
+  });
+});
