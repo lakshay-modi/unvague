@@ -231,7 +231,10 @@ export function buildPlan(brief: Brief, questions: Question[], type: ProjectType
   const blocked = brief.fields
     .filter((f) => f.status === "tbc" && f.key !== "deadline")
     .map((f) => {
-      const i = questions.findIndex((q) => (q.point ?? q.decisionKey) === f.key || q.decisionKey === f.key);
+      // The question about this very point: "Domain and hosting" is never the Go deeper devices
+      // question that shares its decision ("platform").
+      const own = questions.findIndex((q) => (q.point ?? q.decisionKey) === f.key);
+      const i = own >= 0 ? own : questions.findIndex((q) => q.decisionKey === f.key && !q.point?.startsWith("deep:"));
       return { label: f.label, question: i >= 0 ? (questions[i].n ?? i + 1) : null, ask: i >= 0 ? questions[i].text : "" };
     })
     .filter((b) => b.question !== null)
