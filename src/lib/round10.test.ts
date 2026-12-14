@@ -263,3 +263,24 @@ describe("a shared budget names the job it is shared with", () => {
     expect(budget.value).not.toMatch(/other work/);
   });
 });
+
+describe("Hinglish AI replies: whole sentences, natural headings", () => {
+  const input: ReplyInput = { style: "whatsapp", lang: "hinglish", tone: "friendly", confirmed: [], questions: ["Kaun kaun se pages chahiye?", "Site kis date tak live honi chahiye?"] };
+  it("joins a lone \"Taaki …\" onto the sentence before it", async () => {
+    const { fitAiReply } = await import("./reply");
+    const fixed = fitAiReply(input, { subject: "", goalLine: "", opening: "Kuch sawaal hain. Taaki main aapki zaroorat samajh sakun.", nextStep: "Jawab bhej dijiye.", questions: input.questions });
+    expect(fixed.opening).toBe("Kuch sawaal hain, taaki main aapki zaroorat samajh sakun.");
+  });
+  it("the grammar check rejects a fragment that stands alone", () => {
+    const problems = checkAiReply(input, { subject: "", goalLine: "", opening: "Taaki main aapki zaroorat samajh sakun.", nextStep: "Jawab bhej dijiye.", questions: input.questions });
+    expect(problems.join(" ")).toMatch(/sentence fragment/);
+    expect(checkAiReply(input, { subject: "", goalLine: "", opening: "Kuch sawaal hain.", nextStep: "Jawab bhej dijiye.", questions: input.questions })).toEqual([]);
+  });
+  it("Hinglish headings read naturally", async () => {
+    const { replyPlan } = await import("./reply");
+    const a = buildAnalysis(typed("Bhai mere gym ke liye website banani hai, budget 20000."), null, {}, undefined, ref);
+    const topics = replyPlan(a.questions, "website", "hinglish").map((p) => p.topic);
+    expect(topics).not.toContain("Kaam mein kya hoga");
+    expect(topics).not.toContain("Look aur feel");
+  });
+});
