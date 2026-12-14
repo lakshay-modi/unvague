@@ -362,7 +362,8 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
   // could own because the others have no budget or date of their own.
   const TOTAL = /\b(?:total|overall|in all|altogether|combined|both|everything|all of (?:it|this|them)|for all|sab|dono|milake)\b/i;
   const shared: Piece[] = [];
-  if (real.length > 1) {
+  // Different clients' files share nothing: one client's timeline is never another's.
+  if (real.length > 1 && !real.some((g) => g.client)) {
     for (const g of real)
       for (const p of g.pieces) {
         if (!p.loose) continue;
