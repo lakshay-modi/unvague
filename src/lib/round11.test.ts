@@ -144,3 +144,15 @@ describe("a rate-limited AI model doesn't cost a draft", () => {
     expect(route).toMatch(/const order = \[\.\.\.ready, \.\.\.list\.filter/);
   });
 });
+
+describe("default pages by business", () => {
+  it("yoga and gym, café, cloud kitchen", async () => {
+    const { defaultPages } = await import("./reply");
+    for (const t of ["website for my yoga studio", "website for my gym"]) expect(defaultPages(t)).toEqual(["Home", "Classes and timetable", "Membership plans", "Trainers", "Contact"]);
+    expect(defaultPages("website for my cafe")).toContain("Menu");
+    const ck = defaultPages("website for my cloud kitchen");
+    expect(ck).toEqual(expect.arrayContaining(["Menu", "Order online"]));
+    expect(ck).not.toEqual(expect.arrayContaining(["Gallery"]));
+    expect(ck).not.toContain("Services");
+  });
+});
