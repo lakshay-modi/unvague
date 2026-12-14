@@ -235,3 +235,16 @@ describe("no heading twice", () => {
     questions.forEach((q, i) => expect(text).toContain(`${i + 1}. ${q}`));
   });
 });
+
+describe("design-only recap", () => {
+  it("no bare \"app\" beside \"UI/UX design\", and never \"UI/UX design only and app\"", async () => {
+    const { confirmedLines, recapLines } = await import("./reply");
+    const text = "Hi, I'm Riya from Tiffin Express. We need UI/UX design only for our food delivery app, about 10 screens, in Figma. No development. Budget 40k.";
+    const a = buildAnalysis(typed(text), { items: [{ status: "confirmed", decisionKey: "deliverable", title: "UI/UX design only", quote: "UI/UX design only", why: "", question: "" }] } as never, {}, undefined, ref);
+    const brief = buildBrief(a, ref);
+    expect(brief.deliverables.map((d) => d.text)).toEqual(["UI/UX design only"]);
+    const recap = recapLines(confirmedLines(brief, "english")).join("\n");
+    expect(recap).toContain("- What you need: UI/UX design");
+    expect(recap).not.toMatch(/only and app|What you need: App\b/);
+  });
+});
