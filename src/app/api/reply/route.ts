@@ -109,37 +109,53 @@ export async function POST(req: Request) {
   const input: ReplyInput = { style: d.style, lang: d.lang, tone: d.tone, confirmed: d.confirmed, questions: d.questions, plan: d.plan, clientAsks: d.clientAsks, goal: d.goal, clientBusiness: d.clientBusiness };
   const flat = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   const kinds: string[] = [];
+  // Every reason a draft was turned down, in full: sent back to this browser only (it is the
+  // user's own brief) so the reason shows in the console; the server log keeps the kinds only.
+  const reasons: string[] = [];
+  const draft = async (a: Attempt, stricter: string[]): Promise<AiReply> => {
+    const { output } = await generateText({
+      model: a.model,
+      system: SYSTEM,
+      prompt: stricter.length
+        ? `${prompt(parsed.data)}\n\nYour previous draft was rejected by the checker for: ${stricter.join("; ")}.\nWrite it again and fix exactly that: keep the same number of questions in the same order, and use only names, numbers, dates and work words that appear above, spelled the same way. Do not mention anything else.`
+        : prompt(parsed.data),
+      output: Output.object({ schema: aiSchema }),
+      // A rewrite needs room to differ; the first draft and a corrected one stay steady.
+      temperature: d.variant > 0 && !stricter.length ? 0.9 : 0.3,
+      maxRetries: 1,
+      providerOptions: a.options,
+    });
+    return fitAiReply(input, cleanAiReply(aiSchema.parse(output)));
+  };
   for (const a of list) {
-    try {
-      const { output } = await generateText({
-        model: a.model,
-        system: SYSTEM,
-        prompt: prompt(parsed.data),
-        output: Output.object({ schema: aiSchema }),
-        // A rewrite needs room to differ; the first draft stays steady.
-        temperature: d.variant > 0 ? 0.9 : 0.4,
-        maxRetries: 1,
-        providerOptions: a.options,
-      });
-      const reply: AiReply = fitAiReply(input, cleanAiReply(aiSchema.parse(output)));
-      // "Write it again" must really differ from the version before.
-      if (d.avoid && flat([reply.goalLine, reply.opening, reply.nextStep].join(" ")) && d.avoid.includes([reply.goalLine, reply.opening].join(" ").trim())) {
-        kinds.push("rewrite repeated");
-        console.error("Rewrite repeated the previous version", a.name);
-        continue;
+    let stricter: string[] = [];
+    // One draft, then once more with the checker's reasons spelled out, then the next model.
+    for (let round = 0; round < 2; round++) {
+      try {
+        const reply = await draft(a, stricter);
+        // "Write it again" must really differ from the version before.
+        if (d.avoid && flat([reply.goalLine, reply.opening, reply.nextStep].join(" ")) && d.avoid.includes([reply.goalLine, reply.opening].join(" ").trim())) {
+          kinds.push("rewrite repeated");
+          reasons.push("rewrite repeated the previous version");
+          console.error("Rewrite repeated the previous version", a.name);
+          stricter = ["it repeated the previous version word for word; write a genuinely different one"];
+          continue;
+        }
+        // The same check runs again in the browser; a draft that fails here is never sent back.
+        const problems = checkAiReply(input, reply);
+        if (problems.length === 0) return Response.json({ reply, provider: a.name, ...(round ? { retried: true } : {}) });
+        // The kind of each problem only ("invented", "question count changed"), never the quoted words.
+        kinds.push(...problems.map((p) => p.split(":")[0]));
+        reasons.push(...problems);
+        console.error("Reply draft failed the check", a.name, `round ${round + 1}`, problems.map((p) => p.split(":")[0]).join("; "));
+        stricter = problems;
+      } catch (e) {
+        kinds.push("AI did not answer");
+        console.error("Reply attempt failed", a.name, (e instanceof Error ? e.message : String(e)).slice(0, 200));
+        break;
       }
-      // The same check runs again in the browser; a draft that fails here is never sent back.
-      const problems = checkAiReply(input, reply);
-      if (problems.length === 0) return Response.json({ reply, provider: a.name });
-      // Log only how many problems, never the words: they come from the client's brief.
-      // The kind of each problem only ("invented", "question count changed"), never the quoted words.
-      kinds.push(...problems.map((p) => p.split(":")[0]));
-      console.error("Reply draft failed the check", a.name, problems.map((p) => p.split(":")[0]).join("; "));
-    } catch (e) {
-      kinds.push("AI did not answer");
-      console.error("Reply attempt failed", a.name, (e instanceof Error ? e.message : String(e)).slice(0, 200));
     }
   }
   // Which checks failed, by kind only, so a failure can be traced without logging the client's words.
-  return Response.json({ error: "ai_failed", message: "The AI draft didn’t pass the check or the AI is busy, so this is the template.", failed: [...new Set(kinds)] }, { status: 503 });
+  return Response.json({ error: "ai_failed", message: "The AI draft didn’t pass the check or the AI is busy, so this is the template.", failed: [...new Set(kinds)], reasons: [...new Set(reasons)] }, { status: 503 });
 }

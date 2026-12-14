@@ -150,7 +150,8 @@ export function ReplyPanel({
     };
     try {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 25_000);
+      // The server may retry once with the checker's reasons, so allow it the time.
+      const timer = setTimeout(() => ctrl.abort(), 50_000);
       const res = await fetch("/api/reply", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -159,6 +160,8 @@ export function ReplyPanel({
       }).finally(() => clearTimeout(timer));
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.reply) {
+        // Why the checker turned the draft down, for whoever is debugging (the brief is the user's own).
+        if (Array.isArray(data.reasons) && data.reasons.length) console.warn("[Unvague] AI draft rejected:", data.reasons);
         fallBack(data.message || "The AI is unavailable, so this is the template.");
         return;
       }
@@ -173,7 +176,9 @@ export function ReplyPanel({
         ...(raw.answers ? { answers: raw.answers.map((q) => unmaskText(q, map)) } : {}),
       });
       // Checked again here, against the real brief, before it is shown.
-      if (checkAiReply(input, parts).length) {
+      const problems = checkAiReply(input, parts);
+      if (problems.length) {
+        console.warn("[Unvague] AI draft rejected in the browser:", problems);
         fallBack("The AI draft mentioned something that isn’t in the brief, so this is the template.");
         return;
       }
