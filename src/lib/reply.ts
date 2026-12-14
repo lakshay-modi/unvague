@@ -396,7 +396,7 @@ function allowedForms(allowed: string): string {
 export function unsupportedClaims(aiText: string, given: string): string[] {
   const allowed = allowedForms(given);
   const nums = (t: string) =>
-    (t.match(/\d[\d,.]*\s*(?:k|lakh|lac|thousand)?/gi) ?? []).map((n) => {
+    (t.match(/\d[\d,]*(?:\.\d+)?(?:[ \t]*(?:k|lakh|lac|thousand)(?![\p{L}]))?/giu) ?? []).map((n) => {
       const base = Number(n.replace(/[^\d.]/g, "").replace(/\.$/, ""));
       const mult = /k|thousand/i.test(n) ? 1000 : /lakh|lac/i.test(n) ? 100000 : 1;
       return String(base * mult);
@@ -404,7 +404,7 @@ export function unsupportedClaims(aiText: string, given: string): string[] {
   const okNums = new Set(nums(allowed));
   const okText = allowed.toLowerCase();
   const out: string[] = [];
-  for (const raw of aiText.match(/\d[\d,.]*\s*(?:k|lakh|lac|thousand)?/gi) ?? []) {
+  for (const raw of aiText.match(/\d[\d,]*(?:\.\d+)?(?:[ \t]*(?:k|lakh|lac|thousand)(?![\p{L}]))?/giu) ?? []) {
     const [n] = nums(raw);
     if (!okNums.has(n)) out.push(raw.trim().replace(/[.,]+$/, ""));
   }
