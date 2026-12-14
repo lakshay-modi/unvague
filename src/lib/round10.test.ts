@@ -247,3 +247,19 @@ describe("design-only questions don't ask about brand files twice", () => {
     expect(qs.map((q) => q.n)).toEqual(qs.map((_, i) => i + 1));
   });
 });
+
+describe("a shared budget names the job it is shared with", () => {
+  it("the gym website's budget card says it is shared with the Instagram job", async () => {
+    const { splitRequests } = await import("./engine/requests");
+    const { nameSharedBudget } = await import("./engine/brief");
+    const parts = splitRequests(typed("Bhai mere gym Iron Temple Fitness ke liye ek website banani hai, aur Instagram bhi handle karna hai alag se. Dono ka total budget 25000 hai."), ref);
+    expect(parts).toHaveLength(2);
+    const site = parts[0];
+    expect(site.sharedKeys).toContain("budget");
+    const others = parts.filter((p) => p !== site).map((p) => p.label);
+    const a = buildAnalysis(site.sources, null, {}, undefined, ref);
+    const budget = nameSharedBudget(buildBrief(a, ref), others).fields.find((f) => f.key === "budget")!;
+    expect(budget.value).toBe(`₹25,000 shared with ${others[0]}`);
+    expect(budget.value).not.toMatch(/other work/);
+  });
+});
