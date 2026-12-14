@@ -48,3 +48,23 @@ describe("print jobs get print questions only", () => {
     }
   });
 });
+
+export const LAW_EMAIL = `Subject: Website development for Kapoor & Bhatia Associates
+
+Dear Sir/Madam,
+
+Kapoor & Bhatia Associates is a law firm in Delhi with 12 advocates. We are looking for a professional website for our firm with these pages: Home, Practice Areas, About Us, Our Lawyers and Contact Us. Budget Rs 70,000. We would like it live by 31 January 2027.
+
+Please send your quotation.
+
+Regards,
+Ritu Kapoor
+Managing Partner
+Kapoor & Bhatia Associates`;
+
+describe("one formal email is one request", () => {
+  it("the Kapoor & Bhatia email with a Subject line gives exactly one request", () => {
+    const parts = splitRequests(typed(LAW_EMAIL), ref);
+    expect(parts.map((p) => p.label)).toEqual(["Website for Kapoor & Bhatia Associates"]);
+  });
+});
