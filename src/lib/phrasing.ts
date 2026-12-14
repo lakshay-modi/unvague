@@ -231,7 +231,7 @@ function hinglishAsk(q: Question, type: ProjectType): string {
 }
 
 /** A quote that names only the thing being made ("website", "our new app"), too bare to ask about. */
-const GENERIC_QUOTE = /^(?:(?:a|an|the|our|my|new|ek|naya|nayi|apni|apna|hamari|hamara|mobile|android|ios|business|company|firm's?)\s+)*(?:web ?sites?|sites?|apps?|application|logo|brochure|page|pages|project|kaam)$/i;
+const GENERIC_QUOTE = /^(?:(?:i|we|need|needs|want|wants|a|an|the|our|my|new|ek|naya|nayi|apni|apna|hamari|hamara|mobile|android|ios|business|company|firm's?)\s+)*(?:web ?sites?|sites?|apps?|application|logo|brochure|page|pages|project|kaam)(?:\s+(?:chahiye|chahie|chaiye|chahiye\s+tha|banwana|banwani|banana|banani|bhi|hai|hain|needed|wanted|required|please|pls))*[.!]?$/i;
 
 const EASY_EN: Record<ProjectType, string> = { website: "website", mobile_app: "app", branding: "brand", content: "piece of writing", other: "app or site" };
 
