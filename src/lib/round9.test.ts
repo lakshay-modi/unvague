@@ -40,3 +40,42 @@ Ritu Kapoor`;
     expect(parts.map((p) => p.label)).toEqual(["Website for Sattva Yoga", "Instagram posts for Sattva Yoga"]);
   });
 });
+
+describe("a formal AI draft is not refused for saying the same thing another way", async () => {
+  const { checkAiReply } = await import("./reply");
+  const { readFileSync } = await import("node:fs");
+  const input = {
+    style: "email" as const,
+    lang: "english" as const,
+    tone: "formal" as const,
+    confirmed: ["Pages: four pages", "Deadline: By Sat, 30 Jan 2027", "Budget: ₹45,000"],
+    questions: ["Will you provide the text and photos, or should I arrange them?"],
+    clientAsks: ["Kindly send us a quotation along with an estimated timeline."],
+    goal: "Website for Desai Ka Dhaba",
+    clientBusiness: "Desai Ka Dhaba",
+  };
+  const draft = (opening: string, nextStep = "Once I have your answer, I will send the final brief and quotation.") => ({
+    subject: "Questions about the Desai Ka Dhaba website",
+    goalLine: "You would like a 4-page website for Desai Ka Dhaba, live by January, within ₹45,000.",
+    opening,
+    questions: ["Kindly let me know whether you will be providing the text and photographs, or whether I should arrange them."],
+    nextStep,
+  });
+
+  it("numbers in figures, full month names and a business name with \"Ka\" pass", () => {
+    expect(checkAiReply(input, draft("Thank you for your email regarding the four-page website."))).toEqual([]);
+  });
+
+  it("a new date, amount or Hindi sentence is still refused", () => {
+    expect(checkAiReply(input, draft("We can deliver by 5 March."))).toContain("not in the brief: 5, March");
+    expect(checkAiReply(input, draft("Thank you.", "Aapko site kab chahiye?"))).toContain("Hinglish in an English reply");
+  });
+
+  it("the server retries once with the checker's reasons and sends them back", () => {
+    const route = readFileSync("src/app/api/reply/route.ts", "utf8");
+    expect(route).toMatch(/round < 2/);
+    expect(route).toMatch(/previous draft was rejected by the checker/);
+    expect(route).toMatch(/reasons: \[\.\.\.new Set\(reasons\)\]/);
+    expect(readFileSync("src/components/ReplyPanel.tsx", "utf8")).toMatch(/console\.warn\("\[Unvague\] AI draft rejected/);
+  });
+});
