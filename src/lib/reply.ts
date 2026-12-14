@@ -551,6 +551,10 @@ export function unsupportedClaims(aiText: string, given: string): string[] {
   return [...new Set(out)];
 }
 
+/** A line's leading numbering, bullets, quote markers (">", "»", "|") and stray punctuation. */
+const LEAD = /^(?:[\s,;:.>»›|]|&gt;|\d+[.)](?=\s|>|$)|[-•*](?=\s|>|$))+/;
+const lead = (line: string) => line.replace(LEAD, "");
+
 /** Tidy what the AI returns: no numbering of its own (code numbers the questions), no stray spaces. */
 export function cleanAiReply(ai: AiReply): AiReply {
   // No emoji in any tone: a client message to a business reads cleaner without them.
@@ -560,9 +564,10 @@ export function cleanAiReply(ai: AiReply): AiReply {
     opening: t(ai.opening),
     nextStep: t(ai.nextStep),
     // Strips numbering, bullets and stray leading punctuation, e.g. "2. ", "- " or ",Aapke".
-    questions: ai.questions.map((q) => t(q.replace(/^[\s,;:.]*(?:\d+[.)]|[-•*])?[\s,;:]*/, ""))),
+    // Also quote markers, in any order and any number: "2. >Will you…", "> 2) Will…", "» Will…".
+    questions: ai.questions.map((q) => t(lead(q))),
     ...(ai.goalLine !== undefined ? { goalLine: t(ai.goalLine) } : {}),
-    ...(ai.defaults ? { defaults: ai.defaults.map(t) } : {}),
+    ...(ai.defaults ? { defaults: ai.defaults.map((d) => t(lead(d))) } : {}),
     ...(ai.answers ? { answers: ai.answers.map(t) } : {}),
   };
 }
