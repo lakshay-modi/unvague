@@ -257,3 +257,12 @@ describe("saved drafts", () => {
     expect(out.map((x) => x.id)).toEqual(["new", "x"]);
   });
 });
+
+describe("mail link limit", () => {
+  it("a 1,700-character email opens in the mail app; a 2,500-character one is copied first", async () => {
+    const { mailtoFits } = await import("./reply");
+    const line = "1. Do you already have a domain name and hosting, or should I set them up?\n";
+    expect(mailtoFits({ subject: "Questions", text: line.repeat(22).slice(0, 1700) })).toBe(true);
+    expect(mailtoFits({ subject: "Questions", text: line.repeat(40).slice(0, 2500) })).toBe(false);
+  });
+});
