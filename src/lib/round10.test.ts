@@ -337,8 +337,8 @@ describe("gym sites list membership plans and trainers", () => {
     expect(defaultPages("Need a website for my gym")).toEqual(expect.arrayContaining(["Membership plans", "Trainers"]));
     const a = buildAnalysis(typed("Bhai mere gym ke liye website banani hai, budget 20000."), null, {}, undefined, ref);
     const q = a.questions.find((x) => x.decisionKey === "scope")!;
-    expect(askIn(q, "english", "website")).toMatch(/Membership plans, Trainers/);
-    expect(askIn(q, "hinglish", "website")).toMatch(/^Kaun kaun se pages chahiye\? Jaise Home, Membership plans, Trainers/);
+    expect(askIn(q, "english", "website")).toMatch(/Classes and timetable, Membership plans, Trainers/);
+    expect(askIn(q, "hinglish", "website")).toMatch(/^Kaun kaun se pages chahiye\? Jaise Home, Classes aur timetable, Membership plans, Trainers/);
   });
 });
 

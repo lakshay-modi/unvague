@@ -197,10 +197,10 @@ const TOPIC_NAME: Record<ReplyLang, Record<Topic, string>> = {
  */
 /** The pages a website for this kind of business usually has: a café's include its menu. */
 export function defaultPages(about = ""): string[] {
-  if (/\bcloud kitchen\b|\bdelivery only\b|\btiffin\b/i.test(about)) return ["Home", "Menu", "How to order", "About", "Contact"];
+  if (/\bcloud kitchen\b|\bdelivery only\b|\btiffin\b/i.test(about)) return ["Home", "Menu", "Order online", "About", "Contact"];
   if (/(?<!\p{L})(?:restaurant|cafe|café|bakery|dhaba|food|catering|sweets?|juice bar|pizza|biryani|tapri|chai)(?!\p{L})/iu.test(about)) return ["Home", "Menu", "About", "Gallery", "Contact"];
   // A gym's members look for plans and prices, and who will train them.
-  if (/(?<!\p{L})(?:gym|fitness|crossfit|workout|zumba)(?!\p{L})/iu.test(about)) return ["Home", "Membership plans", "Trainers", "Classes", "Contact"];
+  if (/(?<!\p{L})(?:gym|fitness|crossfit|workout|zumba|yoga|pilates)(?!\p{L})/iu.test(about)) return ["Home", "Classes and timetable", "Membership plans", "Trainers", "Contact"];
   return ["Home", "About", "Services", "Gallery", "Contact"];
 }
 

@@ -460,7 +460,7 @@ describe("Hinglish reply grammar", async () => {
     const fallbacks = replyPlan(a.questions, a.projectType, "hinglish", text).map((p) => p.fallback ?? "");
     const all = fallbacks.join("\n");
     expect(all).not.toMatch(/aapke laga|kar lena/);
-    expect(all).toMatch(/Home, Menu, How to order, About aur Contact/);
+    expect(all).toMatch(/Home, Menu, Order online, About aur Contact/);
     expect(all).not.toMatch(/Services, Gallery/);
   });
 
