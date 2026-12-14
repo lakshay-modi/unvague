@@ -120,3 +120,18 @@ describe("final 1. the message sends every question on screen (dukaan)", () => {
     }
   });
 });
+
+describe("final 5. polish", () => {
+  it("a branding request never confirms \"Feature: Menu\"", () => {
+    const a = buildAnalysis(typed("Need a logo and a menu card for Chai Corner, our cafe. Budget 8000."), null, {}, undefined, ref);
+    expect(a.items.some((i) => i.title === "Feature: Menu")).toBe(false);
+  });
+  it("a consultation booking is one feature and the plan says \"Build: Consultation booking\"", async () => {
+    const { buildPlan, defaultSettings } = await import("./plan");
+    const a = buildAnalysis(typed("Need a website for my clinic with consultation booking. Budget 50000."), null, {}, undefined, ref);
+    expect(a.items.filter((i) => i.decisionKey === "features").map((i) => i.title)).toEqual(["Feature: Consultation booking"]);
+    const rows = buildPlan(buildBrief(a, ref), a.questions, "website", defaultSettings(ref), ref).rows.map((r) => r.label);
+    expect(rows).toContain("Build: Consultation booking");
+    expect(rows).not.toContain("Build: Booking");
+  });
+});

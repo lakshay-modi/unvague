@@ -146,11 +146,14 @@ export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate =
     if (ready) items.push(item("confirmed", "platform", `Print files: ${ready.quote}`, ready));
   }
   const seenFeatures = new Set<string>();
-  for (const f of print ? [] : FEATURE_TERMS) {
+  // A logo or menu card's "menu" is the thing printed, never a site feature to build.
+  for (const f of print ? [] : FEATURE_TERMS.filter((t) => !(type === "branding" && t.title === "Menu"))) {
     // "Advance on UPI", "Payment: UPI name@okaxis" is how the client pays you, not a feature to build.
     const r =
       allMatches(sources, f.pattern).find(
         (m) =>
+          // "consultation booking" is one feature, not also a plain "Booking".
+          !items.some((i) => i.decisionKey === "features" && !!i.receipt && i.receipt.sourceId === m.sourceId && i.receipt.start < m.end && m.start < i.receipt.end) &&
           !(f.title === "Payments" && paysTheFreelancer(sentenceAt(textOf(sources, m), m.start, m.end))) &&
           // "Contact Us" in a list of pages is a page, not a contact form to build.
           !(PAGE_NAME_PATTERN.test(m.quote.trim()) && /\bpages?\b|,/i.test(sentenceAt(textOf(sources, m), m.start, m.end)) && (PAGE_LIST_PATTERN.test(sentenceAt(textOf(sources, m), m.start, m.end)) || /\bpages?\b[^:.\n]{0,25}:|\b(?:have|include|includes|contain|with)\b[^:.\n]{0,15}:\s*Home\b/i.test(sentenceAt(textOf(sources, m), m.start, m.end)))),

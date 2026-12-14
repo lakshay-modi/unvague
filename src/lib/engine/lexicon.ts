@@ -76,6 +76,9 @@ export interface FeatureTerm {
 
 /** Concrete features that count as Confirmed when they are named. */
 export const FEATURE_TERMS: FeatureTerm[] = [
+  // "book a consultation", "consultation booking": named for what is booked, so the plan says
+  // "Build: Consultation booking".
+  { pattern: w("(?:online |free )?consultation bookings?|book (?:a |an |your )?(?:free )?consultations?|consultations? (?:can be |to be )?booked(?: online)?|schedule (?:a )?consultations?"), title: "Consultation booking" },
   { pattern: w("online booking|bookings?|reservations?|appointments?|table booking|ऑनलाइन बुकिंग|बुकिंग|अपॉइंटमेंट"), title: "Booking" },
   { pattern: w("payments?|pay online|checkout|razorpay|stripe|upi payments?|ऑनलाइन पेमेंट|पेमेंट|भुगतान"), title: "Payments" },
   // Only words that ask for a feature: "flower shop" or "accounts and audit" are the business, not a feature.
