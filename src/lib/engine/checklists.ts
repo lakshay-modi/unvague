@@ -87,12 +87,12 @@ const SOCIAL: Decision[] = [
 /** A printed piece (menu card, flyer): size, content and print files. Never what a logo shows. */
 const PRINT: Decision[] = [
   { key: "deliverable", label: "Printed items", priority: "blocker", question: "Which printed items do you need, and how many different designs?" },
-  { key: "scope", label: "Size and sides", priority: "blocker", question: "What size should it be, for example A4 or A5, and printed on one side or both?" },
-  common.content("Will you send the final list of items and prices, and any photos or logo to use?"),
+  { key: "scope", label: "Size, paper and copies", priority: "blocker", question: "What size should it be (for example A4 or A5), how many pages or sides, which paper and finish, and how many copies?" },
+  common.content("Will you send the final text, prices and photos to use, and your logo?"),
   common.style("Can you share 2–3 designs you like, or colours and fonts to follow?"),
   common.deadline("By what date do you need the final design?"),
   common.budget(),
-  { key: "platform", label: "Print files", priority: "nice", question: "Should I send print-ready PDF files, or also arrange the printing?" },
+  { key: "platform", label: "Print files", priority: "nice", question: "Do you need only the print-ready PDF files, or should I also get it printed?" },
   common.done("Who will approve the final design before it is printed?"),
 ];
 

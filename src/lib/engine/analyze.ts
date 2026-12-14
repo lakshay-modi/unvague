@@ -223,7 +223,10 @@ export function buildAnalysis(
   // The AI's type, unless it says "other" where the rules know the job (a menu card is a printed
   // design job, not a general project).
   const ruled = detectProjectType(sources);
-  const projectType: ProjectType = ai && TYPES.includes(ai.projectType) && !(ai.projectType === "other" && ruled !== "other") ? ai.projectType : ruled;
+  // A printed piece the rules can see ("a5 brochure", "menu card, print ready") is a print job
+  // whatever the AI calls it: never website questions about domains and hosting.
+  const printed = ruled === "branding" && variantOf("branding", sources.map((s) => s.text).join("\n")) === "print";
+  const projectType: ProjectType = ai && TYPES.includes(ai.projectType) && !printed && !(ai.projectType === "other" && ruled !== "other") ? ai.projectType : ruled;
   const rules = rulesAnalysis(sources, projectType, refDate);
   const variant = variantOf(projectType, sources.map((s) => s.text).join("\n"));
   const decisions = decisionsFor(projectType, variant);
@@ -457,7 +460,9 @@ export function buildAnalysis(
       const tool = /\b(figma|adobe xd|sketch|canva|photoshop|illustrator)\b/i.exec(sources.map((s) => s.text).join("\n"))?.[1];
       const food = projectType === "website" && d.key === "scope" && variant !== "design" && /(?<!\p{L})(?:restaurant|cafe|café|bakery|cloud kitchen|dhaba|food|catering|tiffin|pizza|biryani|chai)(?!\p{L})/iu.test(sources.map((s) => s.text).join("\n"));
       const gym = projectType === "website" && d.key === "scope" && variant !== "design" && /(?<!\p{L})(?:gym|fitness|crossfit|workout|zumba)(?!\p{L})/iu.test(sources.map((s) => s.text).join("\n"));
-      const question = d.key === "done" && variant === "design" && tool ? "Who will approve the final designs?" : food ? "Which pages do you need? For example Home, Menu, About, Contact." : gym ? GYM_PAGES_QUESTION : d.question;
+      // A menu card's content is its items and prices.
+      const menu = variant === "print" && d.key === "content" && /\bmenu\b/i.test(sources.map((s) => s.text).join("\n"));
+      const question = menu ? "Will you send the final list of items and prices, and any photos or logo to use?" : d.key === "done" && variant === "design" && tool ? "Who will approve the final designs?" : food ? "Which pages do you need? For example Home, Menu, About, Contact." : gym ? GYM_PAGES_QUESTION : d.question;
       items.push({ id: newId("m"), status: "missing", decisionKey: d.key, title: d.label, question, origin: "rules" });
     }
   }

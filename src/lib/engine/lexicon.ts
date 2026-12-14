@@ -97,7 +97,7 @@ export const FEATURE_TERMS: FeatureTerm[] = [
 
 /** Printed pieces: designed for print, not a logo or a brand. "brochure website" is a website. */
 export const PRINT_ITEMS =
-  "menu cards?|menu card design|printed menus?|menu design|rate cards?|flyers?|brochures?(?!\\s+(?:web)?site)|posters?|pamphlets?|leaflets?|standees?|invitation cards?|wedding cards?|invites?|letterheads?|print design|print ad";
+  "menu cards?|menu card design|printed menus?|menu design|rate cards?|flyers?|brochures?(?!\\s+(?:web)?site)|posters?|pamphlets?|leaflets?|standees?|invitation cards?|wedding cards?|invites?|letterheads?|visiting cards?|business cards?|banners?|hoardings?|print design|print ad";
 /** Print words: the job is a printed piece. */
 export const PRINT_PATTERN = w(PRINT_ITEMS);
 /** Size and sides of a printed piece: "A4", "two-sided", "5x7 inch". */

@@ -129,11 +129,12 @@ const VARIANT_HI: Record<string, string> = {
   "Which pages need designing?": "Kaun kaun se pages design karne hain?",
   "Will you share the current site, its text or brand files?": "Kya aap abhi ki site, uska text ya brand files share karenge?",
   "Which printed items do you need, and how many different designs?": "Kaun kaun si printed cheezein chahiye, aur kitne alag designs?",
-  "What size should it be, for example A4 or A5, and printed on one side or both?": "Size kya hona chahiye, jaise A4 ya A5, aur print ek side pe hoga ya dono side?",
+  "What size should it be (for example A4 or A5), how many pages or sides, which paper and finish, and how many copies?": "Size kya hona chahiye (jaise A4 ya A5), kitne pages ya sides, kaunsa paper aur finish, aur kitni copies chahiye?",
+  "Will you send the final text, prices and photos to use, and your logo?": "Final text, prices aur photos aap bhejenge? Logo bhi bhej dijiye.",
   "Will you send the final list of items and prices, and any photos or logo to use?": "Items aur prices ki final list aap bhejenge? Koi photos ya logo bhi use karna hai?",
   "Can you share 2–3 designs you like, or colours and fonts to follow?": "Aisi 2–3 designs share kar sakte hain jo aapko pasand hain, ya colours aur fonts jo follow karne hain?",
   "By what date do you need the final design?": "Final design aapko kis date tak chahiye?",
-  "Should I send print-ready PDF files, or also arrange the printing?": "Main sirf print-ready PDF files bhejun, ya printing bhi arrange karun?",
+  "Do you need only the print-ready PDF files, or should I also get it printed?": "Aapko sirf print-ready PDF files chahiye, ya printing bhi main karwa doon?",
   "Who will approve the final design before it is printed?": "Print se pehle final design kaun approve karega?",
 };
 
