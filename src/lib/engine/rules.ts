@@ -153,7 +153,7 @@ export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate =
         (m) =>
           !(f.title === "Payments" && paysTheFreelancer(sentenceAt(textOf(sources, m), m.start, m.end))) &&
           // "Contact Us" in a list of pages is a page, not a contact form to build.
-          !(PAGE_NAME_PATTERN.test(m.quote.trim()) && /\bpages?\b|,/i.test(sentenceAt(textOf(sources, m), m.start, m.end)) && (PAGE_LIST_PATTERN.test(sentenceAt(textOf(sources, m), m.start, m.end)) || /\bpages?\b[^:.\n]{0,25}:/i.test(sentenceAt(textOf(sources, m), m.start, m.end)))),
+          !(PAGE_NAME_PATTERN.test(m.quote.trim()) && /\bpages?\b|,/i.test(sentenceAt(textOf(sources, m), m.start, m.end)) && (PAGE_LIST_PATTERN.test(sentenceAt(textOf(sources, m), m.start, m.end)) || /\bpages?\b[^:.\n]{0,25}:|\b(?:have|include|includes|contain|with)\b[^:.\n]{0,15}:\s*Home\b/i.test(sentenceAt(textOf(sources, m), m.start, m.end)))),
       ) ?? null;
     if (r && !seenFeatures.has(f.title)) {
       seenFeatures.add(f.title);
@@ -166,7 +166,7 @@ export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate =
   // Pages named one by one ("Home, About, Services, Gallery, Contact") settle which pages are needed.
   // "these pages: Home, Practice Areas, About Us, Our Lawyers and Contact Us": the whole list after
   // the colon, whatever the pages are called, so the plan designs exactly that many.
-  const colon = print || pages || type !== "website" ? null : firstMatch(sources, /(?<=\bpages?\b[^:.\n]{0,25}:[ \t]*)[^.\n]+/i);
+  const colon = print || pages || type !== "website" ? null : (firstMatch(sources, /(?<=\bpages?\b[^:.\n]{0,25}:[ \t]*)[^.\n]+/i) ?? firstMatch(sources, /(?<=\b(?:have|include|includes|contain|with)\b[^:.\n]{0,15}:[ \t]*)Home\b[^.\n]+/i));
   const listed = colon && colon.quote.split(/\s*(?:,|\band\b|\baur\b)\s*/i).filter((x) => /\p{L}/u.test(x) && x.split(/\s+/).length <= 4).length >= 2 ? colon : null;
   const pageList = print || pages || type !== "website" ? null : listed ?? firstMatch(sources, PAGE_LIST_PATTERN);
   if (pageList) items.push(item("confirmed", "scope", `Pages: ${pageList.quote}`, pageList));
