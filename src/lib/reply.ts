@@ -185,11 +185,11 @@ export function detectStyle(sources: Pick<SourceDoc, "text" | "chatFrom">[]): Re
   return /^\s*subject\s*:|\b(?:dear (?:sir|madam|team|\p{Lu})|regards|sincerely|yours (?:truly|faithfully))\b/imu.test(text) ? "email" : "whatsapp";
 }
 
-type Topic = "scope" | "content" | "style" | "time" | "other";
-const TOPIC_OF: Record<string, Topic> = { deliverable: "scope", scope: "scope", features: "scope", platform: "scope", content: "content", style: "style", deadline: "time", budget: "time", done: "other", other: "other" };
+type Topic = "scope" | "content" | "style" | "time" | "other" | "setup" | "devices" | "when" | "money";
+const TOPIC_OF: Record<string, Topic> = { deliverable: "scope", scope: "scope", features: "scope", platform: "setup", content: "content", style: "style", deadline: "time", budget: "time", done: "other", other: "other" };
 const TOPIC_NAME: Record<ReplyLang, Record<Topic, string>> = {
-  english: { scope: "What it includes", content: "Content", style: "Look and feel", time: "Timing and budget", other: "Other details" },
-  hinglish: { scope: "Kaam ke baare mein", content: "Text aur photos", style: "Design", time: "Time aur budget", other: "Kuch aur baatein" },
+  english: { scope: "What it includes", content: "Content", style: "Look and feel", time: "Timing and budget", other: "Other details", setup: "Domain and hosting", devices: "Devices", when: "Timing", money: "Budget" },
+  hinglish: { scope: "Kaam ke baare mein", content: "Text aur photos", style: "Design", time: "Time aur budget", other: "Kuch aur baatein", setup: "Domain aur hosting", devices: "Devices", when: "Time", money: "Budget" },
 };
 
 /**
@@ -210,7 +210,8 @@ function fallbackFor(q: Question, type: ProjectType, lang: ReplyLang, about = ""
   if (q.kind && q.kind !== "missing") return undefined;
   const t = `${q.original ?? q.text} ${q.point ?? ""}`.toLowerCase();
   const en = (() => {
-    if (/domain|hosting/.test(t)) return "If you don’t have them yet, I can set them up for you.";
+    // The question already offers to set them up: saying it again right under it is no default.
+    if (/domain|hosting/.test(t)) return /set (?:them|it) up/.test(t) ? undefined : "If you don’t have them yet, I can set them up for you.";
     if (type === "website" && /\bpages?\b/.test(t)) {
       const pages = defaultPages(about);
       return lang === "hinglish" ? `PAGES:${pages.length}:${listOf(pages, "aur")}` : `If you’re not sure, I’ll plan for ${pages.length} pages: ${listOf(pages, "and")}.`;
@@ -245,8 +246,17 @@ export function replyPlan(questions: Question[], type: ProjectType, lang: ReplyL
     const top = questions.findIndex((q) => q.priority === "important");
     if (top >= 0) blockers.push(top);
   }
+  // Each heading says what is under it: "Timing and budget" only over both, "Domain and hosting"
+  // over the domain question (an app's platform question is about devices).
+  const has = (k: string) => questions.some((q) => q.decisionKey === k);
+  const topicOf = (q: Question): Topic => {
+    const t = TOPIC_OF[q.decisionKey] ?? "other";
+    if (t === "setup") return type === "website" ? "setup" : "devices";
+    if (t === "time") return has("deadline") && has("budget") ? "time" : q.decisionKey === "budget" ? "money" : "when";
+    return t;
+  };
   return questions.map((q, i) => ({
-    topic: TOPIC_NAME[lang][TOPIC_OF[q.decisionKey] ?? "other"],
+    topic: TOPIC_NAME[lang][topicOf(q)],
     blocker: blockers.includes(i),
     fallback: fallbackFor(q, type, lang, about),
   }));
