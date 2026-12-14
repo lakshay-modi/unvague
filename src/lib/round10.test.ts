@@ -217,3 +217,19 @@ describe("design-only replies say design", () => {
     expect(templateReply(base).text).toContain("so I build exactly what you need");
   });
 });
+
+describe("the goal question fits the business", () => {
+  const goal = async (text: string, type: "website" | "mobile_app") => {
+    const { buildDeep } = await import("./engine/deep");
+    return buildDeep({ projectType: type }, typed(text), null).checks.find((c) => c.id === "goal")?.question ?? "";
+  };
+  it("food delivery asks about ordering, not \"book, buy, call you or visit\"", async () => {
+    const q = await goal(DESIGN_ONLY, "mobile_app");
+    expect(q).toMatch(/order/);
+    expect(q).not.toMatch(/book, buy, call you or visit/);
+  });
+  it("a clinic asks about appointments; an unknown business keeps the general choices", async () => {
+    expect(await goal("Need a website for my dental clinic in Pune.", "website")).toMatch(/appointment/);
+    expect(await goal("Need a website for my company.", "website")).toMatch(/book, buy, call you or visit/);
+  });
+});
