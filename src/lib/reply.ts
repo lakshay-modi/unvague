@@ -159,13 +159,25 @@ const TOPIC_NAME: Record<ReplyLang, Record<Topic, string>> = {
  * A default the freelancer can offer when the client isn't sure, per kind of question. Fixed
  * text, so the AI never makes one up; it may only reword it.
  */
-function fallbackFor(q: Question, type: ProjectType, lang: ReplyLang): string | undefined {
+/** The pages a website for this kind of business usually has: a café's include its menu. */
+export function defaultPages(about = ""): string[] {
+  if (/\bcloud kitchen\b|\bdelivery only\b|\btiffin\b/i.test(about)) return ["Home", "Menu", "How to order", "About", "Contact"];
+  if (/(?<!\p{L})(?:restaurant|cafe|café|bakery|dhaba|food|catering|sweets?|juice bar|pizza|biryani|tapri|chai)(?!\p{L})/iu.test(about)) return ["Home", "Menu", "About", "Gallery", "Contact"];
+  return ["Home", "About", "Services", "Gallery", "Contact"];
+}
+
+const listOf = (xs: string[], and: string) => `${xs.slice(0, -1).join(", ")} ${and} ${xs[xs.length - 1]}`;
+
+function fallbackFor(q: Question, type: ProjectType, lang: ReplyLang, about = ""): string | undefined {
   // Only for the checklist's own questions: never under "what do you mean by simple".
   if (q.kind && q.kind !== "missing") return undefined;
   const t = `${q.original ?? q.text} ${q.point ?? ""}`.toLowerCase();
   const en = (() => {
     if (/domain|hosting/.test(t)) return "If you don’t have them yet, I can set them up for you.";
-    if (type === "website" && /\bpages?\b/.test(t)) return "If you’re not sure, I’ll plan for 5 pages: Home, About, Services, Gallery and Contact.";
+    if (type === "website" && /\bpages?\b/.test(t)) {
+      const pages = defaultPages(about);
+      return lang === "hinglish" ? `PAGES:${pages.length}:${listOf(pages, "aur")}` : `If you’re not sure, I’ll plan for ${pages.length} pages: ${listOf(pages, "and")}.`;
+    }
     if (type === "mobile_app" && /android|iphone|ios|platform|devices/.test(t)) return "If you’re not sure, I’ll plan for Android first.";
     if (/file formats?|svg|png/.test(t)) return "If you’re not sure, I’ll send SVG, PNG and PDF files.";
     if (q.decisionKey === "content" || /text and photos|photos/.test(t)) return "If they aren’t ready, I’ll start with placeholder text and photos and swap yours in later.";
@@ -173,6 +185,8 @@ function fallbackFor(q: Question, type: ProjectType, lang: ReplyLang): string | 
     return undefined;
   })();
   if (!en || lang === "english") return en;
+  const pagesHi = /^PAGES:(\d+):(.*)$/.exec(en);
+  if (pagesHi) return `Agar pakka nahi hai, toh main ${pagesHi[1]} pages plan karunga: ${pagesHi[2]}.`;
   const hi: Record<string, string> = {
     "If you don’t have them yet, I can set them up for you.": "Agar abhi nahi hain, toh main set up kar dunga.",
     "If you’re not sure, I’ll plan for 5 pages: Home, About, Services, Gallery and Contact.": "Agar pakka nahi hai, toh main 5 pages plan karunga: Home, About, Services, Gallery aur Contact.",
@@ -188,7 +202,7 @@ function fallbackFor(q: Question, type: ProjectType, lang: ReplyLang): string | 
  * For each question in the reply: its topic, whether it blocks the start (at most two: blockers
  * first, else the most important one), and a default to offer.
  */
-export function replyPlan(questions: Question[], type: ProjectType, lang: ReplyLang): NonNullable<ReplyInput["plan"]> {
+export function replyPlan(questions: Question[], type: ProjectType, lang: ReplyLang, about = ""): NonNullable<ReplyInput["plan"]> {
   const blockers = questions.map((q, i) => (q.priority === "blocker" ? i : -1)).filter((i) => i >= 0).slice(0, 2);
   if (!blockers.length) {
     const top = questions.findIndex((q) => q.priority === "important");
@@ -197,7 +211,7 @@ export function replyPlan(questions: Question[], type: ProjectType, lang: ReplyL
   return questions.map((q, i) => ({
     topic: TOPIC_NAME[lang][TOPIC_OF[q.decisionKey] ?? "other"],
     blocker: blockers.includes(i),
-    fallback: fallbackFor(q, type, lang),
+    fallback: fallbackFor(q, type, lang, about),
   }));
 }
 

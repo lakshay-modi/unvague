@@ -84,7 +84,7 @@ export function ReplyPanel({
     tone,
     confirmed: confirmedLines(draft.brief, lang),
     questions: asked.map((x) => x.text),
-    plan: replyPlan(asked.map((x) => x.q), draft.analysis.projectType, lang),
+    plan: replyPlan(asked.map((x) => x.q), draft.analysis.projectType, lang, draft.sources.map((s) => s.text).join("\n")),
     clientAsks: (draft.brief.clientAsks ?? draft.analysis.clientAsks ?? []).map((r) => r.quote),
     goal: draft.title,
     clientBusiness,

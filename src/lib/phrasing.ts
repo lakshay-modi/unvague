@@ -175,6 +175,7 @@ function hinglishAsk(q: Question, type: ProjectType): string {
     return out.charAt(0).toUpperCase() + out.slice(1);
   }
   if (q.kind === "missing" && VARIANT_HI[(q.original ?? q.text).trim()]) return VARIANT_HI[(q.original ?? q.text).trim()];
+  if (q.kind === "missing" && (q.original ?? q.text).trim() === "Which pages do you need? For example Home, Menu, About, Contact.") return "Kaun kaun se pages chahiye? Jaise Home, Menu, About, Contact.";
   const [a, b] = q.quotes ?? [];
   // Every word the client used for this point: “nice” aur “clean and fresh”.
   const said = (q.quotes ?? []).map((x) => `“${x}”`).join(" aur ");

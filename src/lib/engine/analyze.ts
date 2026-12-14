@@ -434,7 +434,8 @@ export function buildAnalysis(
     if (!covered) {
       // Never ask what the client already said: "in Figma" names the tool the designs go in.
       const tool = /\b(figma|adobe xd|sketch|canva|photoshop|illustrator)\b/i.exec(sources.map((s) => s.text).join("\n"))?.[1];
-      const question = d.key === "done" && variant === "design" && tool ? "Who will approve the final designs?" : d.question;
+      const food = projectType === "website" && d.key === "scope" && variant !== "design" && /(?<!\p{L})(?:restaurant|cafe|café|bakery|cloud kitchen|dhaba|food|catering|tiffin|pizza|biryani|chai)(?!\p{L})/iu.test(sources.map((s) => s.text).join("\n"));
+      const question = d.key === "done" && variant === "design" && tool ? "Who will approve the final designs?" : food ? "Which pages do you need? For example Home, Menu, About, Contact." : d.question;
       items.push({ id: newId("m"), status: "missing", decisionKey: d.key, title: d.label, question, origin: "rules" });
     }
   }
