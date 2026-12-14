@@ -291,7 +291,14 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
       // (Meera's yoga studio PDF and Neha's florist screenshot are two clients, never one brief).
       const otherSender = !!g && !startedHere && !!sender && !!g.sender && sender !== g.sender;
       const newFile = !!g && !startedHere && (otherSender || (!!t && (otherBusiness || (otherKind && !!(budget || deadline || business)))));
-      if (!g || differs || newFile) {
+      // "Website pe couples combo…" after the Instagram line: a detail for the job of that kind the
+      // same client already asked for, not a new request and not the latest one's.
+      const earlier = !!t && !newFile && !(oneEmail && startedHere) && !otherBusiness && !apart && g?.type !== t.type ? groups.find((o) => o !== g && o.type === t.type && (!o.sender || !sender || o.sender === sender)) : undefined;
+      if (earlier && !SEPARATE.test(p.text)) {
+        earlier.pieces.push(p);
+        earlier.budget ??= budget;
+        earlier.deadline ??= deadline;
+      } else if (!g || differs || newFile) {
         groups.push({ sender, type: t?.type, business, deliverable: t?.noun, budget, deadline, pieces: [p] });
       } else {
         g.pieces.push(p);
