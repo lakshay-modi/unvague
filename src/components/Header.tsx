@@ -33,10 +33,11 @@ export function Header({
         <nav className="flex items-center gap-1 sm:gap-1.5">
           <a
             href="/how"
-            className="flex min-h-10 items-center max-[359px]:hidden rounded-full px-2.5 text-sm font-medium sm:px-3.5 text-ink transition-colors hover:bg-white"
+            className="flex min-h-10 shrink-0 items-center whitespace-nowrap max-[359px]:hidden rounded-full px-2.5 text-sm font-medium sm:px-3.5 text-ink transition-colors hover:bg-white"
           >
-            <span className="hidden sm:inline">How it works</span>
-            <span className="sm:hidden">How</span>
+            {/* Whole words from 400px (a 500px phone shows "How it works", not "How"). */}
+            <span className="hidden min-[400px]:inline">How it works</span>
+            <span aria-label="How it works" className="min-[400px]:hidden">How</span>
           </a>
           {onNew && (
             <button
