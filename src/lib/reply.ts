@@ -337,7 +337,40 @@ const HEADS: Record<ReplyLang, { first: [string, string]; rest: string; asked: s
  * rest grouped by topic, each with a default the freelancer can go with, and an answer to what
  * the client asked. Code still writes the greeting, the numbering, the recap and the sign-off.
  */
+/** Short: a one-line hello, the questions, a one-line close. */
+const SHORT: Record<ReplyLang, { opening: string; nextStep: string }> = {
+  english: { opening: "A few quick questions before I start:", nextStep: "Once you reply, I’ll send the brief." },
+  hinglish: { opening: "Shuru karne se pehle kuch quick sawaal:", nextStep: "Jawab milte hi brief bhej dunga." },
+};
+const firstSentence = (t: string) => (t.trim().match(/^[^.!?]*[.!?:]?/)?.[0] ?? t).trim();
+
+/**
+ * Short is clearly shorter: a one-line intro, at most 5 numbered questions with no headings,
+ * defaults or recap, the client's own asks in one line, and a one-line close.
+ */
+function assembleShort(input: ReplyInput, parts: Pick<AiReply, "opening" | "nextStep" | "questions">, ai: boolean): Reply {
+  const e = EMAIL[input.lang];
+  const sign = signOff(input);
+  const s = SHORT[input.lang];
+  const intro = ai && parts.opening.trim() ? firstSentence(parts.opening) : s.opening;
+  const close = ai && parts.nextStep.trim() ? firstSentence(parts.nextStep) : s.nextStep;
+  const asks = (input.clientAsks ?? []).map((q) => q.trim()).filter(Boolean);
+  const theirs = asks.length ? (input.lang === "hinglish" ? "Aapke sawaalon ka jawab brief ke saath dunga." : "I’ll answer your questions with the brief.") : "";
+  const text = [
+    greeting({ ...input, tone: "short" }),
+    intro,
+    numbered(parts.questions.slice(0, SHORT_MAX)),
+    theirs,
+    close,
+    `${input.style === "email" ? e.close : "Thanks!"}${sign ? `\n${sign}` : ""}`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return input.style === "email" ? { subject: subjectFor(input) ?? e.subject, text } : { text };
+}
+
 function assembleAi(input: ReplyInput, parts: AiReply): Reply {
+  if (input.tone === "short") return assembleShort(input, parts, true);
   const plan = input.plan ?? [];
   const tone = input.tone ?? (input.style === "email" ? "formal" : "friendly");
   const h = HEADS[input.lang];
@@ -362,7 +395,7 @@ function assembleAi(input: ReplyInput, parts: AiReply): Reply {
   };
   const blocks: string[] = [];
   if (first.length) blocks.push(`${h.first[first.length === 1 ? 0 : 1]}\n${first.map(line).join("\n")}`);
-  if (tone === "short" || runs.length < 2) {
+  if (runs.length < 2) {
     if (rest.length) blocks.push(`${first.length ? `${h.rest}\n` : ""}${rest.map(line).join("\n")}`);
   } else {
     for (const mine of runs) {
@@ -395,6 +428,7 @@ function assembleAi(input: ReplyInput, parts: AiReply): Reply {
 
 export function assemble(input: ReplyInput, parts: AiReply): Reply {
   if (parts.goalLine !== undefined) return assembleAi(input, parts);
+  if (input.tone === "short") return assembleShort(input, parts, false);
   const name = input.clientName?.trim();
   const theirs = theirQuestions(input.clientAsks, input.lang);
   const sign = signOff(input);
