@@ -4,6 +4,7 @@ import { DEVANAGARI } from "@/lib/romanize";
 import { isHinglish } from "@/lib/phrasing";
 import { romanise } from "@/lib/server/romanize";
 import { ARABIC_SCRIPT, isAudio, keepHeard, looksGarbled, MAX_AUDIO_BYTES, preferHindi, readSegments, segmentsToText, shakySpeech, unclearSpeech, type Transcript } from "@/lib/transcript";
+import { errorInfo } from "@/lib/server/errors";
 
 export const maxDuration = 60;
 
@@ -148,7 +149,7 @@ export async function POST(req: Request) {
       const doubtful = shakySpeech(heard) || looksGarbled(out.text);
       return Response.json({ ...rest, segments: segments.map(({ start, end, text }) => ({ start, end, text })), provider: a.name, ...(doubtful ? { doubtful: true } : {}) });
     } catch (e) {
-      console.error("Transcription attempt failed", a.name, (e instanceof Error ? e.message : String(e)).slice(0, 200));
+      console.error("Transcription attempt failed", a.name, errorInfo(e));
     }
   }
   return fail(503, "ai_failed", "The speech services could not read this voice note right now. Type or paste the message instead.");

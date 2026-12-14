@@ -5,6 +5,7 @@ import { MAX_TOTAL_CHARS, requestSchema } from "@/lib/ai/schema";
 import type { AiResult } from "@/lib/engine/analyze";
 import { answerCache } from "@/lib/server/answers";
 import { clientIp, cloudflareOn, groqKey, rateLimited } from "@/lib/server/ratelimit";
+import { errorInfo } from "@/lib/server/errors";
 
 export const maxDuration = 60;
 
@@ -88,7 +89,7 @@ export async function POST(req: Request) {
       const msg = e instanceof Error ? e.message : String(e);
       errors.push(`${a.name}: ${msg.slice(0, 200)}`);
       // Never log request text, only the failure reason.
-      console.error("AI attempt failed", a.name, msg.slice(0, 200));
+      console.error("AI attempt failed", a.name, errorInfo(e));
     }
   }
   const limited = errors.some((e) => /429|rate.?limit/i.test(e));

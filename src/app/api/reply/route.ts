@@ -4,6 +4,7 @@ import { generateText, Output, type LanguageModel } from "ai";
 import { z } from "zod";
 import { checkAiReply, cleanAiReply, fitAiReply, sameness, TOO_SAME, type AiReply, type ReplyInput } from "@/lib/reply";
 import { clientIp, cloudflareOn, groqKey, rateLimited } from "@/lib/server/ratelimit";
+import { errorInfo } from "@/lib/server/errors";
 
 export const maxDuration = 60;
 
@@ -180,7 +181,7 @@ export async function POST(req: Request) {
         const why = (e instanceof Error ? e.message : String(e)).slice(0, 200);
         kinds.push("AI did not answer");
         reasons.push(`AI did not answer (${a.name}): ${why}`);
-        console.error("Reply attempt failed", a.name, why);
+        console.error("Reply attempt failed", a.name, errorInfo(e));
         // Out of quota: no point asking this model again for a while; the next model gets its round.
         if (rateLimitedError(e)) {
           cooling.set(a.name, Date.now() + COOL_MS);

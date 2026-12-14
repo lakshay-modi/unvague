@@ -3,6 +3,7 @@ import { generateText, Output } from "ai";
 import { z } from "zod";
 import { DEVANAGARI, faithfulRomanisation } from "@/lib/romanize";
 import { groqKey } from "./ratelimit";
+import { errorInfo } from "./errors";
 
 const SYSTEM = `You change the script of Hindi lines from Devanagari to romanised Hinglish (English letters), the way Indian clients type on WhatsApp: "मुझे अपनी बेकरी के लिए एक लोगो चाहिए" becomes "Mujhe apni bakery ke liye ek logo chahiye".
 - Change only the script. Never translate, add, drop, fix or reorder words.
@@ -34,7 +35,7 @@ export async function romanise(lines: string[]): Promise<string[] | null> {
       if (out.length === lines.length && out.every((l, i) => (DEVANAGARI.test(lines[i]) ? faithfulRomanisation(lines[i], l) : l === lines[i].trim() || l.length > 0))) return out;
       console.error("Romanisation failed the check", m);
     } catch (e) {
-      console.error("Romanisation attempt failed", m, (e instanceof Error ? e.message : String(e)).slice(0, 200));
+      console.error("Romanisation attempt failed", m, errorInfo(e));
     }
   }
   return null;

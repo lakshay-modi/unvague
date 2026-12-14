@@ -6,6 +6,7 @@ import { SEED } from "@/lib/ai/run";
 import { MAX_TOTAL_CHARS } from "@/lib/ai/schema";
 import { answerCache } from "@/lib/server/answers";
 import { clientIp, cloudflareOn, groqKey, rateLimited } from "@/lib/server/ratelimit";
+import { errorInfo } from "@/lib/server/errors";
 
 export const maxDuration = 60;
 
@@ -116,7 +117,7 @@ export async function POST(req: Request) {
       return Response.json(answer);
     } catch (e) {
       // Never log request text, only the failure reason.
-      console.error("Deeper attempt failed", a.name, (e instanceof Error ? e.message : String(e)).slice(0, 200));
+      console.error("Deeper attempt failed", a.name, errorInfo(e));
     }
   }
   return Response.json({ error: "ai_failed", message: "The AI could not answer. Extra checks read by rules only." }, { status: 503 });
