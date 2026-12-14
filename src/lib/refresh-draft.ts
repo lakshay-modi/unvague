@@ -2,6 +2,7 @@ import { withDeepQuestions } from "@/components/FullBrief";
 import { ENGINE_VERSION, type Draft } from "./drafts";
 import { buildAnalysis } from "./engine/analyze";
 import { buildBrief } from "./engine/brief";
+import { freshTitle } from "./engine/requests";
 
 const dayOf = (t: number) => new Date(t).toDateString();
 
@@ -36,6 +37,8 @@ export function refreshDraft(d: Draft, now = Date.now()): Draft {
   const edited = (q: { from: string; priority: string }) => d.questions.find((o) => o.from === q.from && o.priority === q.priority && o.original !== undefined && o.text !== o.original);
   return {
     ...d,
+    // The title is worked out again too, on the home list and the review alike.
+    title: freshTitle(d.title, d.sources),
     analysis,
     brief: {
       ...rebuilt,

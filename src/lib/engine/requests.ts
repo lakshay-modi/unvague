@@ -215,6 +215,19 @@ export function senderOf(text: string): string | undefined {
 }
 
 /** A short title for a request: the job and who it's for ("Website for Sattva Yoga"), else its first words. */
+/**
+ * A saved draft's title worked out again with today's rules: "Request for Chai Corner" becomes
+ * "Menu card for Chai Corner". The old title stays when the new one would lose who it is for (a
+ * part split from a longer message was named with the whole message's business).
+ */
+export function freshTitle(old: string, sources: SourceDoc[]): string {
+  const now = titleOf(sources);
+  const tail = (t: string) => / (?:for|from) .+$/.exec(t)?.[0].toLowerCase() ?? "";
+  if (now === old) return old;
+  if (/^Request\b/.test(old) && !/^Request\b/.test(now) && now !== "Untitled request") return now;
+  return tail(old) && tail(now) === tail(old) ? now : old;
+}
+
 export function titleOf(sources: SourceDoc[]): string {
   const part = splitRequests(sources)[0];
   if (part && part.type !== "other") return part.label;

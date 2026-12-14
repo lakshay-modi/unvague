@@ -13,7 +13,7 @@ import type { Analysis, Question, SourceDoc } from "./engine/types";
  * The version of the reading rules. A draft saved under another version is worked out again when
  * it opens, so a fix reaches drafts and sample projects saved before it.
  */
-export const ENGINE_VERSION = "9.1";
+export const ENGINE_VERSION = "10.0";
 
 export interface Draft {
   id: string;
@@ -66,9 +66,10 @@ function db() {
   return store;
 }
 
-export async function saveDraft(d: Draft): Promise<void> {
+/** Saves a draft; `touch` false keeps its place in the list (a new title is not new work). */
+export async function saveDraft(d: Draft, touch = true): Promise<void> {
   try {
-    await set(d.id, { ...d, updatedAt: Date.now() }, db());
+    await set(d.id, touch ? { ...d, updatedAt: Date.now() } : d, db());
   } catch {
     /* storage can be unavailable (private mode); drafts are a convenience */
   }

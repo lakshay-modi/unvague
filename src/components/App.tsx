@@ -92,7 +92,22 @@ export default function App() {
       .finally(() => setDraftsRead(true));
     // Fetch the review code in the background once the page is idle, so "Review request" feels instant.
     const warm = () => {
-      loadEngine();
+      // Drafts saved by older rules show today's title on the home list too ("Request for Chai
+      // Corner" becomes "Menu card for Chai Corner"); the rest is worked out again when opened.
+      loadEngine()
+        .then(async ([, , , { freshTitle }]) => {
+          let changed = false;
+          for (const d of await listDrafts()) {
+            if (d.engine === ENGINE_VERSION) continue;
+            const title = freshTitle(d.title, d.sources);
+            if (title !== d.title) {
+              await saveDraft({ ...d, title }, false);
+              changed = true;
+            }
+          }
+          if (changed) setDrafts(await listDrafts());
+        })
+        .catch(() => {});
       loadReview();
     };
     const w = window as Window & {
@@ -281,7 +296,7 @@ export default function App() {
    * the plan settings and the client's name are kept.
    */
   const readAndSave = useCallback(async (sources: SourceDoc[], replace?: Draft, name?: string, shared?: string[], keep = false): Promise<Draft> => {
-    const [{ buildAnalysis }, { buildBrief }, { maskText }, { titleOf, brandOf }] = await loadEngine();
+    const [{ buildAnalysis }, { buildBrief }, { maskText }, { titleOf, brandOf, freshTitle }] = await loadEngine();
     let maskMap: Record<string, string> = {};
     const masked = sources.map((s) => {
       const m = maskText(s.text, maskMap);
@@ -325,7 +340,7 @@ export default function App() {
     // Replacing an earlier review (the user said so): same draft, new brief, questions and plan.
     const d: Draft = replace
       ? keep
-        ? { ...replace, ...fresh, title: replace.title, createdAt: replace.createdAt }
+        ? { ...replace, ...fresh, title: freshTitle(replace.title, sources), createdAt: replace.createdAt }
         : { id: replace.id, ...fresh, createdAt: replace.createdAt, reply: replace.reply?.clientName ? { clientName: replace.reply.clientName } : undefined }
       : { id: uid(), ...fresh };
     await saveDraft(d);
@@ -497,6 +512,7 @@ export default function App() {
       if (isStale(open)) {
         open = refreshableHere(open) ? refreshDraft(open) : await readAndSave(open.sources, open, open.title, open.shared, true).catch(() => open);
         await saveDraft(open);
+        setDrafts(await listDrafts());
       }
       showReview(open);
     },
