@@ -110,31 +110,73 @@ export function defaultSettings(today = new Date()): PlanSettings {
   return { start: toISO(today), hoursPerWeek: 20, hours: {} };
 }
 
+/**
+ * A short, clean name for a plan row: the thing, not the client's sentence. "A logo for my bakery
+ * Sweet Crumbs" → "Logo", "Only UI/UX in Figma" → "UI/UX", "website for my dental clinic: Home" → "Website".
+ */
+export function phaseName(raw: string): string {
+  let t = raw.trim().replace(/[“”"']/g, "");
+  t = t.replace(/:.*$/, "");
+  t = t.replace(/\s+(?:for|with|of|in|on|by|before|within|that|which|where|so|to)\b.*$/i, "");
+  t = t.replace(/\b(?:only|just|please|pls|simple|basic|new|a|an|the|my|our|your|some|clickable)\b\s*/gi, "");
+  t = t.replace(/\s+/g, " ").trim();
+  return t ? sentenceCase(t) : sentenceCase(raw.trim());
+}
+
+/** How many pages the brief gives ("5 pages", "four pages", or a list "Home, About, Contact"); null when unknown. */
+export function pagesIn(brief: Brief): number | null {
+  const v = brief.fields.find((f) => f.key === "scope" && f.status !== "tbc")?.value ?? "";
+  const words: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12 };
+  const n = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)[- ]?(?:pages?|screens?|sections?)\b/i.exec(v);
+  if (n) return Number(n[1]) || words[n[1].toLowerCase()] || null;
+  const list = v.split(/\s*(?:,|\band\b|\baur\b|&|\/)\s*/i).filter((x) => /\p{L}/u.test(x));
+  return list.length >= 2 ? list.length : null;
+}
+
+/** Work that needs a real architecture: shops, payments, logins, bookings, dashboards. A brochure site doesn't. */
+const COMPLEX = /\b(?:online store|e-?commerce|payments?|checkout|login|user accounts?|sign ?up|booking|bookings|appointments?|admin|dashboard|membership|subscriptions?|cart|inventory|multi-?vendor|api|integration)\b/i;
+
 export function buildPlan(brief: Brief, questions: Question[], type: ProjectType, settings: PlanSettings, refDate = new Date(), variant?: Variant): PlanResult {
   const design = variant === "design";
   const print = variant === "print";
   const t = design ? DESIGN_ONLY : print ? PRINT : (TEMPLATES[type] ?? TEMPLATES.other);
-  // One row per deliverable, in sentence case, never the same one twice ("Website" and "website").
+  // One row per deliverable, with a short clean name, never the same one twice ("Website" and "website").
   const seen = new Set<string>();
   const made = brief.deliverables
-    .map((d) => {
-      const name = deliverableName(d).trim();
-      return { d, name: sentenceCase(name) };
-    })
+    .map((d) => ({ d, name: phaseName(deliverableName(d)) }))
     .filter(({ name }) => {
       const k = name.toLowerCase();
       if (seen.has(k)) return false;
       seen.add(k);
       return true;
     });
+  const pages = pagesIn(brief);
+  const everything = [...brief.deliverables.map((d) => d.summary ?? d.text), ...brief.fields.map((f) => f.value)].join("\n");
+  const complex = COMPLEX.test(everything);
+  // A website: a design phase before the build, one setup phase for a brochure site (architecture
+  // only when it has a shop, logins or bookings), and build hours that grow with the pages.
+  const website = type === "website" && !design;
+  const phases = website
+    ? [
+        ["scope", "Outline and scope sign-off", 4] as [string, string, number],
+        ["design", pages ? `Design: ${pages} pages` : "Design: key pages", pages ? Math.max(6, 2 + pages * 2) : 8] as [string, string, number],
+        ...(complex ? [["frame", "Framework and architecture", 6] as [string, string, number]] : []),
+        ["setup", "Tech setup", 4] as [string, string, number],
+      ]
+    : t.phases;
+  const buildHours = website && pages ? Math.max(t.deliverable, pages * 5) : t.deliverable;
+  const builds = design
+    ? // Design only: the screens are designed once, not once per name the client used for them.
+      [{ id: "build-design", label: made.length ? `UI design: ${pages ? `${pages} screens` : made[0].name}` : "UI design", hours: t.deliverable + Math.max(0, (pages ?? 0) - 8) * 1.5 + made.filter(({ d }) => d.key === "features").length * 3, build: true }]
+    : made.map(({ d, name }) => ({
+        id: `build-${d.id}`,
+        label: `${print || type === "branding" ? "Design" : "Build"}: ${name}`,
+        hours: d.key === "features" ? t.feature : buildHours,
+        build: true,
+      }));
   const base: { id: string; label: string; hours: number; build: boolean }[] = [
-    ...t.phases.map(([id, label, h]) => ({ id, label, hours: h, build: false })),
-    ...made.map(({ d, name }) => ({
-      id: `build-${d.id}`,
-      label: `${design ? "UI design" : print ? "Design" : "Build"}: ${name}`,
-      hours: d.key === "features" ? t.feature : t.deliverable,
-      build: true,
-    })),
+    ...phases.map(([id, label, h]) => ({ id, label, hours: h, build: false })),
+    ...builds,
     ...t.after.map(([id, label, h]) => ({ id, label, hours: h, build: false })),
   ];
 

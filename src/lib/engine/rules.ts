@@ -153,6 +153,9 @@ export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate =
 
   const pages = print ? null : firstMatch(sources, PAGES_PATTERN);
   if (pages) items.push(item("confirmed", "scope", `Size: ${pages.quote}`, pages));
+  // Pages named one by one ("Home, About, Services, Gallery, Contact") settle which pages are needed.
+  const pageList = print || pages || type !== "website" ? null : firstMatch(sources, PAGE_LIST_PATTERN);
+  if (pageList) items.push(item("confirmed", "scope", `Pages: ${pageList.quote}`, pageList));
 
   // Every budget the request gives: two different amounts must be asked about, not one picked.
   const seenBudgets = new Set<string>();
