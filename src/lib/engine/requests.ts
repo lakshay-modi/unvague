@@ -1,4 +1,4 @@
-import { PROJECT_TYPE_LABEL } from "./checklists";
+import { PROJECT_TYPE_LABEL, variantOf } from "./checklists";
 import { BUDGET_PATTERN, isBusinessNoun, TYPE_TERMS } from "./lexicon";
 import type { ProjectType, SourceDoc } from "./types";
 import { formatBudget, resolveDeadline } from "./values";
@@ -373,12 +373,14 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
     const kind = g.type ? PROJECT_TYPE_LABEL[g.type] : "Request";
     const excerpt = joinPieces(g.pieces, sources);
     const social = /\b(instagram|facebook|linkedin)\b/i.exec(excerpt)?.[1] ?? (/\bsocial media\b/i.test(excerpt) ? "social media" : undefined);
-    const noun =
+    const made =
       g.type === "content" && social
         ? `${social.charAt(0).toUpperCase() + social.slice(1)} posts`
         : g.deliverable && g.type !== "content"
           ? g.deliverable.charAt(0).toUpperCase() + g.deliverable.slice(1)
           : kind;
+    // Design only ("UI/UX design only, 10 screens, Figma"): "App design for Tiffin Express", not "App for…".
+    const noun = g.type && variantOf(g.type, excerpt) === "design" && !/\bdesign\b/i.test(made) ? `${made.replace(/^Mobile app$/, "App")} design` : made;
     // One client's message: a part that names no business is for the one the other parts name.
     const oneClient = new Set(real.map((x) => x.sender).filter(Boolean)).size <= 1;
     const own = g.business ?? runsBusiness(excerpt);
