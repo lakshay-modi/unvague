@@ -351,3 +351,20 @@ describe("no false flags, repeated asks or false conflicts", async () => {
     expect(a.questions.map((q) => q.text).join("\n")).not.toMatch(/which tool|for example Figma/i);
   });
 });
+
+describe("a WhatsApp chat fills in the client's name", async () => {
+  const { chatSender, stripChatStamps } = await import("./whatsapp");
+  const { clientNameOf, detectStyle, greeting } = await import("./reply");
+  const CHAT = "[12/12/26, 10:02 AM] Simran: Hi! Mujhe apne bakery ke liye website aur Instagram posts chahiye\n[12/12/26, 10:03 AM] Simran: 20k dono ke liye\n[12/12/26, 10:05 AM] You: Sure";
+
+  it("reads the sender before the names come off, and greets them", () => {
+    expect(chatSender(CHAT)).toBe("Simran");
+    expect(chatSender("12/12/26, 10:02 am - Simran Kaur: Hi!\n12/12/26, 10:03 am - Rahul: sure\n12/12/26, 10:04 am - Simran Kaur: 20k")).toBe("Simran");
+    expect(chatSender("[12/12, 9:41 PM] +91 98765 43210: hi")).toBeUndefined();
+    const src = [{ text: stripChatStamps(CHAT), chatFrom: chatSender(CHAT) }];
+    expect(src[0].text).not.toMatch(/Simran/);
+    expect(clientNameOf(src)).toBe("Simran");
+    expect(detectStyle(src)).toBe("whatsapp");
+    expect(greeting({ style: "whatsapp", lang: "hinglish", tone: "friendly", clientName: clientNameOf(src) })).toMatch(/Simran/);
+  });
+});
