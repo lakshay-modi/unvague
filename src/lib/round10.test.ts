@@ -207,3 +207,13 @@ describe("Figma is a tool, not a platform", () => {
     expect(a.questions.some((q) => q.decisionKey === "platform")).toBe(true);
   });
 });
+
+describe("design-only replies say design", () => {
+  it("the template says \"so I design exactly what you need\"", async () => {
+    const { templateReply } = await import("./reply");
+    const base = { style: "whatsapp" as const, lang: "english" as const, confirmed: [], questions: ["Should the designs be for Android, iPhone, or both?"] };
+    expect(templateReply({ ...base, designOnly: true }).text).toContain("so I design exactly what you need");
+    expect(templateReply({ ...base, designOnly: true }).text).not.toMatch(/\bbuild\b/);
+    expect(templateReply(base).text).toContain("so I build exactly what you need");
+  });
+});
