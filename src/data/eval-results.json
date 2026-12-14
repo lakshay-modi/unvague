@@ -1,21 +1,21 @@
 {
-  "generatedAt": "2026-12-08",
+  "generatedAt": "2026-12-14",
   "mode": "rules only (no AI), deterministic",
   "heldout": {
     "requests": 12,
     "hinglishRequests": 4,
     "labels": 46,
     "receiptValidity": {
-      "valid": 37,
-      "total": 37,
+      "valid": 36,
+      "total": 36,
       "pct": 100
     },
-    "decisionAccuracy": 82.6,
+    "decisionAccuracy": 87,
     "byLanguage": {
       "en": {
-        "right": 25,
+        "right": 27,
         "total": 31,
-        "pct": 80.6
+        "pct": 87.1
       },
       "hinglish": {
         "right": 13,
@@ -35,9 +35,9 @@
         "pct": 100
       },
       "style": {
-        "right": 2,
+        "right": 3,
         "total": 6,
-        "pct": 33.3
+        "pct": 50
       },
       "budget": {
         "right": 11,
@@ -45,9 +45,9 @@
         "pct": 100
       },
       "deadline": {
-        "right": 10,
+        "right": 11,
         "total": 12,
-        "pct": 83.3
+        "pct": 91.7
       },
       "content": {
         "right": 1,
@@ -62,9 +62,9 @@
     },
     "projectTypeAccuracy": 91.7,
     "tensionRecall": {
-      "found": 2,
+      "found": 1,
       "total": 2,
-      "pct": 100
+      "pct": 50
     },
     "misses": [
       {
@@ -78,18 +78,6 @@
         "key": "content",
         "expected": "confirmed",
         "got": "missing"
-      },
-      {
-        "id": "ho-04",
-        "key": "style",
-        "expected": "unclear",
-        "got": "missing"
-      },
-      {
-        "id": "ho-06",
-        "key": "deadline",
-        "expected": "missing",
-        "got": "confirmed"
       },
       {
         "id": "ho-07",
@@ -122,8 +110,8 @@
     "hinglishRequests": 8,
     "labels": 106,
     "receiptValidity": {
-      "valid": 114,
-      "total": 114,
+      "valid": 110,
+      "total": 110,
       "pct": 100
     },
     "decisionAccuracy": 97.2,
@@ -178,9 +166,9 @@
     },
     "projectTypeAccuracy": 100,
     "tensionRecall": {
-      "found": 3,
+      "found": 1,
       "total": 3,
-      "pct": 100
+      "pct": 33.3
     },
     "misses": [
       {

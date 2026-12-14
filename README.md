@@ -69,8 +69,8 @@ Rules-only results (no AI), shown live on [/how](https://unvague.vercel.app/how)
 
 | Set | Requests | Receipts that are exact quotes | Decisions labelled correctly |
 | --- | --- | --- | --- |
-| Held-out (never used for tuning) | 12 (4 Hinglish) | 100% | 82.6% |
-| Development | 26 (8 Hinglish) | 100% | 97.2% |
+| Held-out (never used for tuning) | 12 (4 Hinglish) | 36/36 (100%) | 87% |
+| Development | 26 (8 Hinglish) | 110/110 (100%) | 97.2% |
 
 ## Disclosures
 
