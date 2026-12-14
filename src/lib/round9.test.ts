@@ -501,3 +501,35 @@ describe("live-found: \"small\" before one item", async () => {
     expect(buildAnalysis(typed("Need a small website for my shop."), null, {}, undefined, ref).questions.map((q) => q.text).join("\n")).toMatch(/small/);
   });
 });
+
+describe("live-found: café, Figma and gym chat", async () => {
+  const { buildAnalysis } = await import("./engine/analyze");
+  const { buildBrief } = await import("./engine/brief");
+  const { buildPlan, defaultSettings } = await import("./plan");
+  const { askIn } = await import("./phrasing");
+
+  it("\"simple but warm\" is not a conflict", () => {
+    const ai = { projectType: "website" as const, items: [], tensions: [{ quoteA: "simple", quoteB: "warm", why: "Simple suggests minimalism while warm suggests a cozy feel.", question: "Which do you prefer?" }] };
+    expect(buildAnalysis(typed("We want a modern website for our coffee café Brew Lane. Keep it simple but warm. Budget is ₹30,000."), ai as never, {}, undefined, ref).tensions).toEqual([]);
+  });
+
+  it("\"around 14 screens\" is not asked back, the plan row is clean, and the question says \"an app\"", () => {
+    const t = "Hello! I need only the UI/UX design in Figma for my yoga studio app Prana, around 14 screens. No development. Should look clean and modern and user-friendly. Budget 45k, within 4 weeks.";
+    const ai = { projectType: "mobile_app" as const, tensions: [], items: [{ status: "unclear" as const, decisionKey: "scope", title: "Number of screens", quote: "around 14 screens", why: "approximate", question: "How many exact screens are needed?" }] };
+    const a = buildAnalysis(typed(t), ai as never, {}, undefined, ref);
+    const asked = a.questions.map((q) => q.text).join("\n");
+    expect(asked).not.toMatch(/exact screens/);
+    expect(asked).not.toMatch(/a app/);
+    const rows = buildPlan(buildBrief(a, ref), a.questions, a.projectType, defaultSettings(ref), ref, a.variant).rows.map((r) => r.label);
+    expect(rows.filter((l) => /^UI design/.test(l))).toHaveLength(1);
+    expect(rows.join("|")).not.toMatch(/UI design: UI\/UX/);
+  });
+
+  it("a clear Hinglish sentence the AI marked unclear is asked as the checklist asks it", () => {
+    const t = "Hello, mujhe apne gym ke liye website chahiye. membership plans aur class timings dikhane hain. budget 35k, Holi se pehle";
+    const ai = { projectType: "website" as const, tensions: [], items: [{ status: "unclear" as const, decisionKey: "scope", title: "Number of pages", quote: "membership plans aur class timings dikhane", why: "x", question: "How many pages do you need?" }] };
+    const a = buildAnalysis(typed(t), ai as never, {}, undefined, ref);
+    const hi = a.questions.map((q) => askIn(q, "hinglish", a.projectType)).join("\n");
+    expect(hi).not.toMatch(/exact matlab kya hai/);
+  });
+});
