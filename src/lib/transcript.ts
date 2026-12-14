@@ -282,6 +282,31 @@ export function shakySpeech(t: Transcript): boolean {
   return mean < -0.55 || unsure >= 0.3;
 }
 
+/** Whisper's average log-probability over the speech, by time; null when it gave none. */
+export function meanLogprob(t: Transcript): number | null {
+  const scored = t.segments.filter((s) => typeof s.logprob === "number");
+  if (!scored.length) return null;
+  const span = (s: Segment) => Math.max(0.1, s.end - s.start);
+  return scored.reduce((n, s) => n + s.logprob! * span(s), 0) / scored.reduce((n, s) => n + span(s), 0);
+}
+
+/**
+ * On Auto, whether the Hindi reading of a voice note is the right one. Whisper often takes Hinglish
+ * for English and writes rough English words for it; read as Hindi, it is written in Devanagari.
+ * The Hindi reading wins when the Auto one already had Hindi words in it, or when Whisper is
+ * clearly surer of the Hindi words than of the English ones. Real English read as Hindi scores
+ * lower, so it stays English.
+ */
+export function preferHindi(auto: Transcript, hindi: Transcript, saysHindi: boolean): boolean {
+  const letters = hindi.text.match(/\p{L}/gu)?.length ?? 0;
+  const deva = hindi.text.match(/[\u0900-\u097F]/g)?.length ?? 0;
+  if (!letters || deva / letters < 0.5) return false;
+  if (saysHindi) return true;
+  const a = meanLogprob(auto);
+  const h = meanLogprob(hindi);
+  return a !== null && h !== null && h > a + 0.1;
+}
+
 const COMMON_SHORT = /^(?:a|i|o|an|am|as|at|be|by|do|go|he|hi|if|in|is|it|me|my|no|of|ok|on|or|so|to|up|us|we|ya|ye|yo|ka|ki|ke|ko|se|hai|ho|na|ne|ji|bhi|ek|do|par|pe|toh|to|aur|kya|kab|tak|mein|main|hum|aap|yeh|woh|sab|jo|ab|kal|din|rs|k)$/i;
 
 /**

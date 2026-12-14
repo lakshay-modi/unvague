@@ -3,7 +3,7 @@ import { DEMO_LINES } from "@/lib/demo-lines";
 import { DEVANAGARI } from "@/lib/romanize";
 import { isHinglish } from "@/lib/phrasing";
 import { romanise } from "@/lib/server/romanize";
-import { ARABIC_SCRIPT, isAudio, keepHeard, looksGarbled, MAX_AUDIO_BYTES, readSegments, segmentsToText, shakySpeech, unclearSpeech, type Transcript } from "@/lib/transcript";
+import { ARABIC_SCRIPT, isAudio, keepHeard, looksGarbled, MAX_AUDIO_BYTES, preferHindi, readSegments, segmentsToText, shakySpeech, unclearSpeech, type Transcript } from "@/lib/transcript";
 
 export const maxDuration = 60;
 
@@ -111,13 +111,17 @@ export async function POST(req: Request) {
       // are nearly the same, and Unvague's clients write Hindi, so read it again as Hindi.
       if (lang === "auto" && (result.language === "ur" || ARABIC_SCRIPT.test(result.text))) {
         result = await a.run(file, "hi");
-      } else if (lang === "auto" && !DEVANAGARI.test(result.text) && (/^(?:hi|hindi)$/i.test(result.language ?? "") || isHinglish(result.text))) {
+      } else if (lang === "auto" && !DEVANAGARI.test(result.text)) {
         // Hindi heard on Auto comes back in rough Latin spelling ("Website Chai" for "website
-        // chahiye"). Read as Hindi it is exact, and is then put in English letters below.
-        const asHindi = await a.run(file, "hi").catch(() => null);
-        if (asHindi && DEVANAGARI.test(asHindi.text)) {
-          rough = result;
-          result = asHindi;
+        // chahiye"), or is taken for English. Unless Whisper is sure it was English, it is read
+        // again as Hindi, and the surer reading is kept (then put in English letters below).
+        const saysHindi = /^(?:hi|hindi)$/i.test(result.language ?? "") || isHinglish(result.text);
+        if (saysHindi || shakySpeech(result) || looksGarbled(result.text)) {
+          const asHindi = await a.run(file, "hi").catch(() => null);
+          if (asHindi && preferHindi(result, asHindi, saysHindi)) {
+            rough = result;
+            result = asHindi;
+          }
         }
       }
       // Never pass on words nobody said: Whisper fills silence and beeps with invented lines, and
@@ -126,10 +130,10 @@ export async function POST(req: Request) {
       if (!heard || unclearSpeech(heard)) {
         return fail(422, "unclear", "I couldn’t understand that clearly, so nothing was written down. Try again, or choose Hindi if it was in Hindi.");
       }
-      // On Auto, Hindi is shown in English letters, as clients type Hinglish. If the script can't be
-      // changed safely, the Devanagari stays: never a guess.
+      // Hindi is shown in English letters (Hinglish, as clients type it), on Auto and in Hindi mode
+      // alike. If the script can't be changed safely, the Devanagari stays: never a guess.
       let out: Transcript = heard;
-      if (lang === "auto" && DEVANAGARI.test(heard.text)) {
+      if (DEVANAGARI.test(heard.text)) {
         const latin = await romanise(heard.segments.length ? heard.segments.map((x) => x.text) : [heard.text]);
         if (latin) {
           const segs = heard.segments.map((x, i) => ({ ...x, text: latin[i] }));
