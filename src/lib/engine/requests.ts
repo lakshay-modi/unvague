@@ -134,7 +134,7 @@ const NOT_A_BUSINESS =
 
 /** "for my gym" → "gym"; "bakery logo" → "bakery". */
 function businessOf(text: string, noun?: string): string | undefined {
-  const forMy = /\bfor (?:my|our|a|an|the|his|her|their|apni|meri|mera)?\s*(\p{L}[\p{L}'&-]*(?: \p{L}[\p{L}'&-]*)?)/iu.exec(text);
+  const forMy = /\bfor (?:(?:my|our|a|an|the|his|her|their|apni|meri|mera)\s+)?(\p{L}[\p{L}'&-]*(?: \p{L}[\p{L}'&-]*)?)/iu.exec(text);
   if (forMy) {
     const w = forMy[1].toLowerCase().split(" ");
     const stop = /^(?:by|before|within|in|on|at|and|with|budget|asap|the|next|around|about|under|max|rs|inr|days?|weeks?|months?|which|that|where|please|pls|urgently|quickly|soon|jaldi|chahiye|needed|ready|also|too|is|was|will|should|can|i|we|so|due|ke|ki|ka|se|me|mein)$/;
@@ -189,6 +189,10 @@ export function brandOf(text: string): string | undefined {
     new RegExp(`\\b(?:shop|store|studio|salon|caf[eé]|bakery|boutique|clinic|firm|company|business|brand|restaurant|gym|academy|agency|tapri|dukaan|dukan|dhaba|parlour|parlor)\\s*,?\\s+(?:hai\\s+|is\\s+)?(?:called\\s+|named\\s+)?${NAME}`, "u"),
     new RegExp(`\\bfor\\s+(?:my|our|the)\\s+(?:[a-z]+\\s+){1,2}${NAME}`, "u"),
     new RegExp(`\\b(?:called|named)\\s+${NAME}`, "u"),
+    // Hinglish: "mera Pranav Yoga Studio hai", "hamari company Zest Foods hai".
+    new RegExp(`\\b(?:[Mm]era|[Mm]eri|[Mm]ere|[Hh]amara|[Hh]amari|[Hh]amare|[Hh]umara|[Hh]umari|[Aa]pna|[Aa]pni)\\s+(?:(?:company|business|brand|studio|shop|dukaan)\\s+)?${NAME}\\s+(?:hai|h|he)\\b`, "u"),
+    // "Pranav Yoga Studio ke liye website chahiye": two capitalised words at least.
+    new RegExp(`(?:^|[.!?\\n]\\s*|\\s)(\\p{Lu}[\\p{L}'’&.-]*(?:[ \\t]+(?:&[ \\t]+)?\\p{Lu}[\\p{L}'’&.-]*){1,3})\\s+(?:ke|ki|ka)\\s+(?:liye|liya|website|logo|app)\\b`, "u"),
     new RegExp(`\\b(?:from|at|for|behalf of)\\s+${NAME}`, "u"),
     new RegExp(`\\b(?:[Ww]e are|[Ww]e're)\\s+${NAME}`, "u"),
     new RegExp(`\\b(?:run|runs|own|owns|manage|manages)\\s+${NAME}`, "u"),
@@ -315,7 +319,8 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
       const otherKind = !!(t && g?.type && t.type !== g.type);
       // "Also, separately, … a logo": the client says it is another job.
       // "Also 3 Instagram posts a week": another kind of job, added on. Not "also the text for the site".
-      const addedOn = otherKind && /^\s*(?:also|and also|plus|aur|saath (?:hi|mein)|along with that)\b/i.test(p.text) && !/\b(?:site|website|app|logo)\b/i.test(p.text.replace(t!.noun, ""));
+      // Hinglish and plain English say it after the job: "Instagram reels bhi chahiye", "reels too".
+      const addedOn = otherKind && (/^\s*(?:also|and also|plus|aur|saath (?:hi|mein)|along with that)\b/i.test(p.text) || /\b(?:bhi|bhee)\b|\b(?:too|as well)\s*[.!]?\s*$/i.test(p.text)) && !/\b(?:site|website|app|logo)\b/i.test(p.text.replace(t!.noun, ""));
       const apart = otherKind && (SEPARATE.test(p.text) || addedOn);
       const differs =
         !!g && !!t && !(oneEmail && startedHere) && (otherBusiness || apart || (otherKind && !!(budget || deadline) && !!(g.budget || g.deadline)));
@@ -415,7 +420,9 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
     const excerpt = joinPieces(g.pieces, sources);
     const social = /\b(instagram|facebook|linkedin)\b/i.exec(excerpt)?.[1] ?? (/\bsocial media\b/i.test(excerpt) ? "social media" : undefined);
     const made =
-      g.type === "content" && social
+      g.type === "content" && !social && /\breels?\b/i.test(excerpt) && !/\b(?:posts?|blogs?|articles?|copy)\b/i.test(excerpt)
+        ? "Reels"
+        : g.type === "content" && social
         ? `${social.charAt(0).toUpperCase() + social.slice(1)} ${/\breels?\b/i.test(excerpt) && !/\bposts?\b/i.test(excerpt) ? "reels" : /\bstories\b/i.test(excerpt) && !/\bposts?\b/i.test(excerpt) ? "stories" : "posts"}`
         : g.deliverable && g.type !== "content"
           ? g.deliverable.charAt(0).toUpperCase() + g.deliverable.slice(1)
@@ -427,7 +434,9 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
     const own = g.business ?? runsBusiness(excerpt);
     const business = own ?? (oneClient ? real.map((x) => x.business).find(Boolean) : undefined);
     // One client's message: a part that doesn't name the business shares the one the message names.
-    const brand = brandOf(excerpt) ?? (!own && oneClient ? brandOf(sources.map((d) => d.text).join("\n")) : undefined);
+    // "reels for the studio" in a message from Pranav Yoga Studio: the studio is that name.
+    const whole = oneClient ? brandOf(sources.map((d) => d.text).join("\n")) : undefined;
+    const brand = brandOf(excerpt) ?? (whole && (!own || new RegExp(`\\b${own.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(whole)) ? whole : undefined);
     // A chat with no business name is named for who sent it: "Logo for Rahul Shoots".
     const who = /^\s*\[[^\]\n]{4,40}\]\s*(\p{Lu}[\p{L}.'-]*(?: \p{Lu}[\p{L}.'-]*){0,2}):/mu.exec(excerpt)?.[1] ?? parts.map((d) => d.chatFrom).find((n) => !!n && /^\p{Lu}/u.test(n));
     const label = brand ? `${noun} for ${brand}` : who && !oneClient ? `${noun} for ${who}` : business ? `${noun} for the ${business}` : noun;
