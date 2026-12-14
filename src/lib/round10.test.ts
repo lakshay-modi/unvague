@@ -163,3 +163,19 @@ describe("a refreshed draft gets today's title", () => {
     expect(refreshDraft(old as never, ref.getTime()).title).toBe("Menu card for Chai Corner");
   });
 });
+
+describe("the AI email numbers questions as the review does", () => {
+  it("never pulls a later question up beside an earlier one of the same topic", async () => {
+    const { assemble } = await import("./reply");
+    const questions = ["Which pages do you need?", "By what date?", "Will you provide the text?", "Do you already have a domain name and hosting?", "Who will approve the final site?"];
+    const plan = [
+      { topic: "What it includes", blocker: true },
+      { topic: "Timing", blocker: false },
+      { topic: "Content", blocker: false },
+      { topic: "What it includes", blocker: false },
+      { topic: "Other details", blocker: false },
+    ];
+    const text = assemble({ style: "email", lang: "english", tone: "formal", confirmed: [], questions, plan }, { subject: "", goalLine: "", opening: "Thanks.", nextStep: "Next.", questions }).text;
+    questions.forEach((q, i) => expect(text).toContain(`${i + 1}. ${q}`));
+  });
+});
