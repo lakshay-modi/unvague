@@ -1,7 +1,7 @@
 import { clientQuestions } from "./asks";
 import { decisionsFor, variantOf } from "./checklists";
 import { CORRECTION } from "./festivals";
-import { describesBusiness, EXAMPLES_OF, PAGE_LIST_PATTERN, PAGES_PATTERN } from "./lexicon";
+import { describesBusiness, EXAMPLES_OF, PAGE_LIST_PATTERN, PAGE_NAME_PATTERN, PAGES_PATTERN } from "./lexicon";
 import { contactSpans, unmaskText } from "./mask";
 import { findQuote } from "./normalize";
 import { countsOf, pointsOf, questionsOf } from "./points";
@@ -245,6 +245,9 @@ export function buildAnalysis(
     if (a.status === "unclear" && /^(?:around|about|approx(?:imately)?|roughly|lagbhag|~)\s*\d+\s*\p{L}+$/iu.test(receipt.quote.trim())) continue;
     // "small" in "a small logo refresh" sizes that item, not the project.
     if (a.status === "unclear" && /^(?:small|tiny|little|minor|quick)$/i.test(receipt.quote.trim()) && SMALL_ITEM.test((sources.find((d) => d.id === receipt.sourceId)?.text ?? "").slice(receipt.end, receipt.end + 30))) continue;
+    // A page's name ("Contact Us", "Our Team") is a page to design, not a feature to build. A
+    // "Menu" or "Gallery" can be either, so those stay.
+    if (a.decisionKey === "features" && PAGE_NAME_PATTERN.test(receipt.quote.trim()) && /^(?:home|about(?: us)?|contact(?: us)?|(?:our|my) \p{L}+)$/iu.test(receipt.quote.trim())) continue;
     // Selling words ("the best", "world-class") aren't requirements to question.
     if (a.status === "unclear" && MARKETING.test(receipt.quote.trim())) continue;
     // A budget is confirmed only when the quote says an amount: "Hazaru" or "हाई" heard in a voice

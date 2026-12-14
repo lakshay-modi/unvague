@@ -81,7 +81,7 @@ export const FEATURE_TERMS: FeatureTerm[] = [
   // Only words that ask for a feature: "flower shop" or "accounts and audit" are the business, not a feature.
   { pattern: w("login|log in|sign[- ]?up|sign[- ]?in|user accounts?|customer accounts?|member accounts?|लॉगिन|लॉग इन|साइन अप"), title: "User accounts" },
   { pattern: w("e-?commerce|online store|online shop|shop online|sell online|selling online|add to cart|shopping cart|cart|products? listing|product catalogue|catalogue|catalog|ऑनलाइन ऑर्डर|ऑनलाइन दुकान|ऑनलाइन शॉप|ऑनलाइन स्टोर"), title: "Online store" },
-  { pattern: w("contact form|enquiry form|inquiry form|contact us|कॉन्टैक्ट फॉर्म|संपर्क फॉर्म"), title: "Contact form" },
+  { pattern: w("contact form|enquiry form|inquiry form|contact us|send (?:us )?(?:an )?(?:enquiry|inquiry|enquiries|inquiries)|कॉन्टैक्ट फॉर्म|संपर्क फॉर्म"), title: "Contact form" },
   { pattern: w("menu|मेनू|मेन्यू"), title: "Menu" },
   { pattern: w("gallery|portfolio|गैलरी|पोर्टफोलियो"), title: "Gallery or portfolio" },
   { pattern: w("blog|articles"), title: "Blog" },
@@ -131,8 +131,12 @@ export const COLOUR_PATTERN = new RegExp(
   `\\b(?:(?:light|dark|pale|bright|soft|deep|warm)\\s+)?(?:${COLOUR_WORD})(?:\\s*(?:,|and|aur|&|or)\\s*(?:(?:light|dark|pale|bright|soft|deep|warm)\\s+)?(?:${COLOUR_WORD}))*\\s+(?:colou?rs?|colou?r scheme|theme|palette|tones?|shades?|look|vibe)\\b|\\bcolou?rs?\\s*(?::|-|should be|like|in|mein)\\s*(?:${COLOUR_WORD})\\b`,
   "i",
 );
+/** Names a page goes by ("Home", "About Us", "Our Team", "Membership"). */
+const PAGE_NAME = String.raw`(?:home|about(?: us)?|(?:our |my )?(?:services|team|story|work|clients|products|doctors|lawyers|trainers|classes|plans|courses|projects)|contact(?: us)?|gallery|menu|pricing|blog|portfolio|faq|shop|testimonials|careers|membership)`;
 /** Pages named one by one ("Home, About, Services and Contact"): the size is known. */
-export const PAGE_LIST_PATTERN = /\b(?:home|about(?: us)?|services|contact(?: us)?|gallery|menu|pricing|blog|portfolio|team|faq|shop|testimonials)\b(?:\s*(?:,|and|aur|&|\/)\s*(?:pages?\s*)?\b(?:home|about(?: us)?|services|contact(?: us)?|gallery|menu|pricing|blog|portfolio|team|faq|shop|testimonials)\b){2,}/i;
+export const PAGE_LIST_PATTERN = new RegExp(String.raw`\b${PAGE_NAME}\b(?:\s*(?:,|and|aur|&|\/)\s*(?:pages?\s*)?\b${PAGE_NAME}\b){2,}`, "i");
+/** A page name on its own ("Contact Us"): a page, not a feature to build. */
+export const PAGE_NAME_PATTERN = new RegExp(String.raw`^${PAGE_NAME}$`, "i");
 
 /** Hinglish time spans like “10 din me”, “2 hafte mein”. */
 export const HINGLISH_DEADLINE_PATTERN = /\b\d+ (?:din|dino|hafte|haftey|mahine) (?:me|mein|main|tak)\b|\d+ (?:दिन|दिनों|हफ्ते|हफ़्ते|हफ्तों|महीने) (?:में|मे|तक)/i;

@@ -135,7 +135,8 @@ export function pagesIn(brief: Brief): number | null {
   const words: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twelve: 12 };
   const n = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|twelve)[- ]?(?:pages?|screens?|sections?)\b/i.exec(v);
   if (n) return Number(n[1]) || words[n[1].toLowerCase()] || null;
-  const list = v.split(/\s*(?:,|\band\b|\baur\b|&|\/)\s*/i).filter((x) => /\p{L}/u.test(x));
+  // Only the pages named, never a feature written beside them ("Contact Us, contact form").
+  const list = v.split(/\s*(?:,|\band\b|\baur\b|&|\/)\s*/i).filter((x) => /\p{L}/u.test(x) && !/\b(?:form|booking|payments?|login|chat|whatsapp|button|map|integration)\b/i.test(x));
   return list.length >= 2 ? list.length : null;
 }
 

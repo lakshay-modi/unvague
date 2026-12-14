@@ -8,6 +8,7 @@ import {
   COLOUR_PATTERN,
   PAGE_LIST_PATTERN,
   PAGES_PATTERN,
+  PAGE_NAME_PATTERN,
   PLATFORM_PATTERN,
   PRINT_READY_PATTERN,
   PRINT_SIZE_PATTERN,
@@ -147,7 +148,13 @@ export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate =
   const seenFeatures = new Set<string>();
   for (const f of print ? [] : FEATURE_TERMS) {
     // "Advance on UPI", "Payment: UPI name@okaxis" is how the client pays you, not a feature to build.
-    const r = allMatches(sources, f.pattern).find((m) => !(f.title === "Payments" && paysTheFreelancer(sentenceAt(textOf(sources, m), m.start, m.end)))) ?? null;
+    const r =
+      allMatches(sources, f.pattern).find(
+        (m) =>
+          !(f.title === "Payments" && paysTheFreelancer(sentenceAt(textOf(sources, m), m.start, m.end))) &&
+          // "Contact Us" in a list of pages is a page, not a contact form to build.
+          !(PAGE_NAME_PATTERN.test(m.quote.trim()) && /\bpages?\b|,/i.test(sentenceAt(textOf(sources, m), m.start, m.end)) && PAGE_LIST_PATTERN.test(sentenceAt(textOf(sources, m), m.start, m.end))),
+      ) ?? null;
     if (r && !seenFeatures.has(f.title)) {
       seenFeatures.add(f.title);
       items.push(item("confirmed", "features", `Feature: ${f.title}`, r));
