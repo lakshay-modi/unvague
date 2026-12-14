@@ -368,3 +368,35 @@ describe("a WhatsApp chat fills in the client's name", async () => {
     expect(greeting({ style: "whatsapp", lang: "hinglish", tone: "friendly", clientName: clientNameOf(src) })).toMatch(/Simran/);
   });
 });
+
+describe("one total for two jobs is shared, and each detail goes to its job", async () => {
+  const { stripChatStamps } = await import("./whatsapp");
+  const { buildAnalysis } = await import("./engine/analyze");
+  const { buildBrief } = await import("./engine/brief");
+  const CHAT = stripChatStamps(
+    "[12/12/26, 10:02 AM] Simran: Hi! Mujhe apne bakery ke liye website aur Instagram posts chahiye\n[12/12/26, 10:03 AM] Simran: 20k dono ke liye\n[12/12/26, 10:03 AM] Simran: Website pe couples combo cake ka section hona chahiye\n[12/12/26, 10:04 AM] Simran: Valentine's se pehle ho jaye toh best",
+  );
+
+  it("the couples combo is on the website, and both parts share the budget and date", () => {
+    const parts = splitRequests(typed(CHAT), ref);
+    expect(parts.map((p) => p.label)).toEqual(["Website for the bakery", "Instagram posts for the bakery"]);
+    expect(parts[0].sources[0].text).toMatch(/couples combo/);
+    expect(parts[1].sources[0].text).not.toMatch(/couples combo/);
+    for (const p of parts) {
+      expect(p.sharedKeys).toEqual(["budget", "deadline"]);
+      expect(p.deadline).toBe("13 Feb 2027");
+    }
+  });
+
+  it("the brief says the budget is a shared total, not the website's own", () => {
+    const part = splitRequests(typed(CHAT), ref)[0];
+    const a = buildAnalysis(part.sources, null, {}, undefined, ref);
+    const budget = buildBrief(a, ref).fields.find((f) => f.key === "budget")!;
+    expect(budget.value).toBe("₹20,000 total, shared with the other work (not this job's own budget)");
+  });
+
+  it("a budget for one job alone is not marked shared", () => {
+    const a = buildAnalysis(typed("Need a website for my bakery, budget 20k."), null, {}, undefined, ref);
+    expect(buildBrief(a, ref).fields.find((f) => f.key === "budget")!.value).toBe("₹20,000");
+  });
+});
