@@ -182,3 +182,33 @@ describe("voice notes: misheard words are flagged, never turned into amounts", a
     expect(route).toMatch(/romanise\(/);
   });
 });
+
+describe("menu cards and other print jobs are print design", async () => {
+  const { buildAnalysis } = await import("./engine/analyze");
+  const { buildBrief } = await import("./engine/brief");
+  const { buildPlan, defaultSettings } = await import("./plan");
+  const CHAI = "Hi, I run Chai Corner near the station. Need a menu card designed, A4 size, two-sided, print ready. About 30 items with prices. Budget 3000, needed by next Friday.";
+
+  it("is titled for the piece and the business", () => {
+    expect(titleOf(typed(CHAI))).toBe("Menu card for Chai Corner");
+    expect(titleOf(typed("Need 500 flyers for my gym's new year offer, A5, double-sided."))).toMatch(/^Flyers? for the gym/);
+  });
+
+  it("keeps the stated size and asks nothing about a logo or file formats", () => {
+    const a = buildAnalysis(typed(CHAI), null, {}, undefined, ref);
+    expect(a.variant).toBe("print");
+    const brief = JSON.stringify(buildBrief(a, ref));
+    expect(brief).toMatch(/A4 size, two-sided/);
+    const asked = a.questions.map((q) => q.text).join("\n");
+    expect(asked).not.toMatch(/logo show|file formats|SVG|size should it be/i);
+    expect(a.items.some((i) => i.title === "Feature: Menu")).toBe(false);
+    const plan = buildPlan(buildBrief(a, ref), a.questions, a.projectType, defaultSettings(ref), ref, a.variant);
+    expect(plan.rows.map((r) => r.label).join(" | ")).toMatch(/Print-ready files/);
+    expect(plan.rows.map((r) => r.label).join(" | ")).not.toMatch(/Moodboard|Build:/);
+  });
+
+  it("a brochure website stays a website, and a logo with a menu card stays branding", () => {
+    expect(buildAnalysis(typed("Need a brochure website for my clinic, 4 pages."), null, {}, undefined, ref).projectType).toBe("website");
+    expect(buildAnalysis(typed("Need a logo and a menu card for my cafe."), null, {}, undefined, ref).variant).toBeUndefined();
+  });
+});
