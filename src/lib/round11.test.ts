@@ -209,3 +209,13 @@ describe("one count for Go deeper", () => {
     expect(ui).toMatch(/Full brief: \{deep\.checks\.length\} extra checks/);
   });
 });
+
+describe("the gym example: one premium card, and a budget heads-up", () => {
+  it("drops a look quote inside a longer one, and flags premium + payments on ₹40,000", async () => {
+    const text = "Need a website for my gym Iron Temple. Make it look premium like Gold's Gym, with online payments and class booking. Budget 40000.";
+    const a = buildAnalysis(typed(text), { items: [{ status: "unclear", decisionKey: "style", title: "Look", quote: "premium", why: "vague", question: "What do you mean by premium?" }, { status: "confirmed", decisionKey: "style", title: "Look", quote: "look premium like Gold's Gym", why: "", question: "" }] } as never, {}, undefined, ref);
+    expect(a.items.filter((i) => i.decisionKey === "style" && /premium/i.test(i.receipt?.quote ?? ""))).toHaveLength(1);
+    expect(a.budgetNote).toMatch(/^Heads-up: a premium look.*online payments.*₹40,000/);
+    expect(buildAnalysis(typed("Need a simple website for my bakery, 5 pages, budget 20000."), null, {}, undefined, ref).budgetNote).toBeUndefined();
+  });
+});
