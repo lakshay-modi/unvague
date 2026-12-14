@@ -189,3 +189,12 @@ describe("design-only jobs", () => {
     expect(titleOf(typed("Need website UI design only in Figma for my bakery, 6 pages, no development."))).toMatch(/^Website design for/);
   });
 });
+
+describe("the email recap lists what they need once", () => {
+  it("joins several deliverables into one line and drops a name inside another", async () => {
+    const { recapLines } = await import("./reply");
+    const lines = recapLines(["Deliverable: App", "Deliverable: UI/UX design", "Deliverable: App design", "Budget: ₹40,000"]);
+    expect(lines.filter((l) => l.startsWith("- What you need"))).toEqual(["- What you need: UI/UX design and app design"]);
+    expect(lines).toContain("- Budget: ₹40,000");
+  });
+});
