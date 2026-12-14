@@ -70,3 +70,34 @@ describe("pages", () => {
     }
   });
 });
+
+describe("split and upload titles", () => {
+  const labels = (docs: SourceDoc[]) => splitRequests(docs, ref).map((p) => p.label);
+  const one = (text: string) => [{ id: "typed", name: "t", kind: "text", text }] as SourceDoc[];
+
+  it("names both parts for the business, in English and Hinglish", () => {
+    expect(labels(one("Namaste, mera Pranav Yoga Studio hai. Website chahiye, earthy colours mein. Saath mein Instagram reels bhi banwani hain, 10 reels a month. Total budget 40000."))).toEqual(["Website for Pranav Yoga Studio", "Instagram reels for Pranav Yoga Studio"]);
+    expect(labels(one("Hi! I run Pranav Yoga Studio in Pune. Need a website with class timetable, earthy colours. Budget 35k. Also want Instagram reels for the studio, energetic and bright look, 12k a month."))).toEqual(["Website for Pranav Yoga Studio", "Instagram reels for Pranav Yoga Studio"]);
+  });
+
+  it("never reads \"for about\" as a business", () => {
+    expect(labels(one("Hi, need a website for about 2 weeks of work, simple one. Budget 15000."))).toEqual(["Website"]);
+    expect(labels([
+      { id: "f1", name: "a.txt", kind: "txt", text: "Website needed for about 3 pages, for BrightPath Coaching. Budget 40000." },
+      { id: "f2", name: "b.txt", kind: "txt", text: "Need a website for Rahul Photography for about a month launch. Budget 20000." },
+    ] as SourceDoc[])).toEqual(["Website for BrightPath Coaching", "Website for Rahul Photography"]);
+  });
+
+  it("keeps each look note in its own part, earthy colours with the website", () => {
+    const parts = splitRequests(one("Mera Pranav Yoga Studio hai. Website chahiye. Instagram reels bhi chahiye, 10 a month. Website ke colours earthy hone chahiye. Budget 40000."), ref);
+    expect(parts.map((p) => p.label)).toEqual(["Website for Pranav Yoga Studio", "Instagram reels for Pranav Yoga Studio"]);
+    expect(parts[0].sources.map((s) => s.text).join(" ")).toMatch(/earthy/);
+    expect(parts[1].sources.map((s) => s.text).join(" ")).not.toMatch(/earthy/);
+    const files = splitRequests([
+      { id: "f1", name: "a.txt", kind: "txt", text: "BrightPath Coaching\nWe need a website for our coaching centre. Clean blue look. Budget 50,000." },
+      { id: "f2", name: "b.txt", kind: "txt", text: "Hi this is Rahul from Rahul Photography. I need a portfolio website, dark and moody look, budget 25k." },
+    ] as SourceDoc[], ref);
+    expect(files[0].sources.map((s) => s.text).join(" ")).not.toMatch(/moody/);
+    expect(files[1].sources.map((s) => s.text).join(" ")).not.toMatch(/blue/);
+  });
+});
