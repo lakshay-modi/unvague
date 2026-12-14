@@ -20,6 +20,8 @@ const requestSchema = z.object({
   clientBusiness: z.string().max(100).default(""),
   /** The client's own words behind the brief: checked against, never put in the prompt. */
   said: z.array(z.string().max(300)).max(40).default([]),
+  /** Design work only: the reply says "design", never "build" or "develop". */
+  designOnly: z.boolean().default(false),
   /** "Write it again": the how-many-th version, and the previous one's words to move away from. */
   variant: z.number().int().min(0).max(50).default(0),
   avoid: z.string().max(3000).default(""),
@@ -65,7 +67,7 @@ function prompt(r: z.infer<typeof requestSchema>): string {
     return `${i + 1}. ${q}${p?.blocker ? "  [blocks the start]" : ""}${p?.fallback ? `  [default: ${p.fallback}]` : ""}`;
   });
   return [
-    `style: ${r.style}\ntone: ${r.tone}\nlang: ${r.lang}`,
+    `style: ${r.style}\ntone: ${r.tone}\nlang: ${r.lang}${r.designOnly ? "\nwork: design only (say design, never build, develop or code)" : ""}`,
     `<goal>\n${r.goal || "(see confirmed points)"}${r.clientBusiness ? `\nbusiness: ${r.clientBusiness}` : ""}\n</goal>`,
     `<confirmed>\n${r.confirmed.join("\n") || "(none yet)"}\n</confirmed>`,
     `<questions>\n${qs.join("\n")}\n</questions>`,
@@ -116,7 +118,7 @@ export async function POST(req: Request) {
   if (rateLimited("reply", clientIp(req), 8)) return fail(429, "rate_limited", "Too many drafts in a minute, so this is the template.");
 
   const d = parsed.data;
-  const input: ReplyInput = { style: d.style, lang: d.lang, tone: d.tone, confirmed: d.confirmed, questions: d.questions, plan: d.plan, clientAsks: d.clientAsks, goal: d.goal, clientBusiness: d.clientBusiness, said: d.said };
+  const input: ReplyInput = { style: d.style, lang: d.lang, tone: d.tone, confirmed: d.confirmed, questions: d.questions, plan: d.plan, clientAsks: d.clientAsks, goal: d.goal, clientBusiness: d.clientBusiness, said: d.said, designOnly: d.designOnly };
   const flat = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   const kinds: string[] = [];
   // Every reason a draft was turned down, in full: sent back to this browser only (it is the

@@ -40,6 +40,8 @@ export interface ReplyInput {
    * what the client wrote even where the brief words it differently ("By Sun, 14 Feb 2027").
    */
   said?: string[];
+  /** Design work only (screens in Figma, a menu card, a logo): "so I design", never "build". */
+  designOnly?: boolean;
 }
 
 /** What the AI is allowed to write. */
@@ -435,7 +437,8 @@ const EMAIL: Record<ReplyLang, { greet: (name?: string) => string; opening: stri
 
 /** The clean version used when the AI is off, busy, or its draft fails the check. */
 export function templateReply(input: ReplyInput): Reply {
-  const t = TEMPLATE[input.lang];
+  // Design-only work is designed, not built: "so I design exactly what you need".
+  const t = input.designOnly ? { ...TEMPLATE[input.lang], opening: TEMPLATE[input.lang].opening.replace("so I build", "so I design").replace("wahi banaun", "wahi design karun") } : TEMPLATE[input.lang];
   if (input.style === "email") {
     const e = EMAIL[input.lang];
     return assemble(input, { subject: e.subject, opening: e.opening, nextStep: e.nextStep, questions: input.questions });
