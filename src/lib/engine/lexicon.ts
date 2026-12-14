@@ -121,7 +121,7 @@ export const DELIVERABLE_TERMS: Record<ProjectType, RegExp> = {
   other: /$^/,
 };
 
-export const BUDGET_PATTERN = /(?:₹|rs\.?|inr|\$|usd)\s?\d[\d,.]*\s?(?:k|lakh|lakhs|thousand)?|\b\d[\d,.]*\s?(?:k|lakh|lakhs|thousand|rupees|rs)\b|\bbudget(?: is| hai| of| around|:)?\s*\d[\d,.]{2,}(?:\s?(?:k|lakhs?|thousand)\b)?|\d[\d,.]*\s?(?:रुपये|रुपए|रूपये|हज़ार|हजार)|बजट(?: है| का| लगभग)?\s*\d[\d,.]{2,}/i;
+export const BUDGET_PATTERN = /\b(?:ek|do|teen|char|chaar|paanch|panch|chhe|saat|aath|nau|das|bees|tees|pachaas|pachas)\s+(?:hazaar|hazar|hajar|lakh)\b|\b\d[\d,.]*\s?(?:rupaye|rupaiye|rupay|rupees?|hazaar|hazar|hajar)\b|(?:₹|rs\.?|inr|\$|usd)\s?\d[\d,.]*\s?(?:k|lakh|lakhs|thousand)?|\b\d[\d,.]*\s?(?:k|lakh|lakhs|thousand|rupees|rs)\b|\bbudget(?: is| hai| of| around|:)?\s*\d[\d,.]{2,}(?:\s?(?:k|lakhs?|thousand)\b)?|\d[\d,.]*\s?(?:रुपये|रुपए|रूपये|हज़ार|हजार)|बजट(?: है| का| लगभग)?\s*\d[\d,.]{2,}/i;
 export const PAGES_PATTERN = /\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)[- ]?(?:pages?|screens?|sections?|(?:blog )?articles|blog posts|(?:instagram |facebook |linkedin |social media )?(?:posts|reels)(?: (?:a|per|every) (?:week|day|month))?)\b|\d+\s?(?:पेज|पन्ने)/i;
 export const CONTENT_OWNER_PATTERN = /\b(?:we(?:'ll| will)? (?:provide|send|share|give)|i(?:'ll| will)? (?:provide|send|share|give)|you (?:write|arrange|provide) (?:the )?(?:content|text|photos|images))[^.!?\n]{0,40}|\b(?:content|photos?|text|images?)(?: sab)? hum (?:denge|bhejenge|de denge)|(?:कंटेंट|फोटो|फ़ोटो|टेक्स्ट)(?: सब)? (?:हम|मैं) (?:देंगे|भेजेंगे|दे देंगे|दूंगा|भेज दूंगा)/i;
 export const STYLE_REF_PATTERN = /\b(?:like|similar to|inspired by|reference:?)\s+(?:https?:\/\/[^\s)]+[^\s).,]|[\w.-]+\.(?:com|in|io|app|co)\b|[A-Z][\w]+(?: [A-Z][\w]+){0,3}(?:'s)?(?: (?:website|site|app))?)|\bjaisi [\w ]{2,20} ki hai/;
@@ -139,7 +139,7 @@ export const PAGE_LIST_PATTERN = new RegExp(String.raw`\b${PAGE_NAME}\b(?:\s*(?:
 export const PAGE_NAME_PATTERN = new RegExp(String.raw`^${PAGE_NAME}$`, "i");
 
 /** Hinglish time spans like “10 din me”, “2 hafte mein”. */
-export const HINGLISH_DEADLINE_PATTERN = /\b\d+ (?:din|dino|hafte|haftey|mahine) (?:me|mein|main|tak)\b|\d+ (?:दिन|दिनों|हफ्ते|हफ़्ते|हफ्तों|महीने) (?:में|मे|तक)/i;
+export const HINGLISH_DEADLINE_PATTERN = /\b(?:\d+|ek|do|teen|char|chaar|paanch|panch|chhe|saat|aath|nau|das|pandrah|bees) (?:din|dino|dinon|hafte|haftey|hafta|mahine|mahina) (?:me|mein|main|tak|ke andar)\b|\b(?:\d{1,2}(?:th|st|nd|rd)?|pehli|doosri|dusri|teesri|paanchvi|panchvi|dasvi|dasvin|daswi|daswin|pandrahvi|pandrahvin|beesvi|beesvin|teesvi|teesvin)(?: tarikh| tareekh| date)? (?:tak|se pehle)\b|\d+ (?:दिन|दिनों|हफ्ते|हफ़्ते|हफ्तों|महीने) (?:में|मे|तक)/i;
 export const PLATFORM_PATTERN = /\b(android|ios|iphone|both platforms|play store|app store|godaddy|hostinger|our domain|have a domain|already have hosting)\b|एंड्रॉइड|आईफोन|प्ले स्टोर/i;
 
 /** Pairs of phrases that pull in different directions. */

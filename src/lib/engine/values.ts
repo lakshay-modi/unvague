@@ -126,7 +126,9 @@ function currencyOf(text: string): { sym: string; locale: string } {
 }
 
 /** "Budget 15000 hai" → "₹15,000"; "15-20k" → "₹15,000–₹20,000"; "around 2 lakh" → "About ₹2,00,000". Null without a number. */
-export function formatBudget(text: string): string | null {
+export function formatBudget(raw: string): string | null {
+  // "paanch hazaar" is 5 hazaar: number words before a scale word become digits.
+  const text = raw.replace(new RegExp(`(?<![\\p{L}])(${Object.keys(NUM).filter((k) => k.length > 2).join("|")})\\s+(?=(?:hazaar|hazar|hajar|thousand|lakhs?|हज़ार|हजार|लाख)(?![\\p{L}]))`, "giu"), (_, w: string) => `${NUM[w.toLowerCase()] ?? w} `);
   const found = [...text.matchAll(AMOUNT)].map((m) => ({ n: Number(m[1].replace(/,/g, "")), unit: m[2] ?? "", at: m.index ?? 0, len: m[0].length }));
   if (!found.length || !found.every((f) => Number.isFinite(f.n))) return null;
   const { sym, locale } = currencyOf(text);

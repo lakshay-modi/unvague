@@ -267,6 +267,8 @@ export function buildAnalysis(
     if (a.status === "unclear" && MARKETING.test(receipt.quote.trim())) continue;
     // A budget is confirmed only when the quote says an amount: "Hazaru" or "हाई" heard in a voice
     // note is not "a budget of one thousand" or "budget is high". It becomes a question instead.
+    // "das din", "do hafte", "daswin tak" say when, never how much: not a budget.
+    if (a.decisionKey === "budget" && /(?<![\p{L}])(?:din|dino|dinon|hafte|haftey|hafta|mahine|mahina|days?|weeks?|months?|tarikh|tareekh|daswin|dasvi|dasvin|tak)(?![\p{L}])/iu.test(receipt.quote) && !/(?:₹|rs\.?|rupaye|rupees?|hazaar|hazar|budget|\d\s?k\b|lakh)/i.test(receipt.quote)) continue;
     if (a.decisionKey === "budget" && a.status === "confirmed" && !namesAmount(receipt.quote)) {
       if (items.some((i) => i.decisionKey === "budget" && overlaps(i.receipt, receipt))) continue;
       items.push({ id: newId("a"), status: "unclear", decisionKey: "budget", title: "Budget not clear", why: "The words don’t give an amount.", question: `You said “${receipt.quote}”. What is the budget in rupees?`, receipt, origin: "ai" });
