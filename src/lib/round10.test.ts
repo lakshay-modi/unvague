@@ -284,3 +284,16 @@ describe("Hinglish AI replies: whole sentences, natural headings", () => {
     expect(topics).not.toContain("Look aur feel");
   });
 });
+
+describe("AI email headings match their questions", () => {
+  it("the domain question has its own heading, budget alone is \"Budget\", no repeated set-up offer", async () => {
+    const { replyPlan } = await import("./reply");
+    const a = buildAnalysis(typed(CA_EMAIL.replace("Our budget is Rs 50,000 and we", "We")), null, {}, undefined, ref);
+    const plan = replyPlan(a.questions, "website", "english");
+    const at = (k: string) => plan[a.questions.findIndex((q) => q.decisionKey === k)];
+    expect(at("platform").topic).toBe("Domain and hosting");
+    expect(at("platform").fallback).toBeUndefined();
+    expect(at("budget").topic).toBe("Budget");
+    expect(plan.map((p) => p.topic)).not.toContain("Timing and budget");
+  });
+});
