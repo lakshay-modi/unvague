@@ -101,3 +101,16 @@ describe("split and upload titles", () => {
     expect(files[1].sources.map((s) => s.text).join(" ")).not.toMatch(/blue/);
   });
 });
+
+describe("each part keeps its own look", () => {
+  it("earthy colours stay with the website, bright look with the reels, and the website part is not the whole message", async () => {
+    const { askIn } = await import("./phrasing");
+    const text = "Namaste, mera Shanti Flow Yoga Studio hai Nashik mein. Website chahiye, earthy colours mein, class timetable ke saath. Saath mein Instagram reels bhi banwani hain, 8 reels a month, bright look. Total budget 45000.";
+    const [site, reels] = splitRequests([{ id: "typed", name: "t", kind: "text", text }] as SourceDoc[], ref);
+    const s = site.sources.map((x) => x.text).join(" ");
+    expect(s).toMatch(/earthy/);
+    expect(s).not.toMatch(/reels|bright/);
+    expect(reels.sources.map((x) => x.text).join(" ")).not.toMatch(/earthy/);
+    expect(askIn({ id: "x", kind: "ai", decisionKey: "deliverable", text: "?", quotes: ["Website chahiye"] } as never, "hinglish", "website")).not.toMatch(/Aapne/);
+  });
+});
