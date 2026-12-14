@@ -212,3 +212,36 @@ describe("menu cards and other print jobs are print design", async () => {
     expect(buildAnalysis(typed("Need a logo and a menu card for my cafe."), null, {}, undefined, ref).variant).toBeUndefined();
   });
 });
+
+describe("saved drafts are worked out again with today's rules and date", async () => {
+  const { buildAnalysis } = await import("./engine/analyze");
+  const { buildBrief } = await import("./engine/brief");
+  const { ENGINE_VERSION } = await import("./drafts");
+  const { isStale, refreshDraft, refreshableHere } = await import("./refresh-draft");
+  const saved = new Date(2026, 10, 1).getTime();
+  const text = "Need a logo for my bakery within 10 days. Budget 8000.";
+  const draftFrom = (engine?: string) => {
+    const analysis = buildAnalysis(typed(text), null, {}, undefined, new Date(saved));
+    return { id: "d1", title: "Logo for the bakery", createdAt: saved, updatedAt: saved, sources: typed(text), analysis, brief: buildBrief(analysis, new Date(saved)), questions: analysis.questions, ...(engine ? { engine, readAt: saved } : {}) };
+  };
+
+  it("an old version or an earlier day is out of date; today's is not", () => {
+    expect(isStale(draftFrom())).toBe(true);
+    expect(isStale(draftFrom(ENGINE_VERSION), saved + 60_000)).toBe(false);
+    expect(isStale(draftFrom(ENGINE_VERSION), saved + 3 * 86_400_000)).toBe(true);
+    expect(refreshableHere(draftFrom())).toBe(true);
+  });
+
+  it("\"within 10 days\" counts from today, and the user's own brief value stays", () => {
+    const old = draftFrom();
+    expect(old.analysis.items.find((i) => i.decisionKey === "deadline")?.title).toMatch(/11 Nov 2026/);
+    old.brief.fields = old.brief.fields.map((f) => (f.key === "budget" ? { ...f, status: "user" as const, value: "₹9,000" } : f));
+    const now = new Date(2026, 11, 14, 10).getTime();
+    const fresh = refreshDraft(old, now);
+    expect(fresh.analysis.items.find((i) => i.decisionKey === "deadline")?.title).toMatch(/24 Dec 2026/);
+    expect(fresh.brief.fields.find((f) => f.key === "budget")?.value).toBe("₹9,000");
+    expect(fresh.engine).toBe(ENGINE_VERSION);
+    expect(fresh.readAt).toBe(now);
+    expect(fresh.id).toBe("d1");
+  });
+});
