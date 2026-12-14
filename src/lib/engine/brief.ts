@@ -154,8 +154,15 @@ export function buildBrief(analysis: Analysis, ref: Date = new Date()): Brief {
   // thing said twice.
   const designed = analysis.variant === "design" && lineItems.some((i) => i.decisionKey === "deliverable" && /\bdesign\b/i.test(pointText(i)));
   const bare = (i: Item) => i.decisionKey === "deliverable" && /^(?:an?\s+|the\s+)?(?:mobile\s+|android\s+|ios\s+)?(?:app|application|website|site)$/i.test(pointText(i).trim());
+  // One thing said two ways ("complete redesign of our firm's website" and "new website") is one
+  // deliverable: one build phase in the plan, one line in the recap. The plainest wording stays.
+  const KIND = /\b(web ?sites?|sites?|landing pages?|mobile apps?|apps?|application|logos?|brochures?|menu cards?|flyers?|posters?)\b/i;
+  const kindOf = (i: Item) => (i.decisionKey === "deliverable" ? KIND.exec(pointText(i))?.[1].toLowerCase().replace(/^web ?sites?$|^sites?$/, "website").replace(/^(?:mobile )?apps?$|^application$/, "app").replace(/s$/, "") : undefined);
+  const sameAs = (i: Item, j: Item) => !!kindOf(i) && kindOf(i) === kindOf(j);
+  const plainest = (i: Item) => !lineItems.some((j) => j !== i && sameAs(i, j) && (pointText(j).length < pointText(i).length || (pointText(j).length === pointText(i).length && lineItems.indexOf(j) < lineItems.indexOf(i))));
   const deliverables: BriefDeliverable[] = lineItems
     .filter((i) => !(designed && bare(i)))
+    .filter(plainest)
     .filter((i, k, arr) => keep.includes(pointText(i)) && arr.findIndex((j) => pointText(j) === pointText(i)) === k)
     .map((i) => {
       const summary = summaryOf(i);
