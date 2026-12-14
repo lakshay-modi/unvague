@@ -205,7 +205,7 @@ export function namesAmount(quote: string): boolean {
 const ONLY_JOINERS = /^[\s,.;:/&+-]*(?:(?:and|or|but|yet|also|aur|ya|lekin|par|with|the|a|an|n)[\s,.;:/&+-]*)+$/i;
 
 /** Taste words: two of them describe one look ("modern" and "simple", "simple but premium"), never a clash. */
-const TASTE = /^(?:warm|cozy|cosy|inviting|friendly|vibrant|colou?rful|fun|playful|calm|soft|earthy|rustic|cheerful|bright|simple|simpler|basic|clean|minimal|minimalist|modern|premium|elegant|sleek|classy|luxury|luxurious|fresh|bold|professional|stylish|trendy|cool|beautiful|attractive|nice|good|user[- ]friendly|easy|use|to|high[- ]end|look(?:ing)?|feel|design|sa|si|lagna|chahiye|and|but|yet|aur|par|lekin|very|keep|it|a|an|the|nice|and|should|be|look|website|site|app)$/i;
+const TASTE = /^(?:warm|cozy|cosy|inviting|friendly|vibrant|colou?rful|fun|playful|calm|natural|soothing|peaceful|serene|soft|earthy|rustic|cheerful|bright|simple|simpler|basic|clean|minimal|minimalist|modern|premium|elegant|sleek|classy|luxury|luxurious|fresh|bold|professional|stylish|trendy|cool|beautiful|attractive|nice|good|user[- ]friendly|easy|use|to|high[- ]end|look(?:ing)?|feel|design|sa|si|lagna|chahiye|and|but|yet|aur|par|lekin|very|keep|it|a|an|the|nice|and|should|be|look|website|site|app)$/i;
 const tasteOnly = (q: string) => {
   const words = q.toLowerCase().split(/[\s,.!?;:/&-]+/).filter(Boolean);
   return words.length > 0 && words.every((w) => TASTE.test(w)) && words.some((w) => !/^(?:and|but|yet|aur|par|lekin|very|keep|it|a|an|the|should|be|look|website|site|app|to|use|sa|si|lagna|chahiye|feel|design|looking)$/.test(w));

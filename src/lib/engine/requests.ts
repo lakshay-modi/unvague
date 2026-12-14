@@ -376,6 +376,26 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
     }
   }
 
+  // One client's look ("look calm aur natural hona chahiye") fits every part of the message: a part
+  // that says nothing about its look gets that note too.
+  const LOOK = /[^,.;!?\n]*\b(?:look|feel|vibe|theme|aesthetic)\b[^,.;!?\n]*/i;
+  if (real.length > 1 && new Set(real.map((x) => x.sender).filter(Boolean)).size <= 1) {
+    const notes = real.map((g) =>
+      g.pieces.flatMap((p) => {
+        const m = LOOK.exec(p.text);
+        if (!m || !m[0].trim()) return [];
+        const lead = m[0].length - m[0].trimStart().length;
+        const start = p.start + m.index + lead;
+        return [{ sourceId: p.sourceId, start, end: start + m[0].trim().length, text: m[0].trim() } as Piece];
+      }),
+    );
+    real.forEach((g, k) => {
+      if (notes[k].length) return;
+      for (const n of notes.flat()) if (!g.pieces.some((p) => p.sourceId === n.sourceId && p.start <= n.start && p.end >= n.end)) g.pieces.push(n);
+      g.pieces.sort((a, b) => (a.sourceId === b.sourceId ? a.start - b.start : sources.findIndex((d) => d.id === a.sourceId) - sources.findIndex((d) => d.id === b.sourceId)));
+    });
+  }
+
   return real.map((g, k) => {
     const parts = sources
       .map((doc) => {
@@ -393,7 +413,7 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
     const social = /\b(instagram|facebook|linkedin)\b/i.exec(excerpt)?.[1] ?? (/\bsocial media\b/i.test(excerpt) ? "social media" : undefined);
     const made =
       g.type === "content" && social
-        ? `${social.charAt(0).toUpperCase() + social.slice(1)} posts`
+        ? `${social.charAt(0).toUpperCase() + social.slice(1)} ${/\breels?\b/i.test(excerpt) && !/\bposts?\b/i.test(excerpt) ? "reels" : /\bstories\b/i.test(excerpt) && !/\bposts?\b/i.test(excerpt) ? "stories" : "posts"}`
         : g.deliverable && g.type !== "content"
           ? g.deliverable.charAt(0).toUpperCase() + g.deliverable.slice(1)
           : kind;

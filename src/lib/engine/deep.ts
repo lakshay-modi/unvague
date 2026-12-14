@@ -50,7 +50,7 @@ export interface DeepDef {
   ask: (ctx: Ctx) => string;
 }
 
-type Business = "gym" | "food" | "salon" | "clinic" | "school" | "shop" | "hotel" | "property";
+type Business = "yoga" | "gym" | "food" | "salon" | "clinic" | "school" | "shop" | "hotel" | "property";
 
 interface Ctx {
   type: ProjectType;
@@ -62,7 +62,9 @@ interface Ctx {
 const THING: Record<ProjectType, string> = { website: "site", mobile_app: "app", branding: "logo", content: "content", other: "work" };
 
 const BUSINESS: [Business, RegExp][] = [
-  ["gym", /\b(?:gym|fitness|crossfit|yoga studio|zumba|workout)\b/i],
+  // A yoga studio is never called a gym.
+  ["yoga", /\b(?:yoga|pilates|meditation)\b/i],
+  ["gym", /\b(?:gym|fitness|crossfit|zumba|workout)\b/i],
   ["food", /\b(?:restaurant|cafe|café|bakery|cloud kitchen|dhaba|food|catering|sweets? shop|juice bar|pizza|biryani)\b/i],
   ["salon", /\b(?:salon|spa|parlou?r|barber|nail studio|makeup artist)\b/i],
   ["clinic", /\b(?:clinic|dentist|dental|doctor|hospital|physio\w*|diagnostic|lab)\b/i],
@@ -77,6 +79,7 @@ const GOAL_CHOICES: Record<string, string> = {
   delivery: "order food, reorder their favourites, or track an order",
   food: "order online, book a table, see the menu or visit",
   gym: "join, book a trial or class, or visit",
+  yoga: "join a class, book a trial, or see the timetable",
   salon: "book an appointment, see prices, or call you",
   clinic: "book an appointment, call you, or find the clinic",
   school: "enquire, enrol, or book a demo class",
@@ -152,7 +155,7 @@ export const DEEP_CHECKS: DeepDef[] = [
     find: new RegExp(FEATURES.map(([, re]) => re.source).join("|"), "i"),
     ask: ({ text, thing, business }) => {
       // A gym's payments are asked about with its membership plans, so they're asked once.
-      const open = FEATURES.filter(([name, re]) => !re.test(text) && !(business === "gym" && name === "online payments")).map(([name]) => name);
+      const open = FEATURES.filter(([name, re]) => !re.test(text) && !((business === "gym" || business === "yoga") && name === "online payments")).map(([name]) => name);
       return `Which of these should the ${thing} have: ${open.join(", ")}?`;
     },
   },
@@ -235,7 +238,7 @@ export const DEEP_CHECKS: DeepDef[] = [
     hint: "class or batch timings to show",
     rank: 2,
     types: WEB,
-    business: ["gym"],
+    business: ["gym", "yoga"],
     find: /\b(?:timings?|schedule|batch(?:es)?|classes? at|opening hours|morning (?:and|&) evening (?:batches|classes|slots))\b/i,
     ask: ({ thing }) => `Should the ${thing} show class timings, and who will keep them up to date?`,
   },
@@ -245,7 +248,7 @@ export const DEEP_CHECKS: DeepDef[] = [
     hint: "membership plans, prices and whether members pay online",
     rank: 1,
     types: WEB,
-    business: ["gym"],
+    business: ["gym", "yoga"],
     find: /\b(?:(?:monthly|quarterly|yearly|annual) (?:plan|membership)|plans? and prices?|membership (?:fees?|plans?|prices?)|₹\s?\d[\d,]*\s?(?:\/|per)\s?month)\b/i,
     ask: ({ text }) =>
       /\b(?:pay\w*|upi|razorpay|paytm|checkout)\b/i.test(text)
