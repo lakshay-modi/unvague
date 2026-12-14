@@ -20,3 +20,21 @@ describe("no stray quote markers in AI questions", () => {
     expect(decodeURIComponent(mailtoLink(reply))).not.toMatch(/\d+\. >/);
   });
 });
+
+describe("one deliverable said two ways", () => {
+  it("\"complete redesign of our firm's website\" and \"new website\" give one build phase and one recap line", async () => {
+    const { buildPlan, defaultSettings } = await import("./plan");
+    const { confirmedLines, recapLines } = await import("./reply");
+    const text = "We are Sharma Gupta & Co., Chartered Accountants. We are planning a complete redesign of our firm's website. The new website should have these pages: Home, About the Firm, Insights, Contact Us. Budget Rs 90,000.";
+    const ai = { items: [
+      { status: "confirmed", decisionKey: "deliverable", title: "Website redesign", quote: "complete redesign of our firm's website", why: "", question: "" },
+      { status: "confirmed", decisionKey: "deliverable", title: "New website", quote: "new website", why: "", question: "" },
+    ] };
+    const a = buildAnalysis(typed(text), ai as never, {}, undefined, ref);
+    const brief = buildBrief(a, ref);
+    expect(brief.deliverables.filter((d) => d.key === "deliverable")).toHaveLength(1);
+    const rows = buildPlan(brief, a.questions, "website", defaultSettings(ref), ref).rows;
+    expect(rows.filter((r) => r.label.startsWith("Build:"))).toHaveLength(1);
+    expect(recapLines(confirmedLines(brief)).filter((l) => l.startsWith("- What you need"))).toHaveLength(1);
+  });
+});
