@@ -179,3 +179,13 @@ describe("the AI email numbers questions as the review does", () => {
     questions.forEach((q, i) => expect(text).toContain(`${i + 1}. ${q}`));
   });
 });
+
+const DESIGN_ONLY = "Hi, I'm Riya from Tiffin Express, a food delivery startup. We need UI/UX design only for our food delivery app, about 10 screens, designed in Figma. No development. Budget 40k, need it in 3 weeks.";
+
+describe("design-only jobs", () => {
+  it("are titled App design for the business", async () => {
+    const { titleOf } = await import("./engine/requests");
+    expect(titleOf(typed(DESIGN_ONLY))).toBe("App design for Tiffin Express");
+    expect(titleOf(typed("Need website UI design only in Figma for my bakery, 6 pages, no development."))).toMatch(/^Website design for/);
+  });
+});
