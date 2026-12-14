@@ -133,3 +133,18 @@ describe("page names are pages, not features", () => {
     expect(pagesIn({ fields: [{ key: "scope", status: "confirmed", value: "Home, Services, About Us, Our Team, Contact Us, contact form, booking" }] } as never)).toBe(5);
   });
 });
+
+describe("waiting-on-the-client labels point at the right question", () => {
+  it("Domain and hosting names the domain question, not the Go deeper devices question", async () => {
+    const { buildPlan, defaultSettings } = await import("./plan");
+    const a = buildAnalysis(typed(CA_EMAIL), null, {}, undefined, ref);
+    const brief = buildBrief(a, ref);
+    const devices = { id: "d", text: "Which devices will your clients mostly use?", decisionKey: "platform", point: "deep:devices", n: 2 };
+    const domain = a.questions.find((q) => q.decisionKey === "platform")!;
+    const questions = [a.questions[0], devices, ...a.questions.slice(1).map((q, i) => ({ ...q, n: i + 3 }))] as typeof a.questions;
+    const plan = buildPlan(brief, questions, "website", defaultSettings(ref), ref);
+    const b = plan.blocked.find((x) => /domain/i.test(x.label))!;
+    expect(b.ask).toBe(domain.text);
+    expect(b.question).not.toBe(2);
+  });
+});
