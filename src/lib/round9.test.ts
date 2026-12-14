@@ -414,11 +414,10 @@ describe("AI reply polish", async () => {
     expect(defaultPages("Need a website for my CA firm")).toEqual(["Home", "About", "Services", "Gallery", "Contact"]);
   });
 
-  it("the Short tone asks five questions or fewer, blockers first", () => {
+  it("the Short tone keeps every question (Round 11: shorter wording, not fewer questions)", () => {
     const qs = Array.from({ length: 9 }, (_, i) => ({ id: `q${i}`, priority: i === 7 ? "blocker" : i % 2 ? "important" : "nice" }));
     const short = questionsForTone(qs, "short");
-    expect(short).toHaveLength(5);
-    expect(short.map((q) => q.id)).toContain("q7");
+    expect(short).toHaveLength(9);
     expect(questionsForTone(qs, "friendly")).toHaveLength(9);
   });
 

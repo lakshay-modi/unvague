@@ -13,7 +13,7 @@ test.describe("round 9 fixes", () => {
     await expect(page.getByText(/^0%$/)).toHaveCount(0);
   });
 
-  test("a pasted WhatsApp chat greets the client by name; Short asks five questions or fewer", async ({ page }) => {
+  test("a pasted WhatsApp chat greets the client by name; Short keeps every question", async ({ page }) => {
     await page.goto("/");
     await page.getByLabel("Client request").fill(
       "[12/12/26, 10:02 AM] Simran: Hi! Mujhe apni bakery ke liye ek website chahiye\n[12/12/26, 10:03 AM] Simran: Budget 20k hai, Valentine's se pehle chahiye",
@@ -25,10 +25,11 @@ test.describe("round 9 fixes", () => {
     const message = page.getByLabel("Message to send");
     await expect(message).toHaveValue(/^Hi Simran!/);
     await expect(message).not.toHaveValue(/\p{Extended_Pictographic}/u);
+    const before = ((await message.inputValue()).match(/^\d+\. /gm) ?? []).length;
     await page.getByRole("radiogroup", { name: "Tone" }).getByRole("radio", { name: "Short" }).click();
+    await expect(message).not.toHaveValue(/^Hi Simran!/);
     const lines = ((await message.inputValue()).match(/^\d+\. /gm) ?? []).length;
-    expect(lines).toBeGreaterThan(0);
-    expect(lines).toBeLessThanOrEqual(5);
+    expect(lines).toBe(before);
   });
 
   test("a menu card is named for the café and planned as print design", async ({ page }) => {

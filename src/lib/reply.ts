@@ -149,18 +149,16 @@ export function clientNameOf(sources: Pick<SourceDoc, "text" | "chatFrom">[]): s
   return undefined;
 }
 
-/** The Short tone asks at most this many questions: the ones that block the start first. */
-export const SHORT_MAX = 5;
+/** Kept for callers: Short no longer drops questions, so this is only a ceiling for nothing. */
+export const SHORT_MAX = Infinity;
 
 /**
- * The questions a reply in this tone asks: all of them, or for Short the five that matter most
- * (blockers first, then in review order), kept in review order.
+ * The questions a reply in this tone asks: every one, in every tone. Short is shorter in its
+ * wording, intro and close, never by dropping a question (it used to drop brand colours).
  */
-export function questionsForTone<T extends { priority: string }>(questions: T[], tone: ReplyTone | undefined): T[] {
-  if (tone !== "short" || questions.length <= SHORT_MAX) return questions;
-  const rank = (q: T) => (q.priority === "blocker" ? 0 : q.priority === "important" ? 1 : 2);
-  const keep = new Set(questions.map((q, i) => ({ q, i })).sort((a, b) => rank(a.q) - rank(b.q) || a.i - b.i).slice(0, SHORT_MAX).map((x) => x.q));
-  return questions.filter((q) => keep.has(q));
+export function questionsForTone<T extends { priority: string }>(questions: T[], tone?: ReplyTone): T[] {
+  void tone;
+  return questions;
 }
 
 /** The tone a draft's reply uses: the user's pick, else formal for an email and how the client wrote for WhatsApp (Short only when picked). */
@@ -361,7 +359,7 @@ function assembleShort(input: ReplyInput, parts: Pick<AiReply, "opening" | "next
   const text = [
     greeting({ ...input, tone: "short" }),
     intro,
-    numbered(parts.questions.slice(0, SHORT_MAX)),
+    numbered(parts.questions),
     theirs,
     close,
     `${input.style === "email" ? e.close : "Thanks!"}${sign ? `\n${sign}` : ""}`,

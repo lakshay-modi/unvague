@@ -308,14 +308,15 @@ describe("Short is clearly shorter", () => {
     if (!ai) return templateReply(input).text;
     return assemble(input, { subject: "", goalLine: "You need a five-page website.", opening: "Thank you for the details. I have a few questions so the work matches your needs.", nextStep: "Once you reply, I will send the brief. After that we can start.", questions, defaults: questions.map(() => "If you are not sure, I will suggest options.") }).text;
   };
-  it.each([false, true])("ai=%s: one-line intro and close, ≤5 questions, no recap or explanation lines", async (ai) => {
+  it.each([false, true])("ai=%s: one-line intro and close, every question, no recap or explanation lines", async (ai) => {
     const text = await make("short", ai);
     expect(text).not.toMatch(/From your message|I have noted|If you are not sure|Before I can start/);
-    expect(text.match(/^\d+\. /gm)?.length ?? 0).toBeLessThanOrEqual(5);
+    // Round 11: Short keeps every question.
+    expect(text.match(/^\d+\. /gm)?.length ?? 0).toBe(a.questions.length + 2);
     const paragraphs = text.split("\n\n");
     expect(paragraphs[1].split("\n")).toHaveLength(1);
     expect(paragraphs[1].match(/[.!?:](\s|$)/g)?.length ?? 1).toBe(1);
-    expect(text.length).toBeLessThan((await make("formal", ai)).length * 0.7);
+    expect(text.length).toBeLessThan((await make("formal", ai)).length * 0.8);
   });
 });
 
