@@ -194,6 +194,9 @@ const NUMBER_WORD =
  * Whether the client's words give an amount: digits, or number words. A misheard word in a voice
  * note ("Hazaru", "हाई") is never read as an amount.
  */
+/** A gym's site lists its membership plans and trainers, so the pages question says so. */
+export const GYM_PAGES_QUESTION = "Which pages do you need? For example Home, Membership plans, Trainers, Classes, Contact.";
+
 export function namesAmount(quote: string): boolean {
   return /[\d०-९]/.test(quote) || NUMBER_WORD.test(quote);
 }
@@ -450,7 +453,8 @@ export function buildAnalysis(
       // Never ask what the client already said: "in Figma" names the tool the designs go in.
       const tool = /\b(figma|adobe xd|sketch|canva|photoshop|illustrator)\b/i.exec(sources.map((s) => s.text).join("\n"))?.[1];
       const food = projectType === "website" && d.key === "scope" && variant !== "design" && /(?<!\p{L})(?:restaurant|cafe|café|bakery|cloud kitchen|dhaba|food|catering|tiffin|pizza|biryani|chai)(?!\p{L})/iu.test(sources.map((s) => s.text).join("\n"));
-      const question = d.key === "done" && variant === "design" && tool ? "Who will approve the final designs?" : food ? "Which pages do you need? For example Home, Menu, About, Contact." : d.question;
+      const gym = projectType === "website" && d.key === "scope" && variant !== "design" && /(?<!\p{L})(?:gym|fitness|crossfit|workout|zumba)(?!\p{L})/iu.test(sources.map((s) => s.text).join("\n"));
+      const question = d.key === "done" && variant === "design" && tool ? "Who will approve the final designs?" : food ? "Which pages do you need? For example Home, Menu, About, Contact." : gym ? GYM_PAGES_QUESTION : d.question;
       items.push({ id: newId("m"), status: "missing", decisionKey: d.key, title: d.label, question, origin: "rules" });
     }
   }
