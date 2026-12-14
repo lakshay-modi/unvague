@@ -299,3 +299,17 @@ describe("an uploaded chat from another client", () => {
     expect(parts[1].sources.map((s) => s.text).join(" ")).toMatch(/portfolio website/);
   });
 });
+
+describe("different clients share nothing", () => {
+  it("one client's timeline stays with that client", () => {
+    const parts = splitRequests(
+      [
+        { id: "f1", name: "a.txt", kind: "txt", text: "Sunrise Coaching Classes\nWe are a coaching institute in Bhopal. We want a new website with courses and faculty. Budget: Rs 55,000. Timeline: 5 weeks." },
+        { id: "f2", name: "chat.txt", kind: "txt", text: "hi, I'm a wedding photographer. need a portfolio website, 4 pages, budget 22k", chatFrom: "Karan" },
+      ] as SourceDoc[],
+      ref,
+    );
+    expect(parts[1].sources.map((s) => s.text).join(" ")).not.toMatch(/5 weeks/);
+    expect(parts[1].shared).toBeUndefined();
+  });
+});
