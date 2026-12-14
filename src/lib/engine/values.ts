@@ -54,7 +54,11 @@ export function resolveDeadline(text: string, ref: Date): Deadline | null {
   const fd = festivalDate(text, day);
   if (fd) {
     // "before Navratri" is the day before it; "by Diwali" or "Diwali tak" is the day itself.
-    const before = /\bbefore\b|pehle|pahle|पहले|पेहले/i.test(text);
+    // A corrected date keeps its own word: "Lohri tak, nahi, Holi se pehle" is the day before Holi.
+    const BEFORE = /\bbefore\b|pehle|pahle|पहले|पेहले/i;
+    const BY = /\b(?:by|till|until|tak)\b|तक/i;
+    const tail = fd.updated ? text.split(new RegExp(`\\b(?:${CORRECTION})\\b`, "i")).pop() ?? "" : "";
+    const before = fd.updated && (BEFORE.test(tail) || BY.test(tail)) ? BEFORE.test(tail) : BEFORE.test(text);
     const date = new Date(fd.date);
     if (before) date.setDate(date.getDate() - 1);
     const label = `${fd.updated ? "Updated by client: " : ""}By ${formatDay(date)} (${fd.festival} is ${formatFestival(fd)})`;
