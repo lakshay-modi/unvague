@@ -243,6 +243,21 @@ const TEMPLATE: Record<ReplyLang, Omit<AiReply, "questions">> = {
   },
 };
 
+/**
+ * The email's subject, from the request: "Questions about the Kapoor Legal Associates website",
+ * "Questions about your cloud kitchen website". Written by code so it is always specific.
+ */
+export function subjectFor(input: Pick<ReplyInput, "goal" | "clientBusiness" | "lang">): string | undefined {
+  const m = /^(.+?)\s+for\s+(?:the\s+)?(.+)$/i.exec(input.goal?.trim() ?? "");
+  const noun = (m?.[1] ?? input.goal ?? "").trim();
+  if (!noun || /^(?:request|project)$/i.test(noun)) return undefined;
+  const thing = /^[A-Z][a-z]/.test(noun) && !/^[A-Z]{2}/.test(noun) ? noun.charAt(0).toLowerCase() + noun.slice(1) : noun;
+  const named = input.clientBusiness?.trim() || (m && /^\p{Lu}/u.test(m[2]) ? m[2] : "");
+  const kind = !named && m ? m[2] : "";
+  if (input.lang === "hinglish") return named ? `${named} ${thing} ke baare mein kuch sawaal` : kind ? `Aapke ${kind} ${thing} ke baare mein kuch sawaal` : `Aapke ${thing} ke baare mein kuch sawaal`;
+  return named ? `Questions about the ${named} ${thing}` : kind ? `Questions about your ${kind} ${thing}` : `Questions about your ${thing}`;
+}
+
 /** Code-written: the client's own questions are acknowledged, never answered or dropped. */
 export function theirQuestions(asks: string[] | undefined, lang: ReplyLang): string {
   const qs = (asks ?? []).map((q) => q.trim()).filter(Boolean);
@@ -319,7 +334,7 @@ function assembleAi(input: ReplyInput, parts: AiReply): Reply {
   ]
     .filter(Boolean)
     .join("\n\n");
-  return input.style === "email" ? { subject: parts.subject.trim() || e.subject, text } : { text };
+  return input.style === "email" ? { subject: subjectFor(input) ?? (parts.subject.trim() || e.subject), text } : { text };
 }
 
 export function assemble(input: ReplyInput, parts: AiReply): Reply {
@@ -349,7 +364,7 @@ export function assemble(input: ReplyInput, parts: AiReply): Reply {
   ]
     .filter(Boolean)
     .join("\n\n");
-  return { subject: parts.subject.trim() || e.subject, text };
+  return { subject: subjectFor(input) ?? (parts.subject.trim() || e.subject), text };
 }
 
 /** The fixed parts of an email, per language. */
