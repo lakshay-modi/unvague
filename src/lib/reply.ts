@@ -399,9 +399,13 @@ function assembleAi(input: ReplyInput, parts: AiReply): Reply {
   if (runs.length < 2) {
     if (rest.length) blocks.push(`${first.length ? `${h.rest}\n` : ""}${rest.map(line).join("\n")}`);
   } else {
+    // A heading is used once: a later run of the same topic carries on the block before it.
+    const used = new Set<string>();
     for (const mine of runs) {
       const t = plan[mine[0]]?.topic ?? "";
-      blocks.push(`${t ? `${t}:\n` : ""}${mine.map(line).join("\n")}`);
+      if (t && used.has(t) && blocks.length) blocks[blocks.length - 1] += `\n${mine.map(line).join("\n")}`;
+      else blocks.push(`${t ? `${t}:\n` : ""}${mine.map(line).join("\n")}`);
+      used.add(t);
     }
   }
   const asks = (input.clientAsks ?? []).map((q) => q.trim()).filter(Boolean);
