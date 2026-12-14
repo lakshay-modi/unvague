@@ -61,7 +61,14 @@ export async function goDeeper(draft: Draft): Promise<Draft> {
 
 /** The Quick check's questions as they are (edits and removals kept), then the extra checks' questions. */
 export function withDeepQuestions(draft: Pick<Draft, "analysis" | "questions">, deep: Deep | undefined, quick = draft.questions.filter((q) => !q.point?.startsWith("deep:"))): Draft["questions"] {
-  return [...quick, ...deepQuestions(deep, openInOrder(pointsOf(draft.analysis)).length)];
+  const extra = deepQuestions(deep, openInOrder(pointsOf(draft.analysis)).length);
+  // Design only: once the logo or brand questions are asked, "Will you share … brand files?" asks
+  // the same thing again, so it goes, and the questions are numbered without a gap.
+  const brand = extra.some((q) => /^deep:(?:logo|brand-colours|brand-fonts)$/.test(q.point ?? ""));
+  if (draft.analysis.variant === "design" && brand && quick.some((q) => q.decisionKey === "content")) {
+    return [...quick.filter((q) => q.decisionKey !== "content"), ...extra].map((q, i) => ({ ...q, n: i + 1 }));
+  }
+  return [...quick, ...extra];
 }
 
 export function FullBrief({ draft, onChange, onQuestions }: { draft: Draft; onChange: (d: Draft) => void; onQuestions: () => void }) {
