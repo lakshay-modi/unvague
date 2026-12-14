@@ -167,7 +167,9 @@ export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate =
     const key = formatBudget(quote) ?? amount;
     if (seenBudgets.has(key)) continue;
     seenBudgets.add(key);
-    items.push(item("confirmed", "budget", `Budget: ${amount || quote}`, r));
+    // "20k dono ke liye", "15k total for both": one amount for all the jobs, said so wherever it shows.
+    const forAll = /\b(?:dono|donon|both|total|overall|combined|altogether|in all|for all|sab ke liye|milake|together)\b/i.test(sentenceAt(textOf(sources, r), r.start, r.end));
+    items.push(item("confirmed", "budget", `Budget: ${amount || quote}${forAll ? " (shared total for all the work)" : ""}`, r));
   }
 
   const content = firstMatch(sources, CONTENT_OWNER_PATTERN);

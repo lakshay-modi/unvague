@@ -139,7 +139,9 @@ export function buildBrief(analysis: Analysis, ref: Date = new Date()): Brief {
     }
     const words = hits.flatMap((h) => [h.receipt?.quote ?? "", stripPrefix(h.title)]).filter(Boolean);
     const real = resolvedValue(d.key, words, ref);
-    const value = real?.value ?? distinct(hits.map(pointText)).join("; ");
+    // One total for several jobs is never shown as this job's own budget.
+    const shared = d.key === "budget" && hits.some((h) => /\(shared total/.test(h.title)) ? " total, shared with the other work (not this job's own budget)" : "";
+    const value = (real?.value ?? distinct(hits.map(pointText)).join("; ")) + (real ? shared : "");
     const receipts = hits.map((h) => h.receipt!).filter(Boolean);
     return { key: d.key, label: d.label, value, receipts, status: "confirmed", original: value, sourceReceipts: receipts, ...(real?.date ? { date: real.date } : {}) };
   });
