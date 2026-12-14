@@ -41,6 +41,7 @@ export function PlanTab({
   copied: string | null;
 }) {
   const settings = draft.plan ?? defaultSettings();
+  const readAt = draft.readAt ?? draft.createdAt;
   const plan = useMemo(
     () =>
       buildPlan(
@@ -48,7 +49,7 @@ export function PlanTab({
         draft.questions,
         draft.analysis.projectType,
         settings,
-        new Date(draft.readAt ?? draft.createdAt),
+        new Date(readAt),
         draft.analysis.variant,
       ),
     [
@@ -56,7 +57,7 @@ export function PlanTab({
       draft.questions,
       draft.analysis.projectType,
       settings,
-      draft.readAt ?? draft.createdAt,
+      readAt,
       draft.analysis.variant,
     ],
   );
