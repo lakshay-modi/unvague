@@ -285,3 +285,17 @@ describe("Contact Us in any page list", () => {
     expect(a.items.some((i) => i.decisionKey === "features" && i.status === "confirmed")).toBe(false);
   });
 });
+
+describe("an uploaded chat from another client", () => {
+  it("is its own request, named for its sender, with none of the other client's name", () => {
+    const parts = splitRequests(
+      [
+        { id: "f1", name: "a.txt", kind: "txt", text: "Sunrise Coaching Classes\nWe are a coaching institute in Bhopal. We want a new website with courses and faculty. Budget: Rs 55,000." },
+        { id: "f2", name: "chat.txt", kind: "txt", text: "hi, I'm a wedding photographer. need a portfolio website, 4 pages, budget 22k, before Feb", chatFrom: "Karan" },
+      ] as SourceDoc[],
+      ref,
+    );
+    expect(parts.map((p) => p.label)).toEqual(["Website for Sunrise Coaching Classes", "Website for Karan"]);
+    expect(parts[1].sources.map((s) => s.text).join(" ")).toMatch(/portfolio website/);
+  });
+});
