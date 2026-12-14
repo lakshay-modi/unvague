@@ -80,6 +80,8 @@ function summaryOf(i: Item): string | undefined {
  * so AI points use the client's exact quote; rule points use their value ("Platform: Android" → "Android").
  */
 function pointText(i: Item): string {
+  // "send us an enquiry" is the enquiry form they asked for, not a feature named "send you an enquiry".
+  if (i.decisionKey === "features" && /\b(?:send|submit|make)\s+(?:us\s+)?(?:an?\s+)?(?:enquir|inquir)/i.test(i.receipt?.quote ?? "")) return "Enquiry form";
   if (i.origin === "ai" && i.receipt) return i.receipt.quote;
   return stripPrefix(i.title);
 }
