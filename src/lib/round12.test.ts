@@ -38,3 +38,13 @@ describe("one deliverable said two ways", () => {
     expect(recapLines(confirmedLines(brief)).filter((l) => l.startsWith("- What you need"))).toHaveLength(1);
   });
 });
+
+describe("no Hinglish question about a bare quote", () => {
+  it("hosting asks the hosting question; a bare \"website\" quote is never repeated back", async () => {
+    const { askIn } = await import("./phrasing");
+    const q = (decisionKey: string, quotes: string[]) => ({ id: "x", kind: "ai", decisionKey, text: "Tell me more?", quotes }) as never;
+    expect(askIn(q("platform", ["website"]), "hinglish", "website")).toBe("Domain aur hosting pehle se hai, ya main set up karun?");
+    for (const k of ["done", "features", "style"]) expect(askIn(q(k, ["our new website"]), "hinglish", "website")).not.toMatch(/website”|Aapne/);
+    expect(askIn(q("features", ["online class booking"]), "hinglish", "website")).toMatch(/online class booking/);
+  });
+});
