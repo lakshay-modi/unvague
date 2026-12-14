@@ -104,7 +104,8 @@ describe("the AI reply is more than the template reworded", async () => {
     const text = assemble(input, ai).text;
     const lines = text.split("\n");
     expect(lines[0]).toBe("Hi Kabir!");
-    expect(lines[2]).toMatch(/^You'd like a website for Kabir Weddings/);
+    // Round 11: the opening (thanks) comes first, then the one-line recap of what they want.
+    expect(lines[2]).toMatch(/^A few things to pin down first\. You'd like a website for Kabir Weddings/);
     expect(text).toMatch(/Before I can start, I need th(is|ese) answers?:\n1\./);
     expect(text).toMatch(/You asked: “Can you send a quotation\?”\nYes, I'll send a quotation/);
     expect(text).toMatch(/Not sure\? No problem, I’ll plan for 5 pages/);

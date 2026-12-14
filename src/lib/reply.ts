@@ -119,8 +119,9 @@ export function recapLines(confirmed: string[], lang: ReplyLang = "english"): st
     out.push(c);
   }
   if (needAt >= 0) out[needAt] = `${lang === "hinglish" ? "Kaam" : "What you need"}: ${needs.length > 1 ? [needs[0], ...needs.slice(1).map(low)].join(lang === "hinglish" ? " aur " : " and ") : needs[0]}`;
-  if (featuresAt >= 0) out[featuresAt] = `${lang === "hinglish" ? "Zaroori features" : "It should include"}: ${list(features)}`;
-  return out.map((l) => `- ${l}`);
+  if (featuresAt >= 0) out[featuresAt] = `${lang === "hinglish" ? "Zaroori features" : "It should include"}: ${list([...new Map(features.map((f) => [f.toLowerCase(), f])).values()])}`;
+  // The recap never lists the same line twice.
+  return [...new Map(out.map((l) => [l.toLowerCase(), l])).values()].map((l) => `- ${l}`);
 }
 
 const HINGLISH_WORDS =
@@ -412,16 +413,21 @@ function assembleAi(input: ReplyInput, parts: AiReply): Reply {
   const e = EMAIL[input.lang];
   const recap = input.style === "email" && input.confirmed.length ? `${e.noted}\n${recapLines(input.confirmed, input.lang).join("\n")}` : "";
   const close = input.style === "email" || tone === "formal" ? e.close : "Thanks!";
-  const text = [
-    greeting(input),
-    [parts.goalLine?.trim(), parts.opening.trim()].filter(Boolean).join(" "),
-    recap,
-    ...blocks,
-    answered,
-    parts.nextStep.trim(),
-    `${close}${sign ? `\n${sign}` : ""}`,
-  ]
-    .filter(Boolean)
+  // A short thanks first, then one line on what they want: two whole sentences, never a run-on.
+  const ended = (t: string) => (t && !/[.!?:]$/.test(t) ? `${t}.` : t);
+  const intro = [ended(firstSentence(parts.opening)), ended(firstSentence(parts.goalLine ?? ""))].filter(Boolean).join(" ");
+  // The close says once what happens next: not again right after the answer to their ask.
+  const next = parts.nextStep.trim();
+  const sections = [greeting(input), intro, recap, ...blocks, answered, answered && next && sameness(answered, next) > 0.35 ? "" : ended(next), `${close}${sign ? `\n${sign}` : ""}`];
+  // No section twice, however the AI wrote it.
+  const seen = new Set<string>();
+  const text = sections
+    .filter((x) => {
+      const k = x.trim().toLowerCase().replace(/\s+/g, " ");
+      if (!k || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    })
     .join("\n\n");
   return input.style === "email" ? { subject: subjectFor(input) ?? (parts.subject.trim() || e.subject), text } : { text };
 }
@@ -596,6 +602,8 @@ export function fitAiReply(input: ReplyInput, ai: AiReply): AiReply {
     if (out.goalLine && broken(out.goalLine)) out.goalLine = "";
     if (out.answers?.some(broken)) out.answers = undefined;
   }
+  // Every question ends with a question mark (a formal draft dropped them all).
+  out.questions = out.questions.map((q) => (/\?["”’)]?$/.test(q.trim()) ? q.trim() : `${q.trim().replace(/[.!,;:\s]+$/, "")}?`));
   // A lone "Taaki main … samajh sakun." goes back onto the sentence it belongs to.
   out.opening = joinFragments(out.opening);
   out.nextStep = joinFragments(out.nextStep);

@@ -30,8 +30,8 @@ const requestSchema = z.object({
 const aiSchema = z.object({
   subject: z.string().describe("Email subject, under 9 words. Empty string for WhatsApp."),
   goalLine: z.string().describe("One sentence restating what the client wants, using only the goal and confirmed points (mention their business by name if given). No greeting, no names of people."),
-  opening: z.string().describe("At most one short sentence saying why you are asking (can be empty for tone short)."),
-  questions: z.array(z.string()).describe("The same questions, same order and same count, reworded for the style, tone and language."),
+  opening: z.string().describe("One short sentence of thanks for their message (it comes first, before goalLine). No run-on sentences."),
+  questions: z.array(z.string()).describe("The same questions, same order and same count, reworded for the style, tone and language. Every question ends with a question mark. For tone short: fewer words per question, never fewer questions."),
   defaults: z.array(z.string()).describe("Same count as questions. For a question with a given default, that default reworded in one short sentence; otherwise an empty string."),
   answers: z.array(z.string()).describe("Same count as the client's own asks. One short, helpful answer to each (for a quote: you will send it with the final brief; for 'you tell' or 'suggest': you will suggest options; for 'can you also do X': yes, you will include it in the brief for them to confirm). No prices, dates or numbers."),
   nextStep: z.string().describe("One sentence: once they answer, you will send the final brief or plan. No dates, no prices, never say you can start now."),
