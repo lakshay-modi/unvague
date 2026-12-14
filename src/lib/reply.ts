@@ -98,16 +98,25 @@ export function recapLines(confirmed: string[], lang: ReplyLang = "english"): st
   const low = (t: string) => (/^[A-Z][a-z]/.test(t) && !/^[A-Z][a-z]+[A-Z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
   const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} ${lang === "hinglish" ? "aur" : "and"} ${xs[xs.length - 1]}`);
   const features = confirmed.filter((c) => /^Feature:\s*/.test(c)).map((c) => low(c.replace(/^Feature:\s*/, "").trim()));
+  // What they need is one line, however many deliverables: "App" and "UI/UX design" are not two
+  // "What you need" lines, and a name inside another ("App" in "App design") is said once.
+  const made = confirmed.map((c) => /^(?:Deliverable|Kaam):\s*(.+)$/.exec(c)?.[1].trim()).filter((x): x is string => !!x);
+  const needs = made.filter((x, i) => made.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i && !made.some((y) => y !== x && y.toLowerCase().includes(x.toLowerCase())));
   const out: string[] = [];
   let featuresAt = -1;
+  let needAt = -1;
   for (const c of confirmed) {
     if (/^Feature:/.test(c)) {
       if (featuresAt < 0) featuresAt = out.push("") - 1;
       continue;
     }
-    const m = /^(Deliverable|Kaam):\s*(.+)$/.exec(c);
-    out.push(m ? (lang === "hinglish" ? `Kaam: ${m[2]}` : `What you need: ${m[2]}`) : c);
+    if (/^(?:Deliverable|Kaam):/.test(c)) {
+      if (needAt < 0) needAt = out.push("") - 1;
+      continue;
+    }
+    out.push(c);
   }
+  if (needAt >= 0) out[needAt] = `${lang === "hinglish" ? "Kaam" : "What you need"}: ${needs.length > 1 ? [needs[0], ...needs.slice(1).map(low)].join(lang === "hinglish" ? " aur " : " and ") : needs[0]}`;
   if (featuresAt >= 0) out[featuresAt] = `${lang === "hinglish" ? "Zaroori features" : "It should include"}: ${list(features)}`;
   return out.map((l) => `- ${l}`);
 }
