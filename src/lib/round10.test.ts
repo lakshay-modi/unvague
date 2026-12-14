@@ -329,3 +329,14 @@ describe("print labels", () => {
     expect(brief.fields.find((f) => f.key === "deadline")?.value).toBe("Print-ready files by Sun, 20 Dec 2026");
   });
 });
+
+describe("gym sites list membership plans and trainers", () => {
+  it("in the default pages, the pages question and its Hinglish", async () => {
+    const { defaultPages } = await import("./reply");
+    expect(defaultPages("Need a website for my gym")).toEqual(expect.arrayContaining(["Membership plans", "Trainers"]));
+    const a = buildAnalysis(typed("Bhai mere gym ke liye website banani hai, budget 20000."), null, {}, undefined, ref);
+    const q = a.questions.find((x) => x.decisionKey === "scope")!;
+    expect(askIn(q, "english", "website")).toMatch(/Membership plans, Trainers/);
+    expect(askIn(q, "hinglish", "website")).toMatch(/^Kaun kaun se pages chahiye\? Jaise Home, Membership plans, Trainers/);
+  });
+});
