@@ -186,6 +186,18 @@ export function judgesEnough(...texts: (string | undefined)[]): boolean {
  * quote checker found in the sources; AI points whose quote is not found are dropped.
  * Missing points come only from the checklist, never from the AI.
  */
+/** Count words that really say an amount ("pandrah hazaar", "fifteen thousand"); a scale word alone ("hazaar") does not. */
+const NUMBER_WORD =
+  /(?<![\p{L}\p{M}])(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|ek|do|teen|char|chaar|paanch|panch|chhe|che|saat|aath|nau|das|gyarah|barah|baarah|terah|chaudah|pandrah|pandra|solah|satrah|atharah|unnis|bees|pachchees|pacchees|tees|chalis|chaalis|pachas|pachaas|saath|sattar|assi|sau|dedh|dhai|ढाई|डेढ़|एक|दो|तीन|चार|पांच|पाँच|छह|सात|आठ|नौ|दस|बीस|पंद्रह|पच्चीस|तीस|पचास|सौ)(?![\p{L}\p{M}])/iu;
+
+/**
+ * Whether the client's words give an amount: digits, or number words. A misheard word in a voice
+ * note ("Hazaru", "हाई") is never read as an amount.
+ */
+export function namesAmount(quote: string): boolean {
+  return /[\d०-९]/.test(quote) || NUMBER_WORD.test(quote);
+}
+
 export function buildAnalysis(
   sources: SourceDoc[],
   ai: AiResult | null,
@@ -219,6 +231,13 @@ export function buildAnalysis(
     if (a.status === "unclear" && aboutTheBusiness(receipt, sources)) continue;
     // Selling words ("the best", "world-class") aren't requirements to question.
     if (a.status === "unclear" && MARKETING.test(receipt.quote.trim())) continue;
+    // A budget is confirmed only when the quote says an amount: "Hazaru" or "हाई" heard in a voice
+    // note is not "a budget of one thousand" or "budget is high". It becomes a question instead.
+    if (a.decisionKey === "budget" && a.status === "confirmed" && !namesAmount(receipt.quote)) {
+      if (items.some((i) => i.decisionKey === "budget" && overlaps(i.receipt, receipt))) continue;
+      items.push({ id: newId("a"), status: "unclear", decisionKey: "budget", title: "Budget not clear", why: "The words don’t give an amount.", question: `You said “${receipt.quote}”. What is the budget in rupees?`, receipt, origin: "ai" });
+      continue;
+    }
     const asked = a.question ? unmaskText(a.question, maskMap) : undefined;
     // Never "What exactly do you mean by …?": a clear sentence ("We require a one-page landing
     // page") or a plain feature ("menu") isn't questioned. An unclear point the AI can't ask a
