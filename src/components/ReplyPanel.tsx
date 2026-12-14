@@ -90,6 +90,7 @@ export function ReplyPanel({
     questions: asked.map((x) => x.text),
     plan: replyPlan(asked.map((x) => x.q), draft.analysis.projectType, lang, draft.sources.map((s) => s.text).join("\n")),
     clientAsks: (draft.brief.clientAsks ?? draft.analysis.clientAsks ?? []).map((r) => r.quote),
+    said: draft.analysis.items.flatMap((i) => (i.status === "confirmed" && i.receipt?.quote ? [i.receipt.quote] : [])).slice(0, 40),
     goal: draft.title,
     clientBusiness,
     clientName,
@@ -157,6 +158,7 @@ export function ReplyPanel({
       clientAsks: (input.clientAsks ?? []).map(mask),
       goal: mask(input.goal ?? ""),
       clientBusiness: input.clientBusiness ?? "",
+      said: (input.said ?? []).map((t) => mask(t).slice(0, 300)),
       variant,
       avoid: mask(before),
     };

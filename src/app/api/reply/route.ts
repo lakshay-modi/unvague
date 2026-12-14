@@ -18,6 +18,8 @@ const requestSchema = z.object({
   clientAsks: z.array(z.string().max(400)).max(10).default([]),
   goal: z.string().max(300).default(""),
   clientBusiness: z.string().max(100).default(""),
+  /** The client's own words behind the brief: checked against, never put in the prompt. */
+  said: z.array(z.string().max(300)).max(40).default([]),
   /** "Write it again": the how-many-th version, and the previous one's words to move away from. */
   variant: z.number().int().min(0).max(50).default(0),
   avoid: z.string().max(3000).default(""),
@@ -114,7 +116,7 @@ export async function POST(req: Request) {
   if (rateLimited("reply", clientIp(req), 8)) return fail(429, "rate_limited", "Too many drafts in a minute, so this is the template.");
 
   const d = parsed.data;
-  const input: ReplyInput = { style: d.style, lang: d.lang, tone: d.tone, confirmed: d.confirmed, questions: d.questions, plan: d.plan, clientAsks: d.clientAsks, goal: d.goal, clientBusiness: d.clientBusiness };
+  const input: ReplyInput = { style: d.style, lang: d.lang, tone: d.tone, confirmed: d.confirmed, questions: d.questions, plan: d.plan, clientAsks: d.clientAsks, goal: d.goal, clientBusiness: d.clientBusiness, said: d.said };
   const flat = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   const kinds: string[] = [];
   // Every reason a draft was turned down, in full: sent back to this browser only (it is the
@@ -159,9 +161,13 @@ export async function POST(req: Request) {
         console.error("Reply draft failed the check", a.name, `round ${round + 1}`, problems.map((p) => p.split(":")[0]).join("; "));
         stricter = problems;
       } catch (e) {
+        const why = (e instanceof Error ? e.message : String(e)).slice(0, 200);
         kinds.push("AI did not answer");
-        console.error("Reply attempt failed", a.name, (e instanceof Error ? e.message : String(e)).slice(0, 200));
-        break;
+        reasons.push(`AI did not answer (${a.name}): ${why}`);
+        console.error("Reply attempt failed", a.name, why);
+        // A long brief can come back as broken JSON: once more on this model, told to keep to the shape.
+        if (round > 0) break;
+        stricter = ["the answer was not valid JSON in the required shape; return only the JSON object with every field, short sentences, same number of questions"];
       }
     }
   }

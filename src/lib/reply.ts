@@ -35,6 +35,11 @@ export interface ReplyInput {
   goal?: string;
   /** Per question: its topic, whether it blocks the start, and a default the freelancer can offer. */
   plan?: { topic: string; blocker: boolean; fallback?: string }[];
+  /**
+   * The client's own words behind the brief ("before 15 Feb 2027", "Rs 50,000"): the AI may repeat
+   * what the client wrote even where the brief words it differently ("By Sun, 14 Feb 2027").
+   */
+  said?: string[];
 }
 
 /** What the AI is allowed to write. */
@@ -444,6 +449,8 @@ function allowedForms(allowed: string): string {
   const extra: string[] = [];
   for (const [w, n] of Object.entries(NUMBER_WORDS)) if (new RegExp(`(?<![\\p{L}])${w}(?![\\p{L}])`, "u").test(t)) extra.push(String(n));
   for (const m of MONTH_NAMES) if (new RegExp(`(?<![\\p{L}])${m.slice(0, 3)}`, "u").test(t)) extra.push(m);
+  // "Sun, 14 Feb" also allows "Sunday, 14 February".
+  for (const d of DAYS.split("|")) if (new RegExp(`(?<![\\p{L}])${d.slice(0, 3)}(?![\\p{L}])`, "u").test(t)) extra.push(d);
   return extra.length ? `${allowed}\n${extra.join(" ")}` : allowed;
 }
 
@@ -569,7 +576,7 @@ export function checkAiReply(input: ReplyInput, ai: AiReply): string[] {
   if (ai.questions.length !== input.questions.length) problems.push("question count changed");
   if (ai.questions.some((q) => !q.trim())) problems.push("empty question");
   const fallbacks = (input.plan ?? []).map((p) => p.fallback ?? "");
-  const allowed = [...input.confirmed, ...input.questions, ...(input.clientAsks ?? []), ...fallbacks, input.goal ?? "", input.clientBusiness ?? "", input.clientName ?? ""].join("\n");
+  const allowed = [...input.confirmed, ...input.questions, ...(input.clientAsks ?? []), ...fallbacks, input.goal ?? "", input.clientBusiness ?? "", input.clientName ?? "", ...(input.said ?? [])].join("\n");
   const all = [ai.subject, ai.opening, ai.nextStep, ai.goalLine ?? "", ...ai.questions, ...(ai.defaults ?? []), ...(ai.answers ?? [])].join("\n");
   // A default only where code offered one: the AI never makes one up.
   if (ai.defaults && (ai.defaults.length !== input.questions.length || ai.defaults.some((d, i) => d.trim() && !fallbacks[i]))) problems.push("made-up default");
