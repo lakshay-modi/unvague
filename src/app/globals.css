@@ -68,9 +68,14 @@ body { background: transparent; }
 
 .field-editor { font-size: 17px; font-weight: 600; line-height: 1.5; min-height: 1.6em; }
 .field-editor p { margin: 0; }
+/* "To be confirmed": one look wherever it shows, the brief's empty field or the Full brief's checks. */
+.tbc,
+.field-editor p.is-editor-empty:first-child::before {
+  font-weight: 600;
+  color: var(--color-ink);
+}
 .field-editor p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
-  color: var(--color-ink);
   float: left;
   height: 0;
   pointer-events: none;

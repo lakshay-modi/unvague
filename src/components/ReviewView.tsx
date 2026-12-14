@@ -1474,7 +1474,7 @@ function BriefTab({
                 <li key={c.id} className={`flex flex-col gap-1 rounded-2xl p-4 ${c.status === "ask" ? "fog border-[1.5px] border-dashed border-[#b9bcc2] dark:border-[#3d3f46]" : "border border-line bg-white"}`}>
                   <span className="text-xs font-semibold uppercase tracking-[0.05em] text-ink-3">{c.label}</span>
                   <span className="text-[15px]">
-                    {c.status === "found" ? (c.receipt ? <span className="receipt-chip">“{c.receipt.quote}”</span> : c.note) : "To be confirmed"}
+                    {c.status === "found" ? (c.receipt ? <span className="receipt-chip">“{c.receipt.quote}”</span> : c.note) : <span className="tbc">To be confirmed</span>}
                   </span>
                   {c.status === "ask" && <span className="no-print text-[13px] leading-snug text-ink-3">Ask: {c.question}</span>}
                 </li>
