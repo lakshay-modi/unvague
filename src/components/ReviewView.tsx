@@ -126,7 +126,7 @@ export function ReviewView({
 
   const setAnalysis = (a: Analysis) => {
     const fresh = refreshAnalysis(a);
-    const rebuilt = buildBrief(fresh, new Date(draft.createdAt));
+    const rebuilt = buildBrief(fresh, new Date(draft.readAt ?? draft.createdAt));
     const fields = rebuilt.fields.map(
       (f) =>
         draft.brief.fields.find(
@@ -266,7 +266,7 @@ export function ReviewView({
             <ReviewTab
               analysis={analysis}
               points={points}
-              refDate={new Date(draft.createdAt)}
+              refDate={new Date(draft.readAt ?? draft.createdAt)}
               sources={sources}
               selected={selected}
               setSelected={setSelected}

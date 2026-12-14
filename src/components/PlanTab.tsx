@@ -48,7 +48,7 @@ export function PlanTab({
         draft.questions,
         draft.analysis.projectType,
         settings,
-        new Date(draft.createdAt),
+        new Date(draft.readAt ?? draft.createdAt),
         draft.analysis.variant,
       ),
     [
@@ -56,7 +56,7 @@ export function PlanTab({
       draft.questions,
       draft.analysis.projectType,
       settings,
-      draft.createdAt,
+      draft.readAt ?? draft.createdAt,
       draft.analysis.variant,
     ],
   );

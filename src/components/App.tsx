@@ -11,6 +11,7 @@ import type { SourceDoc } from "@/lib/engine/types";
 import {
   deleteDraft,
   distinctTitle,
+  ENGINE_VERSION,
   listDrafts,
   likeness,
   loadDraft,
@@ -279,7 +280,7 @@ export default function App() {
    * request again updates its draft instead of adding another copy with a different score;
    * the plan settings and the client's name are kept.
    */
-  const readAndSave = useCallback(async (sources: SourceDoc[], replace?: Draft, name?: string, shared?: string[]): Promise<Draft> => {
+  const readAndSave = useCallback(async (sources: SourceDoc[], replace?: Draft, name?: string, shared?: string[], keep = false): Promise<Draft> => {
     const [{ buildAnalysis }, { buildBrief }, { maskText }, { titleOf }] = await loadEngine();
     let maskMap: Record<string, string> = {};
     const masked = sources.map((s) => {
@@ -318,10 +319,12 @@ export default function App() {
     // A request split out of a longer message is named for what it is ("Logo for the bakery"), not
     // by its first words ("Also, separately, my sister runs…"); no two drafts share a title.
     const title = distinctTitle(name ?? titleOf(sources), await listDrafts(), replace?.id);
-    const fresh = { title, createdAt: now, updatedAt: now, sources, analysis, brief: buildBrief(analysis), questions: analysis.questions, ...(shared?.length ? { shared } : {}) };
+    const fresh = { title, createdAt: now, updatedAt: now, sources, analysis, brief: buildBrief(analysis), questions: analysis.questions, engine: ENGINE_VERSION, readAt: now, ai, maskMap, ...(shared?.length ? { shared } : {}) };
     // Replacing an earlier review (the user said so): same draft, new brief, questions and plan.
     const d: Draft = replace
-      ? { id: replace.id, ...fresh, createdAt: replace.createdAt, reply: replace.reply?.clientName ? { clientName: replace.reply.clientName } : undefined }
+      ? keep
+        ? { ...replace, ...fresh, title: replace.title, createdAt: replace.createdAt }
+        : { id: replace.id, ...fresh, createdAt: replace.createdAt, reply: replace.reply?.clientName ? { clientName: replace.reply.clientName } : undefined }
       : { id: uid(), ...fresh };
     await saveDraft(d);
     return d;
@@ -481,9 +484,17 @@ export default function App() {
   const openDraft = useCallback(
     async (d: Draft) => {
       await flushSave();
-      showReview((await loadDraft(d.id)) ?? d);
+      let open = (await loadDraft(d.id)) ?? d;
+      // Saved by older rules or on another day: worked out again with today's rules and date, keeping
+      // the user's own edits. A draft whose AI answer wasn't saved is read again in full.
+      const { isStale, refreshableHere, refreshDraft } = await import("@/lib/refresh-draft");
+      if (isStale(open)) {
+        open = refreshableHere(open) ? refreshDraft(open) : await readAndSave(open.sources, open, open.title, open.shared, true).catch(() => open);
+        await saveDraft(open);
+      }
+      showReview(open);
     },
-    [flushSave, showReview],
+    [flushSave, showReview, readAndSave],
   );
 
   const goHome = () => {
@@ -560,6 +571,9 @@ export default function App() {
                 );
                 const t = base - k * 60_000;
                 await saveDraft({
+                  engine: ENGINE_VERSION,
+                  readAt: base,
+                  ai: null,
                   id: uid(),
                   title: p.title,
                   createdAt: t,

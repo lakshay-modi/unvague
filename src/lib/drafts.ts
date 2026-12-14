@@ -6,7 +6,14 @@ import { createStore, del, entries, get, set } from "idb-keyval";
 import type { Brief } from "./engine/brief";
 import type { Deep } from "./engine/deep";
 import { countsOf, openInOrder, pointsOf, questionsOf } from "./engine/points";
+import type { AiResult } from "./engine/analyze";
 import type { Analysis, Question, SourceDoc } from "./engine/types";
+
+/**
+ * The version of the reading rules. A draft saved under another version is worked out again when
+ * it opens, so a fix reaches drafts and sample projects saved before it.
+ */
+export const ENGINE_VERSION = "9.1";
 
 export interface Draft {
   id: string;
@@ -27,6 +34,13 @@ export interface Draft {
   deep?: Deep;
   /** Sentences shared with the other requests split from the same message ("15k total"). */
   shared?: string[];
+  /** The rules version the draft was read with (see ENGINE_VERSION). */
+  engine?: string;
+  /** When it was last read: relative deadlines count from this day. */
+  readAt?: number;
+  /** The AI's answer and the masked words it saw, so the draft can be read again without the AI. */
+  ai?: AiResult | null;
+  maskMap?: Record<string, string>;
   /** The step the user was on last: a draft reopens there. */
   lastTab?: "review" | "brief" | "questions" | "plan";
 }
