@@ -1,4 +1,5 @@
 import { clientQuestions } from "./asks";
+import { variantOf } from "./checklists";
 import { findQuote } from "./normalize";
 import type { Analysis, ProjectType, Question, Receipt, SourceDoc } from "./types";
 
@@ -314,9 +315,16 @@ export const DEEP_CHECKS: DeepDef[] = [
  * extra checks: the Full brief shows them from the Quick check, as they are.
  */
 export function deepChecksFor(type: ProjectType, sources: Pick<SourceDoc, "text">[]): DeepDef[] {
-  const business = businessOf(sources.map((s) => s.text).join("\n"));
-  return DEEP_CHECKS.filter((d) => d.types.includes(type) && (!d.business || (!!business && d.business.includes(business))));
+  const text = sources.map((s) => s.text).join("\n");
+  const business = businessOf(text);
+  // Design only or a printed piece: nothing about running a live site (updates after launch,
+  // privacy policy and terms, integrations) or the business's own lists (class timings, prices).
+  const designOnly = !!variantOf(type, text) && variantOf(type, text) !== "social";
+  return DEEP_CHECKS.filter((d) => d.types.includes(type) && (!d.business || (!!business && d.business.includes(business))) && (!designOnly || DESIGN_CHECKS.has(d.id)));
 }
+
+/** The checks that still matter when only the design is made. */
+const DESIGN_CHECKS = new Set(["goal", "audience", "devices", "features-list", "logo", "brand-colours", "brand-fonts", "languages"]);
 
 /** The checks Go deeper would add that the client's words don't already settle: what the blurb lists. */
 export function newChecksFor(analysis: Pick<Analysis, "projectType"> & Partial<Pick<Analysis, "items">>, sources: SourceDoc[]): DeepDef[] {
