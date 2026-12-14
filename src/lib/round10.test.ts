@@ -86,3 +86,26 @@ describe("voice notes: Hinglish is detected on Auto and written in English lette
     expect(route).toMatch(/doubtful = shakySpeech\(heard\)/);
   });
 });
+
+describe("plan phases: one setup phase, never both", () => {
+  const rows = async (text: string, type: "website" | "mobile_app" = "website") => {
+    const { buildPlan, defaultSettings } = await import("./plan");
+    const a = buildAnalysis(typed(text), null, {}, undefined, ref);
+    const b = buildBrief(a, ref);
+    return buildPlan(b, a.questions, type, defaultSettings(ref), ref, a.variant).rows.map((r) => r.label);
+  };
+  it("a simple brochure site keeps only Tech setup", async () => {
+    const labels = await rows(CA_EMAIL);
+    expect(labels).toContain("Tech setup");
+    expect(labels).not.toContain("Framework and architecture");
+  });
+  it("a shop site has Framework and architecture and no separate Tech setup", async () => {
+    const labels = await rows("Need an online store website for my saree boutique with payments and login, 8 pages. Budget 80k.");
+    expect(labels).toContain("Framework and architecture");
+    expect(labels).not.toContain("Tech setup");
+  });
+  it("an app has one framework phase too", async () => {
+    const labels = await rows("Need an Android app for my gym with member login. Budget 1.5 lakh.", "mobile_app");
+    expect(labels.filter((l) => /framework|setup/i.test(l))).toEqual(["Framework and architecture"]);
+  });
+});
