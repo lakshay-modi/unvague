@@ -168,12 +168,22 @@ export function distinctTitle(title: string, drafts: Pick<Draft, "id" | "title">
   return specific && !taken.has(specific.toLowerCase()) ? specific : plain;
 }
 
+/** The same text saved twice (a double click, samples loaded again) is listed once: the newest. */
+export function uniqueDrafts<T extends Pick<Draft, "sources">>(newestFirst: T[]): T[] {
+  const seen = new Set<string>();
+  return newestFirst.filter((d) => {
+    const key = requestKey(d.sources ?? []);
+    if (!key) return true;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export async function listDrafts(): Promise<Draft[]> {
   try {
     const all = await entries<string, Draft>(db());
-    return all
-      .map(([, d]) => upgrade(d))
-      .sort((a, b) => b.updatedAt - a.updatedAt);
+    return uniqueDrafts(all.map(([, d]) => upgrade(d)).sort((a, b) => b.updatedAt - a.updatedAt));
   } catch {
     return [];
   }

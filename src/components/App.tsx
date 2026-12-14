@@ -578,7 +578,10 @@ export default function App() {
               const [[{ buildAnalysis }, { buildBrief }], { SAMPLE_PROJECTS }] =
                 await Promise.all([loadEngine(), import("@/lib/samples")]);
               const base = Date.now();
+              const existing = await listDrafts();
               for (const [k, p] of SAMPLE_PROJECTS.entries()) {
+                // A sample already in the list is not saved a second time.
+                if (sameRequest(existing, [{ text: p.text }])) continue;
                 const sources: SourceDoc[] = [
                   {
                     id: "typed",
