@@ -189,7 +189,7 @@ type Topic = "scope" | "content" | "style" | "time" | "other";
 const TOPIC_OF: Record<string, Topic> = { deliverable: "scope", scope: "scope", features: "scope", platform: "scope", content: "content", style: "style", deadline: "time", budget: "time", done: "other", other: "other" };
 const TOPIC_NAME: Record<ReplyLang, Record<Topic, string>> = {
   english: { scope: "What it includes", content: "Content", style: "Look and feel", time: "Timing and budget", other: "Other details" },
-  hinglish: { scope: "Kaam mein kya hoga", content: "Content", style: "Look aur feel", time: "Time aur budget", other: "Baaki details" },
+  hinglish: { scope: "Kaam ke baare mein", content: "Text aur photos", style: "Design", time: "Time aur budget", other: "Kuch aur baatein" },
 };
 
 /**
@@ -319,7 +319,7 @@ export function greeting(input: Pick<ReplyInput, "style" | "lang" | "tone" | "cl
 
 const HEADS: Record<ReplyLang, { first: [string, string]; rest: string; asked: string }> = {
   english: { first: ["Before I can start, I need this answer:", "Before I can start, I need these answers:"], rest: "And a few more details:", asked: "You asked:" },
-  hinglish: { first: ["Kaam shuru karne se pehle yeh jawab zaroori hai:", "Kaam shuru karne se pehle yeh jawab zaroori hain:"], rest: "Aur kuch details:", asked: "Aapne poocha:" },
+  hinglish: { first: ["Kaam shuru karne se pehle yeh jawab zaroori hai:", "Kaam shuru karne se pehle yeh jawab zaroori hain:"], rest: "Kuch aur sawaal:", asked: "Aapne poocha:" },
 };
 
 /**
@@ -552,6 +552,12 @@ export function fitAiReply(input: ReplyInput, ai: AiReply): AiReply {
     if (out.goalLine && broken(out.goalLine)) out.goalLine = "";
     if (out.answers?.some(broken)) out.answers = undefined;
   }
+  // A lone "Taaki main … samajh sakun." goes back onto the sentence it belongs to.
+  out.opening = joinFragments(out.opening);
+  out.nextStep = joinFragments(out.nextStep);
+  if (out.goalLine) out.goalLine = joinFragments(out.goalLine);
+  out.questions = out.questions.map(joinFragments);
+  if (out.defaults) out.defaults = out.defaults.map(joinFragments);
   // "raha/rahi", "karunga/karungi": one form, never both with a slash.
   const one = (t: string) => t.replace(/\b(\p{L}+)\/(\p{L}+)\b/gu, (m, a: string, b: string) => (/^(?:rah|kar|chah|bhej|d|l|j|ga|gi)/i.test(a) && a.slice(0, 3).toLowerCase() === b.slice(0, 3).toLowerCase() ? a : m));
   out.opening = one(out.opening);
@@ -567,6 +573,31 @@ export function fitAiReply(input: ReplyInput, ai: AiReply): AiReply {
     if (out.answers) out.answers = out.answers.map(theirs);
   }
   return out;
+}
+
+/** A sentence that can't stand alone: it starts with "so that", "because" or their Hindi words. */
+const FRAGMENT_START = /^(?:taaki|takki|jisse|jis se|jisme|kyunki|kyonki|ki|so that|so as to|because|in order to)\b/i;
+
+/** The sentences of a line, each with its end mark. */
+const sentencesOf = (t: string) => t.match(/[^.!?]+[.!?]*/g)?.map((x) => x.trim()).filter(Boolean) ?? [];
+
+/**
+ * A fragment ("Taaki main aapki zaroorat samajh sakun.") joined back onto the sentence before it,
+ * as it was meant: "Kuch sawaal hain, taaki main aapki zaroorat samajh sakun." One with no sentence
+ * before it stays, and the checker turns the draft down.
+ */
+export function joinFragments(t: string): string {
+  const out: string[] = [];
+  for (const s of sentencesOf(t)) {
+    if (FRAGMENT_START.test(s) && out.length) out[out.length - 1] = `${out[out.length - 1].replace(/[.!?]+$/, "")}, ${s.charAt(0).toLowerCase()}${s.slice(1)}`;
+    else out.push(s);
+  }
+  return out.length ? out.join(" ") : t;
+}
+
+/** The fragments left in a draft: sentences that start with "Taaki", "Kyunki", "So that"… */
+export function fragmentsIn(lines: string[]): string[] {
+  return lines.flatMap(sentencesOf).filter((s) => FRAGMENT_START.test(s));
 }
 
 /**
@@ -619,6 +650,9 @@ export function checkAiReply(input: ReplyInput, ai: AiReply): string[] {
   };
   if (lang === "english" && [ai.opening, ai.nextStep, ai.subject, ai.goalLine ?? ""].some(hindiIn)) problems.push("Hinglish in an English reply");
   if (lang === "hinglish" && ai.questions.some((q) => !isHinglish(q))) problems.push("English question in a Hinglish reply");
+  // Grammar: no sentence fragments ("Taaki main … samajh sakun." on its own).
+  const fragments = fragmentsIn([ai.opening, ai.nextStep, ai.goalLine ?? "", ...ai.questions, ...(ai.defaults ?? []), ...(ai.answers ?? [])]);
+  if (fragments.length) problems.push(`sentence fragment: ${fragments.map((f) => `“${f}”`).join(", ")}`);
   return problems;
 }
 
