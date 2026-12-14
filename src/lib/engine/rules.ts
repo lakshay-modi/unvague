@@ -141,7 +141,7 @@ export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate =
   const print = variantOf(type, sources.map((s) => s.text).join("\n")) === "print";
   if (print) {
     const size = firstMatch(sources, PRINT_SIZE_PATTERN);
-    if (size) items.push(item("confirmed", "scope", `Size: ${size.quote}`, size));
+    if (size) items.push(item("confirmed", "scope", `Size: ${size.quote.replace(/\b([ab])([3-6])\b/gi, (_, l: string, n: string) => `${l.toUpperCase()}${n}`)}`, size));
     const ready = firstMatch(sources, PRINT_READY_PATTERN);
     if (ready) items.push(item("confirmed", "platform", `Print files: ${ready.quote}`, ready));
   }

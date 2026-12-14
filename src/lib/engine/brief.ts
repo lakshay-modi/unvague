@@ -155,7 +155,19 @@ export function buildBrief(analysis: Analysis, ref: Date = new Date()): Brief {
       return { id: i.id, key: i.decisionKey, text: pointText(i), ...(summary ? { summary } : {}), receipt: i.receipt, done: false };
     });
 
-  return { title: `${PROJECT_TYPE_LABEL[analysis.projectType]} brief`, fields, deliverables, contacts: analysis.contacts ?? [], clientAsks: analysis.clientAsks ?? [] };
+  // Paper sizes as printers write them: "A4", never "a4".
+  const sized = fields.map((f) => (f.status === "confirmed" && /\b[ab][3-6]\b/.test(f.value) ? { ...f, value: f.value.replace(/\b([ab])([3-6])\b/g, (_, l: string, n: string) => `${l.toUpperCase()}${n}`), original: f.original.replace(/\b([ab])([3-6])\b/g, (_, l: string, n: string) => `${l.toUpperCase()}${n}`) } : f));
+  // "Print ready files by 20 Dec": one deadline card that says what is due, not the same words
+  // again as a separate Print files card.
+  const dl = sized.find((f) => f.key === "deadline" && f.status === "confirmed");
+  const pf = sized.find((f) => f.key === "platform" && f.status === "confirmed");
+  const together = analysis.variant === "print" && dl && pf && pf.receipts.some((r) => dl.receipts.some((d) => d.sourceId === r.sourceId && d.start - r.end >= 0 && d.start - r.end < 40));
+  const shown = together
+    ? sized
+        .filter((f) => f !== pf)
+        .map((f) => (f === dl ? { ...f, value: `Print-ready files ${f.value.charAt(0).toLowerCase()}${f.value.slice(1)}`, original: f.original === f.value ? `Print-ready files ${f.value.charAt(0).toLowerCase()}${f.value.slice(1)}` : f.original, sourceReceipts: [...pf.sourceReceipts, ...f.sourceReceipts] } : f))
+    : sized;
+  return { title: `${PROJECT_TYPE_LABEL[analysis.projectType]} brief`, fields: shown, deliverables, contacts: analysis.contacts ?? [], clientAsks: analysis.clientAsks ?? [] };
 }
 
 /** Confirmed fields already shown as checklist lines, so the brief doesn't say them twice. */
