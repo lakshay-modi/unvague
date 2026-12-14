@@ -147,10 +147,11 @@ export function questionsForTone<T extends { priority: string }>(questions: T[],
   return questions.filter((q) => keep.has(q));
 }
 
-/** The tone a draft's reply uses: the user's pick, else formal for an email and how the client wrote for WhatsApp. */
+/** The tone a draft's reply uses: the user's pick, else formal for an email and how the client wrote for WhatsApp (Short only when picked). */
 export function replyToneOf(state: { style?: ReplyStyle; tone?: ReplyTone } | undefined, sources: Pick<SourceDoc, "text" | "chatFrom">[]): ReplyTone {
   const style = state?.style ?? detectStyle(sources);
-  return state?.tone ?? (style === "email" ? "formal" : detectTone(sources));
+  const written = detectTone(sources);
+  return state?.tone ?? (style === "email" ? "formal" : written === "short" ? "friendly" : written);
 }
 
 /** How the client wrote: formal ("Dear Sir… Regards"), short (a quick line), or friendly. */

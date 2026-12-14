@@ -61,7 +61,9 @@ export function ReplyPanel({
   const detected = useMemo(() => detectLang(draft.sources), [draft.sources]);
   const toneWritten = useMemo(() => detectTone(draft.sources), [draft.sources]);
   // An email is formal unless the user picks otherwise; WhatsApp mirrors how the client wrote.
-  const tone: ReplyTone = state.tone ?? (style === "email" ? "formal" : toneWritten);
+  // Short (five questions at most) is the user's pick: a client who wrote tersely still gets every
+  // question, in a friendly reply; the Short button notes how they wrote.
+  const tone: ReplyTone = state.tone ?? (style === "email" ? "formal" : toneWritten === "short" ? "friendly" : toneWritten);
   const namedIn = useMemo(() => clientNameOf(draft.sources), [draft.sources]);
   const clientName = state.clientName ?? namedIn;
   const clientBusiness = useMemo(() => brandOf(draft.sources.map((x) => x.text).join("\n")), [draft.sources]);
