@@ -17,6 +17,7 @@ import {
   replyPlan,
   mailtoFits,
   mailtoLink,
+  questionsForTone,
   templateReply,
   whatsappLink,
   type AiReply,
@@ -77,7 +78,8 @@ export function ReplyPanel({
   const contacts = draft.brief.contacts ?? draft.analysis.contacts ?? [];
   const phone = contacts.find((c) => c.kind === "phone")?.value;
   const email = contacts.find((c) => c.kind === "email")?.value;
-  const asked = draft.questions.map((q) => ({ q, text: askIn(q, replyLang, draft.analysis.projectType) })).filter((x) => x.text);
+  // Short asks only the questions that matter most; the rest wait for the brief.
+  const asked = questionsForTone(draft.questions, tone).map((q) => ({ q, text: askIn(q, replyLang, draft.analysis.projectType) })).filter((x) => x.text);
   const input: ReplyInput = {
     style,
     lang,

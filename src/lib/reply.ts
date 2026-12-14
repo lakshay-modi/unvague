@@ -133,6 +133,26 @@ export function clientNameOf(sources: Pick<SourceDoc, "text" | "chatFrom">[]): s
   return undefined;
 }
 
+/** The Short tone asks at most this many questions: the ones that block the start first. */
+export const SHORT_MAX = 5;
+
+/**
+ * The questions a reply in this tone asks: all of them, or for Short the five that matter most
+ * (blockers first, then in review order), kept in review order.
+ */
+export function questionsForTone<T extends { priority: string }>(questions: T[], tone: ReplyTone | undefined): T[] {
+  if (tone !== "short" || questions.length <= SHORT_MAX) return questions;
+  const rank = (q: T) => (q.priority === "blocker" ? 0 : q.priority === "important" ? 1 : 2);
+  const keep = new Set(questions.map((q, i) => ({ q, i })).sort((a, b) => rank(a.q) - rank(b.q) || a.i - b.i).slice(0, SHORT_MAX).map((x) => x.q));
+  return questions.filter((q) => keep.has(q));
+}
+
+/** The tone a draft's reply uses: the user's pick, else formal for an email and how the client wrote for WhatsApp. */
+export function replyToneOf(state: { style?: ReplyStyle; tone?: ReplyTone } | undefined, sources: Pick<SourceDoc, "text" | "chatFrom">[]): ReplyTone {
+  const style = state?.style ?? detectStyle(sources);
+  return state?.tone ?? (style === "email" ? "formal" : detectTone(sources));
+}
+
 /** How the client wrote: formal ("Dear Sir… Regards"), short (a quick line), or friendly. */
 export function detectTone(sources: Pick<SourceDoc, "text">[]): ReplyTone {
   const text = sources.map((s) => s.text).join("\n");

@@ -29,6 +29,7 @@ import { ReplyPanel } from "./ReplyPanel";
 import { playVoiceAt, VoicePlayer } from "./VoicePlayer";
 import { formatTime, momentAt } from "@/lib/transcript";
 import { PlanTab } from "./PlanTab";
+import { questionsForTone, replyToneOf } from "@/lib/reply";
 import { FullBrief, withDeepQuestions } from "./FullBrief";
 import { FEATURES } from "@/lib/features";
 import {
@@ -276,7 +277,7 @@ export function ReviewView({
               seen={seen}
               onViewPlan={viewPlan}
               extra={<FullBrief draft={draft} onChange={onChange} onQuestions={() => setTab("questions")} />}
-              toSend={questions.length}
+              toSend={questionsForTone(questions, replyToneOf(draft.reply, sources)).length}
             />
           </div>
         )}
