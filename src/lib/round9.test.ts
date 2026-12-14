@@ -450,3 +450,25 @@ describe("AI reply polish", async () => {
     expect(panel).toMatch(/void writeWithAi\(false\)/);
   });
 });
+
+describe("Hinglish reply grammar", async () => {
+  const { buildAnalysis } = await import("./engine/analyze");
+  const { fitAiReply, replyPlan } = await import("./reply");
+
+  it("no \"aapke laga dunga\", and a cloud kitchen isn't given Services and Gallery pages", () => {
+    const text = "Humko apne cloud kitchen ke liye ek website chahiye. Menu dikhana hai aur WhatsApp pe order lena hai.";
+    const a = buildAnalysis(typed(text), null, {}, undefined, ref);
+    const fallbacks = replyPlan(a.questions, a.projectType, "hinglish", text).map((p) => p.fallback ?? "");
+    const all = fallbacks.join("\n");
+    expect(all).not.toMatch(/aapke laga|kar lena/);
+    expect(all).toMatch(/Home, Menu, How to order, About aur Contact/);
+    expect(all).not.toMatch(/Services, Gallery/);
+  });
+
+  it("an AI line with a possessive and no noun is replaced", () => {
+    const input = { style: "whatsapp" as const, lang: "hinglish" as const, confirmed: [], questions: ["Text aur photos aap denge, ya main arrange karun?"], plan: [{ topic: "Content", blocker: false, fallback: "Agar abhi ready nahi hain, toh main placeholder se shuru karunga." }] };
+    const out = fitAiReply(input, { subject: "", goalLine: "", opening: "Thanks ji!", nextStep: "Jawab milte hi brief bhejunga.", questions: ["Photos aap denge ya main aapke laga dunga?"], defaults: ["Baad mein aapke laga dunga."] });
+    expect(out.questions[0]).toBe(input.questions[0]);
+    expect(out.defaults![0]).toBe(input.plan[0].fallback);
+  });
+});
