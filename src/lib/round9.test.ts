@@ -489,3 +489,15 @@ describe("live-found: a menu card read with the AI", async () => {
     expect(buildPlan(b, a.questions, a.projectType, defaultSettings(ref), ref, a.variant).rows.map((r) => r.label)).not.toContain("Design: Print ready");
   });
 });
+
+describe("live-found: \"small\" before one item", async () => {
+  const { buildAnalysis } = await import("./engine/analyze");
+  it("is never asked about as the project's size", () => {
+    const t = "Dear Sir,\n\nWe need a new website for our law firm. We also want a small logo refresh for the firm. Budget Rs. 50,000.\n\nRegards,\nVikram";
+    const ai = { projectType: "website" as const, tensions: [], items: [{ status: "unclear" as const, decisionKey: "scope", title: "Size of the project", quote: "small", why: "x", question: "When you say “small”, do you mean the design, the number of pages, or the budget?" }] };
+    for (const a of [buildAnalysis(typed(t), null, {}, undefined, ref), buildAnalysis(typed(t), ai as never, {}, undefined, ref)])
+      expect(a.questions.map((q) => q.text).join("\n")).not.toMatch(/“small”/);
+    // "a small website" is still asked about.
+    expect(buildAnalysis(typed("Need a small website for my shop."), null, {}, undefined, ref).questions.map((q) => q.text).join("\n")).toMatch(/small/);
+  });
+});
