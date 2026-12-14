@@ -34,6 +34,8 @@ export interface Draft {
   deep?: Deep;
   /** Sentences shared with the other requests split from the same message ("15k total"). */
   shared?: string[];
+  /** Split from a longer message with one budget for every job: the other jobs' titles. */
+  sharedWith?: string[];
   /** The rules version the draft was read with (see ENGINE_VERSION). */
   engine?: string;
   /** When it was last read: relative deadlines count from this day. */

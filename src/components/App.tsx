@@ -37,6 +37,8 @@ const loadEngine = () =>
     import("@/lib/engine/mask"),
     import("@/lib/engine/requests"),
   ]);
+/** The other jobs one budget is shared with, by title: "₹25,000 shared with Instagram posts for the gym". */
+const budgetSharedWith = (part: RequestPart, all: RequestPart[]) => (part.sharedKeys?.includes("budget") ? all.filter((p) => p !== part).map((p) => p.label) : undefined);
 const ReviewView = dynamic(() => loadReview().then((m) => m.ReviewView));
 const ConfirmView = dynamic(() => loadConfirm().then((m) => m.ConfirmView));
 const RequestChooser = dynamic(() => import("./RequestChooser").then((m) => m.RequestChooser));
@@ -295,8 +297,8 @@ export default function App() {
    * request again updates its draft instead of adding another copy with a different score;
    * the plan settings and the client's name are kept.
    */
-  const readAndSave = useCallback(async (sources: SourceDoc[], replace?: Draft, name?: string, shared?: string[], keep = false): Promise<Draft> => {
-    const [{ buildAnalysis }, { buildBrief }, { maskText }, { titleOf, brandOf, freshTitle }] = await loadEngine();
+  const readAndSave = useCallback(async (sources: SourceDoc[], replace?: Draft, name?: string, shared?: string[], keep = false, sharedWith?: string[]): Promise<Draft> => {
+    const [{ buildAnalysis }, { buildBrief, nameSharedBudget }, { maskText }, { titleOf, brandOf, freshTitle }] = await loadEngine();
     let maskMap: Record<string, string> = {};
     const masked = sources.map((s) => {
       const m = maskText(s.text, maskMap);
@@ -336,7 +338,7 @@ export default function App() {
     const base = name ?? titleOf(sources);
     const brand = brandOf(sources.map((s) => s.text).join("\n"));
     const title = distinctTitle(base, await listDrafts(), replace?.id, brand && / for the [^,]+$/.test(base) ? base.replace(/ for the [^,]+$/, ` for ${brand}`) : undefined);
-    const fresh = { title, createdAt: now, updatedAt: now, sources, analysis, brief: buildBrief(analysis), questions: analysis.questions, engine: ENGINE_VERSION, readAt: now, ai, maskMap, ...(shared?.length ? { shared } : {}) };
+    const fresh = { title, createdAt: now, updatedAt: now, sources, analysis, brief: nameSharedBudget(buildBrief(analysis), sharedWith ?? replace?.sharedWith), questions: analysis.questions, engine: ENGINE_VERSION, readAt: now, ai, maskMap, ...(shared?.length ? { shared } : {}), ...((sharedWith ?? replace?.sharedWith)?.length ? { sharedWith: sharedWith ?? replace?.sharedWith } : {}) };
     // Replacing an earlier review (the user said so): same draft, new brief, questions and plan.
     const d: Draft = replace
       ? keep
@@ -353,7 +355,7 @@ export default function App() {
   }, []);
 
   const analyze = useCallback(
-    async (sources: SourceDoc[], replace?: Draft, name?: string, shared?: string[]) => {
+    async (sources: SourceDoc[], replace?: Draft, name?: string, shared?: string[], sharedWith?: string[]) => {
       setAnalyzingText(
         sources
           .map((s) => s.text)
@@ -364,7 +366,7 @@ export default function App() {
       window.scrollTo({ top: 0 });
       const started = Date.now();
       const myRun = ++run.current;
-      const d = await readAndSave(sources, replace, name, shared);
+      const d = await readAndSave(sources, replace, name, shared, false, sharedWith);
       linked.current = d.id;
       // Keep the reading screen up long enough to be read, not flash past.
       const wait = 1400 - (Date.now() - started);
@@ -390,8 +392,8 @@ export default function App() {
           clearAttachments();
           setReopened(saved.id);
           showReview(saved);
-        } else analyze(part.sources, undefined, part.label, part.shared);
-        for (const other of all.filter((p) => p !== part)) if (!sameRequest(await listDrafts(), other.sources)) await readAndSave(other.sources, undefined, other.label, other.shared);
+        } else analyze(part.sources, undefined, part.label, part.shared, budgetSharedWith(part, all));
+        for (const other of all.filter((p) => p !== part)) if (!sameRequest(await listDrafts(), other.sources)) await readAndSave(other.sources, undefined, other.label, other.shared, false, budgetSharedWith(other, all));
         setDrafts(await listDrafts());
       })();
     },

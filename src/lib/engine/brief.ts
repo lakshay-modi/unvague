@@ -228,3 +228,22 @@ export function questionsToText(questions: Question[], style: "whatsapp" | "emai
   }
   return `Hi,\n\nThanks for sharing the project details. Before I start, could you help me confirm a few points so the work matches what you have in mind?\n\n${list}\n\nOnce I have these, I'll send a final brief for your approval.\n\nBest regards`;
 }
+
+/**
+ * One budget for several split jobs: the budget card names the other jobs it is shared with
+ * ("₹25,000 shared with Instagram posts for the gym"), never reads as this job's own budget.
+ */
+export function nameSharedBudget(brief: Brief, jobs: string[] | undefined): Brief {
+  const others = (jobs ?? []).map((j) => j.trim()).filter(Boolean);
+  if (!others.length) return brief;
+  const list = others.length < 2 ? others[0] : `${others.slice(0, -1).join(", ")} and ${others[others.length - 1]}`;
+  return {
+    ...brief,
+    fields: brief.fields.map((f) => {
+      if (f.key !== "budget" || f.status !== "confirmed" || !f.value.trim()) return f;
+      const amount = f.value.replace(/\s*total, shared with the other work \(not this job's own budget\)$/, "").replace(/\s*shared with .+$/, "");
+      const value = `${amount} shared with ${list}`;
+      return { ...f, value, original: f.original === f.value ? value : f.original };
+    }),
+  };
+}

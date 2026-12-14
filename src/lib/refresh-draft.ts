@@ -1,7 +1,7 @@
 import { withDeepQuestions } from "@/components/FullBrief";
 import { ENGINE_VERSION, type Draft } from "./drafts";
 import { buildAnalysis } from "./engine/analyze";
-import { buildBrief } from "./engine/brief";
+import { buildBrief, nameSharedBudget } from "./engine/brief";
 import { freshTitle } from "./engine/requests";
 
 const dayOf = (t: number) => new Date(t).toDateString();
@@ -32,7 +32,7 @@ export function refreshableHere(d: Draft): boolean {
 export function refreshDraft(d: Draft, now = Date.now()): Draft {
   const today = new Date(now);
   const analysis = buildAnalysis(d.sources, d.ai ?? null, d.maskMap ?? {}, d.analysis.aiNote, today);
-  const rebuilt = buildBrief(analysis, today);
+  const rebuilt = nameSharedBudget(buildBrief(analysis, today), d.sharedWith);
   const done = new Set(d.brief.deliverables.filter((x) => x.done).map((x) => x.id));
   const edited = (q: { from: string; priority: string }) => d.questions.find((o) => o.from === q.from && o.priority === q.priority && o.original !== undefined && o.text !== o.original);
   return {
