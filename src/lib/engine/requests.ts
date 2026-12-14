@@ -387,7 +387,9 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
   // One client's look ("look calm aur natural hona chahiye") fits every part of the message: a part
   // that says nothing about its look gets that note too.
   const LOOK = /[^,.;!?\n]*\b(?:look|feel|vibe|theme|aesthetic)\b[^,.;!?\n]*/i;
-  if (real.length > 1 && new Set(real.map((x) => x.sender).filter(Boolean)).size <= 1) {
+  // A part with a look of its own ("earthy colours", "bright look") keeps only its own.
+  const OWN_LOOK = /\b(?:look|feel|vibe|theme|aesthetic|colou?rs?|rang|style|palette|tones?|earthy|pastel|minimal(?:ist)?|dark|bright|vibrant|calm|modern|premium|elegant|playful)\b/i;
+  if (real.length > 1 && !real.some((g) => g.client) && new Set(real.map((x) => x.sender).filter(Boolean)).size <= 1) {
     const notes = real.map((g) =>
       g.pieces.flatMap((p) => {
         const m = LOOK.exec(p.text);
@@ -398,7 +400,7 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
       }),
     );
     real.forEach((g, k) => {
-      if (notes[k].length) return;
+      if (notes[k].length || g.pieces.some((p) => OWN_LOOK.test(p.text) && !shared.includes(p))) return;
       for (const n of notes.flat()) if (!g.pieces.some((p) => p.sourceId === n.sourceId && p.start <= n.start && p.end >= n.end)) g.pieces.push(n);
       g.pieces.sort((a, b) => (a.sourceId === b.sourceId ? a.start - b.start : sources.findIndex((d) => d.id === a.sourceId) - sources.findIndex((d) => d.id === b.sourceId)));
     });
@@ -410,7 +412,8 @@ export function splitRequests(sources: SourceDoc[], ref: Date = new Date()): Req
         const mine = g.pieces.filter((p) => p.sourceId === doc.id);
         if (!mine.length) return null;
         const all = sentences(doc);
-        if (real.length === 1 || mine.length === all.length) return doc;
+        // Whole only when every sentence is in this part, not when the counts merely match.
+        if (real.length === 1 || all.every((x) => mine.some((p) => p.start <= x.start && p.end >= x.end))) return doc;
         const text = joinPieces(mine, [doc]);
         // A cut-down copy: page numbers and timings no longer line up, so they are dropped.
         return { ...doc, id: `${doc.id}~${k + 1}`, name: doc.name, text, pages: undefined } as SourceDoc;
