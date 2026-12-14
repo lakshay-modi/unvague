@@ -65,3 +65,24 @@ describe("review titles are never numbered", () => {
     expect(old.title).toBe("Website for the gym");
   });
 });
+
+describe("voice notes: Hinglish is detected on Auto and written in English letters", () => {
+  const t = (text: string, logprob: number) => ({ text, language: "en", segments: [{ start: 0, end: 4, text, logprob }], words: [] });
+  it("keeps the Hindi reading when Whisper is surer of it than of the English one", async () => {
+    const { preferHindi } = await import("./transcript");
+    expect(preferHindi(t("Mujhe gym ki website chahiye", -0.4), t("मुझे जिम की वेबसाइट चाहिए", -0.3), true)).toBe(true);
+    expect(preferHindi(t("Muje gem key website chai", -0.9), t("मुझे जिम की वेबसाइट चाहिए", -0.35), false)).toBe(true);
+  });
+  it("real English stays English", async () => {
+    const { preferHindi } = await import("./transcript");
+    expect(preferHindi(t("I need a website for my gym", -0.2), t("आई नीड अ वेबसाइट फॉर माय जिम", -0.7), false)).toBe(false);
+    expect(preferHindi(t("I need a website", -0.2), t("I need a website", -0.2), false)).toBe(false);
+  });
+  it("Hindi mode is romanised like Auto, and the misheard-words warning stays", async () => {
+    const { readFileSync } = await import("node:fs");
+    const route = readFileSync("src/app/api/transcribe/route.ts", "utf8");
+    expect(route).toMatch(/if \(DEVANAGARI\.test\(heard\.text\)\) \{/);
+    expect(route).not.toMatch(/lang === "auto" && DEVANAGARI\.test\(heard\.text\)/);
+    expect(route).toMatch(/doubtful = shakySpeech\(heard\)/);
+  });
+});
