@@ -13,7 +13,7 @@ describe("build timeline", () => {
   it("schedules only confirmed deliverables and lists open decisions as blockers", () => {
     const { a, brief } = make("Need a logo for my bakery by 20 December.");
     const p = buildPlan(brief, a.questions, a.projectType, { start: "2026-12-07", hoursPerWeek: 20, hours: {} }, ref);
-    expect(p.rows.filter((r) => r.build).map((r) => r.label)).toEqual(["Build: A logo for my bakery"]);
+    expect(p.rows.filter((r) => r.build).map((r) => r.label)).toEqual(["Design: Logo"]);
     expect(p.blocked.map((b) => b.label)).toContain("Budget");
     expect(p.blocked.every((b) => b.question === null || b.question > 0)).toBe(true);
   });

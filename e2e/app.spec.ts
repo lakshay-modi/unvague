@@ -464,7 +464,7 @@ test("build plan: plan, fit check, blockers and calendar export", async ({
   });
   await page.getByRole("button", { name: "Go to Plan", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Work plan" })).toBeVisible();
-  await expect(page.getByText("Build: A logo for my bakery")).toBeVisible();
+  await expect(page.getByText("Design: Logo", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("status").filter({ hasText: /deadline/ }),
   ).toBeVisible();
