@@ -198,6 +198,18 @@ export function namesAmount(quote: string): boolean {
   return /[\d०-९]/.test(quote) || NUMBER_WORD.test(quote);
 }
 
+/** Words that only join others: never a point of their own. */
+const ONLY_JOINERS = /^[\s,.;:/&+-]*(?:(?:and|or|but|yet|also|aur|ya|lekin|par|with|the|a|an|n)[\s,.;:/&+-]*)+$/i;
+
+/** Taste words: two of them describe one look ("modern" and "simple", "simple but premium"), never a clash. */
+const TASTE = /^(?:simple|simpler|basic|clean|minimal|minimalist|modern|premium|elegant|sleek|classy|luxury|luxurious|fresh|bold|professional|stylish|trendy|cool|beautiful|attractive|nice|good|user[- ]friendly|easy|use|to|high[- ]end|look(?:ing)?|feel|design|sa|si|lagna|chahiye|and|but|yet|aur|par|lekin|very|keep|it|a|an|the|nice|and|should|be|look|website|site|app)$/i;
+const tasteOnly = (q: string) => {
+  const words = q.toLowerCase().split(/[\s,.!?;:/&-]+/).filter(Boolean);
+  return words.length > 0 && words.every((w) => TASTE.test(w)) && words.some((w) => !/^(?:and|but|yet|aur|par|lekin|very|keep|it|a|an|the|should|be|look|website|site|app|to|use|sa|si|lagna|chahiye|feel|design|looking)$/.test(w));
+};
+/** A price or amount: set against a taste word it is the freelancer's judgment, not the client's clash. */
+const MONEY_QUOTE = /₹|\brs\.?|\binr\b|\bbudget\b|\d\s*(?:k|lakh|thousand)\b|\d{4,}|\d{1,3}(?:,\d{2,3})+/i;
+
 export function buildAnalysis(
   sources: SourceDoc[],
   ai: AiResult | null,
@@ -225,8 +237,8 @@ export function buildAnalysis(
     }
     const receipt = tidy(found, sources);
     if (!receipt || onlyContact(receipt, contacts)) continue;
-    // A quote of only punctuation (",") points at nothing.
-    if (!/[\p{L}\p{N}]/u.test(receipt.quote)) continue;
+    // A quote of only punctuation (",") or a joining word ("and" in "modern and user-friendly") points at nothing.
+    if (!/[\p{L}\p{N}]/u.test(receipt.quote) || ONLY_JOINERS.test(receipt.quote)) continue;
     // "small" in "a small bakery" (or the quote "small bakery") describes the business, not the work.
     if (a.status === "unclear" && aboutTheBusiness(receipt, sources)) continue;
     // Selling words ("the best", "world-class") aren't requirements to question.
@@ -407,13 +419,23 @@ export function buildAnalysis(
     const SIZE = /^(?:(?:a|an|the|very|keep it|nice and)\s+)?(?:simple|basic|small|minimal|clean|lightweight|sada|saadi)(?:\s+(?:website|site|app|design|page|one))?$/i;
     const FEATURE = /\b(?:book\w*|payments?|pay|login|sign[- ]?up|orders?|ordering|cart|shop|store|gallery|blog|chat|whatsapp|menu|form|map|reviews?|notifications?|admin|dashboard|e-?commerce)\b/i;
     const sizeVsFeature = (SIZE.test(t.a.quote.trim()) && FEATURE.test(t.b.quote)) || (SIZE.test(t.b.quote.trim()) && FEATURE.test(t.a.quote));
-    if (old[0] !== old[1] || business || corrected || sizeVsFeature) tensions.splice(tensions.indexOf(t), 1);
+    // "modern" and "simple" are one look; "premium" against "₹40,000" is a judgment of the budget.
+    // Only "simple" set against "premium" (plain against rich) can pull apart; "modern" and "simple" can't.
+    const LUX = /\b(?:premium|luxury|luxurious|high[- ]end|classy|rich)\b/i;
+    const PLAIN = /\b(?:simple|simpler|basic|minimal|minimalist|sada|saadi)\b/i;
+    const plainVsRich = (LUX.test(t.a.quote) && PLAIN.test(t.b.quote)) || (LUX.test(t.b.quote) && PLAIN.test(t.a.quote));
+    const twoTastes = tasteOnly(t.a.quote) && tasteOnly(t.b.quote) && !plainVsRich;
+    const priceVsTaste = (MONEY_QUOTE.test(t.a.quote) && tasteOnly(t.b.quote)) || (MONEY_QUOTE.test(t.b.quote) && tasteOnly(t.a.quote));
+    if (old[0] !== old[1] || business || corrected || sizeVsFeature || twoTastes || priceVsTaste) tensions.splice(tensions.indexOf(t), 1);
   }
 
   for (const d of decisions) {
     const covered = items.some((i) => i.decisionKey === d.key && i.status !== "missing");
     if (!covered) {
-      items.push({ id: newId("m"), status: "missing", decisionKey: d.key, title: d.label, question: d.question, origin: "rules" });
+      // Never ask what the client already said: "in Figma" names the tool the designs go in.
+      const tool = /\b(figma|adobe xd|sketch|canva|photoshop|illustrator)\b/i.exec(sources.map((s) => s.text).join("\n"))?.[1];
+      const question = d.key === "done" && variant === "design" && tool ? "Who will approve the final designs?" : d.question;
+      items.push({ id: newId("m"), status: "missing", decisionKey: d.key, title: d.label, question, origin: "rules" });
     }
   }
 
