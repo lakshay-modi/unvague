@@ -85,6 +85,8 @@ export function FullBrief({ draft, onChange, onQuestions }: { draft: Draft; onCh
   const name = / for (.+)$/.exec(draft.title)?.[1];
   const thing = name ? `the ${made} for ${name}` : `this ${made}${business ? ` (${business === "food" ? "food business" : business})` : ""}`;
   const fresh = newChecksFor(draft.analysis, draft.sources);
+  // One number on both screens: the checks Go deeper will show, the same ones the panel counts.
+  const planned = buildDeep(draft.analysis, draft.sources, null).checks.length;
 
   if (!deep)
     return (
@@ -93,8 +95,8 @@ export function FullBrief({ draft, onChange, onQuestions }: { draft: Draft; onCh
           Quick check done. Want the full brief?
         </h2>
         <p data-deeper-blurb className="text-[15px] leading-relaxed text-ink-2">
-          Go deeper checks {fresh.length ? `${fresh.length} more thing${fresh.length === 1 ? "" : "s"}` : "the rest"} for {thing}
-          {fresh.length ? `: ${fresh.map((d) => d.label.toLowerCase()).join(", ")}` : ""}. The Quick check above stays as it is.
+          Go deeper checks {planned} more thing{planned === 1 ? "" : "s"} for {thing}
+          {fresh.length ? `, including ${fresh.map((d) => d.label.toLowerCase()).join(", ")}` : ""}. The Quick check above stays as it is.
         </p>
         <button
           type="button"
