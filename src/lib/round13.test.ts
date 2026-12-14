@@ -135,3 +135,12 @@ describe("final 5. polish", () => {
     expect(rows).not.toContain("Build: Booking");
   });
 });
+
+describe("final 5. split part label", () => {
+  it("a split part says \"this part of your message\", a whole message \"original · unedited\"", async () => {
+    const { sourceTag } = await import("./source-tag");
+    const parts = splitRequests(typed("Mujhe meri yoga studio ke liye website aur Instagram reels chahiye, calm aur natural look, budget 30000 total, 3 hafte mein."), ref);
+    expect(parts.map((p) => sourceTag(p.sources[0]))).toEqual(["this part of your message", "this part of your message"]);
+    expect(sourceTag(typed("Need a logo for my bakery.")[0])).toBe("original · unedited");
+  });
+});

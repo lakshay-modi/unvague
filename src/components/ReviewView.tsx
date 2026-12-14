@@ -32,6 +32,7 @@ import { PlanTab } from "./PlanTab";
 import { questionsForTone, replyToneOf } from "@/lib/reply";
 import { FullBrief, withDeepQuestions } from "./FullBrief";
 import { FEATURES } from "@/lib/features";
+import { sourceTag } from "@/lib/source-tag";
 import {
   AlertIcon,
   ArrowIcon,
@@ -1149,7 +1150,7 @@ function SourceCard({
               : source.name}
         </h2>
         <span className="font-mono text-xs text-ink-3">
-          {source.kind === "audio" ? "transcript · checked by you" : "original · unedited"}
+          {sourceTag(source)}
         </span>
       </div>
       {source.kind === "audio" && (
