@@ -48,3 +48,25 @@ describe("no Hinglish question about a bare quote", () => {
     expect(askIn(q("features", ["online class booking"]), "hinglish", "website")).toMatch(/online class booking/);
   });
 });
+
+describe("pages", () => {
+  it("counts 6 pages when one page lists its parts in brackets", async () => {
+    const { pagesIn } = await import("./plan");
+    const a = buildAnalysis(typed("We need a new website with these pages: Home, About the Firm, Our Partners, Services (Audit, Taxation, GST Advisory), Insights, Contact Us. Budget Rs 90,000."), null, {}, undefined, ref);
+    expect(pagesIn(buildBrief(a, ref))).toBe(6);
+  });
+
+  it("a studio's pages question suggests classes, plans and trainers, even when the AI wrote it", async () => {
+    const { refreshAnalysis } = await import("./engine/analyze");
+    const { askIn } = await import("./phrasing");
+    const ai = { items: [{ status: "unclear", decisionKey: "scope", title: "Pages", quote: "Website chahiye", why: "", question: "Which pages do you need, for example Home, About, Services, Contact?" }] };
+    for (const [text, r] of [["Namaste, mera Pranav Yoga Studio hai. Website chahiye.", ai], ["Need a website for my dance studio Nritya Kala, budget 30000.", null]] as const) {
+      const a = buildAnalysis(typed(text), r as never, {}, undefined, ref);
+      for (const x of [a, refreshAnalysis(a)]) {
+        const q = x.questions.find((q) => q.decisionKey === "scope")!;
+        expect(q.text).toMatch(/Classes and timetable, Membership plans, Trainers/);
+        expect(askIn(q, "hinglish", "website")).toMatch(/Classes aur timetable, Membership plans, Trainers/);
+      }
+    }
+  });
+});
