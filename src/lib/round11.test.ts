@@ -266,3 +266,15 @@ describe("mail link limit", () => {
     expect(mailtoFits({ subject: "Questions", text: line.repeat(40).slice(0, 2500) })).toBe(false);
   });
 });
+
+describe("plan hours for a small brochure site", () => {
+  it("setup is small next to the build, and only one setup phase", async () => {
+    const { buildPlan, defaultSettings } = await import("./plan");
+    const a = buildAnalysis(typed("Need a simple 3 page website for my bakery: Home, Menu and Contact. Budget 15000."), null, {}, undefined, ref);
+    const rows = buildPlan(buildBrief(a, ref), a.questions, "website", defaultSettings(ref), ref).rows;
+    const setup = rows.filter((r) => /setup|framework/i.test(r.label));
+    expect(setup.map((r) => r.label)).toEqual(["Tech setup"]);
+    expect(setup[0].hours).toBeLessThanOrEqual(4);
+    expect(rows.find((r) => r.label.startsWith("Build:"))!.hours).toBeGreaterThanOrEqual(12);
+  });
+});
