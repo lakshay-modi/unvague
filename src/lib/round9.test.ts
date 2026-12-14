@@ -301,3 +301,24 @@ describe("plan phases are short, merged and sized", async () => {
     expect(phaseName("a menu card")).toBe("Menu card");
   });
 });
+
+describe("Go deeper for design-only work", async () => {
+  const { deepChecksFor } = await import("./engine/deep");
+  const s = (t: string) => [{ text: t }];
+
+  it("never offers launch updates, legal pages, class timings or membership prices", () => {
+    for (const [type, text] of [
+      ["website", "Need only the UI design in Figma for my gym website, no development. Membership plans and class timings pages."],
+      ["mobile_app", "Only UI/UX in Figma for my yoga studio app, no coding."],
+    ] as const) {
+      const ids = deepChecksFor(type, s(text)).map((d) => d.id);
+      for (const id of ["maintenance", "legal", "integrations", "gym-timings", "gym-plans"]) expect(ids, text).not.toContain(id);
+      expect(ids).toContain("brand-colours");
+    }
+  });
+
+  it("a gym website that is built still gets them", () => {
+    const ids = deepChecksFor("website", s("Need a website for my gym with membership plans and class timings.")).map((d) => d.id);
+    expect(ids).toEqual(expect.arrayContaining(["maintenance", "legal", "gym-timings", "gym-plans"]));
+  });
+});
