@@ -374,7 +374,7 @@ export function templateReply(input: ReplyInput): Reply {
 
 const MONTHS = "january|february|march|april|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec";
 const DAYS = "monday|tuesday|wednesday|thursday|friday|saturday|sunday";
-const FESTIVALS = "diwali|deepavali|holi|dussehra|rakhi|raksha bandhan|ganesh chaturthi|ganpati|eid|christmas|new year|republic day|independence day|navratri|pongal|onam";
+const FESTIVALS = "valentine|valentines|diwali|deepavali|holi|dussehra|rakhi|raksha bandhan|ganesh chaturthi|ganpati|eid|christmas|new year|republic day|independence day|navratri|pongal|onam";
 const RELATIVE = "tomorrow|tonight|next week|next month|this week|this weekend|kal|parso|agle hafte|agle mahine";
 const WORDS = new RegExp(`(?<![\\p{L}])(${MONTHS}|${DAYS}|${FESTIVALS}|${RELATIVE})(?![\\p{L}])`, "giu");
 

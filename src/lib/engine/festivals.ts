@@ -16,6 +16,7 @@ const FESTIVALS: Festival[] = [
   { name: "Raksha Bandhan", pattern: "raksha\\s?bandhan|rakhi|रक्षाबंधन|रक्षा बंधन|राखी", dates: ["2027-08-17"] },
   { name: "Ganesh Chaturthi", pattern: "ganesh\\s?chaturthi|ganpati|गणेश चतुर्थी|गणपति", dates: ["2027-09-04"] },
   { name: "Eid", pattern: "eid|ईद", dates: ["2027-03-10"], approx: true },
+  { name: "Valentine's Day", pattern: "valentine['’]?s?(?:\\s+day)?|वैलेंटाइन", dates: (y) => `${y}-02-14` },
   { name: "Christmas", pattern: "christmas|xmas|क्रिसमस", dates: (y) => `${y}-12-25` },
   { name: "New Year", pattern: "new\\s?year|नया साल|नए साल", dates: (y) => `${y}-01-01` },
   { name: "Republic Day", pattern: "republic\\s?day|गणतंत्र दिवस", dates: (y) => `${y}-01-26` },
