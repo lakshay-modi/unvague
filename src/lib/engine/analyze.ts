@@ -220,7 +220,10 @@ export function buildAnalysis(
   aiNote?: string,
   refDate: Date = new Date(),
 ): Analysis {
-  const projectType: ProjectType = ai && TYPES.includes(ai.projectType) ? ai.projectType : detectProjectType(sources);
+  // The AI's type, unless it says "other" where the rules know the job (a menu card is a printed
+  // design job, not a general project).
+  const ruled = detectProjectType(sources);
+  const projectType: ProjectType = ai && TYPES.includes(ai.projectType) && !(ai.projectType === "other" && ruled !== "other") ? ai.projectType : ruled;
   const rules = rulesAnalysis(sources, projectType, refDate);
   const variant = variantOf(projectType, sources.map((s) => s.text).join("\n"));
   const decisions = decisionsFor(projectType, variant);
