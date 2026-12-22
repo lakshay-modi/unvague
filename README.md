@@ -62,6 +62,7 @@ Every push to `main` runs [CI](.github/workflows/ci.yml): type-check, lint, unit
 ```bash
 npm test        # engine, quote checker, masking, mocked-AI, work plan, transcript and reply-check tests
 npm run eval    # scores eval/heldout.json and eval/requests.json, writes src/data/eval-results.json
+npm run eval:ai # scores the AI path on the same labels with the keys in .env.local (-- --dev: development set only, writes nothing)
 npm run e2e     # Playwright + axe (set PW_CHROMIUM to use a preinstalled Chromium)
 ```
 

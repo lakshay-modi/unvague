@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { buildAnalysis } from "../src/lib/engine/analyze";
 import type { DecisionKey, ProjectType, SourceDoc, Status } from "../src/lib/engine/types";
 
-type Case = {
+export type Case = {
   id: string;
   lang: "en" | "hinglish";
   type: ProjectType;
@@ -15,9 +15,9 @@ type Case = {
 };
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const load = (f: string): Case[] => JSON.parse(readFileSync(join(root, "eval", f), "utf8"));
-const pct = (r: number, t: number) => (t ? Math.round((r / t) * 1000) / 10 : 0);
-const REF_DATE = new Date("2026-12-05T10:00:00+05:30");
+export const load = (f: string): Case[] => JSON.parse(readFileSync(join(root, "eval", f), "utf8"));
+export const pct = (r: number, t: number) => (t ? Math.round((r / t) * 1000) / 10 : 0);
+export const REF_DATE = new Date("2026-12-05T10:00:00+05:30");
 
 let badReceipts = 0;
 

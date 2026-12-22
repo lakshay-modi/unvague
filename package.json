@@ -10,6 +10,7 @@
     "test": "vitest run",
     "postinstall": "node scripts/copy-pdf-worker.mjs",
     "eval": "jiti scripts/eval.ts",
+    "eval:ai": "node scripts/eval-ai.mjs",
     "e2e": "playwright test"
   },
   "dependencies": {
