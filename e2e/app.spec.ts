@@ -2,6 +2,9 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
 
+/** A deadline this many days from today ("2 January"), so a plan test doesn't fail once a fixed date has passed. */
+const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+
 async function expectNoSeriousA11yIssues(page: Page) {
   // Let one-off entrance animations finish (looping ones are ignored);
   // half-faded text would fail contrast checks.
@@ -457,7 +460,7 @@ test("build plan: plan, fit check, blockers and calendar export", async ({
   await page.goto("/");
   await page
     .getByLabel("Client request")
-    .fill("Need a logo for my bakery by 20 December.");
+    .fill(`Need a logo for my bakery by ${inDays(10)}.`);
   await page.getByRole("button", { name: "Review request" }).click();
   await expect(page.getByText("in the request").first()).toBeVisible({
     timeout: 30_000,
@@ -1136,8 +1139,8 @@ test.describe("round 5 fixes", () => {
     await page.route("**/api/analyze", (route) => route.fulfill({ status: 503, json: { error: "no_ai", message: "Read by rules only." } }));
     for (const text of [
       // Due at the timeline's end, and due mid-way through a plan that overruns.
-      "Need a website for my gym with booking and payments, budget 40000, by 30 December.",
-      "Need a website for my gym with class booking, payments, a blog and a shop, budget 60000, by 18 December.",
+      `Need a website for my gym with booking and payments, budget 40000, by ${inDays(20)}.`,
+      `Need a website for my gym with class booking, payments, a blog and a shop, budget 60000, by ${inDays(8)}.`,
     ]) {
       await page.goto("/");
       await page.getByLabel("Client request").fill(text);
