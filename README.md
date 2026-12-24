@@ -73,6 +73,15 @@ Rules-only results (no AI), shown live on [/how](https://unvague.vercel.app/how)
 | Held-out (never used for tuning) | 12 (4 Hinglish) | 36/36 (100%) | 87% |
 | Development | 26 (8 Hinglish) | 110/110 (100%) | 97.2% |
 
+AI path results (gpt-oss-120b on Groq, scored 2026-12-24). A request the AI doesn't answer is counted as a fallback and left out of the score; all 38 were answered:
+
+| Set | Requests | Receipts that are exact quotes | Decisions labelled correctly |
+| --- | --- | --- | --- |
+| AI path, held-out | 12 (4 Hinglish) | 58/58 (100%) | 97.8% |
+| AI path, development | 26 (8 Hinglish) | 131/131 (100%) | 98.1% |
+
+These are the reviews a user sees: the AI's answer after the quote check and the rules' help. The AI's own answers alone score 97.8% and 94.3%. Where it still misses: 2 of 5 conflicts are shown, the strict check for invented words flags 3 (target 0; /how lists them), and 2 very vague requests get 8 questions instead of at most 7.
+
 ## Disclosures
 
 - Open-source libraries: Next.js, React, Tailwind CSS, Vercel AI SDK, Zod, chrono-node, idb-keyval, pdf.js, Tesseract.js, mammoth.js, Vitest, Fontsource fonts (OFL). Each is used under its own licence.
