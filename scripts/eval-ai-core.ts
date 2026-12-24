@@ -51,14 +51,16 @@ export function inventedNames(text: string, given: string): string[] {
   return [...new Set(out)];
 }
 
-/** How many numbers, dates and names one AI answer states that the request doesn't. */
-export function inventedIn(ai: AiResult, text: string): number {
+/** The numbers, dates and names one AI answer states that the request doesn't. */
+export function inventedWords(ai: AiResult, text: string): string[] {
   const said = [...ai.items.flatMap((i) => [labelCase(i.title, text), i.why ?? ""]), ...ai.tensions.map((t) => t.why)];
   const asked = [...ai.items.map((i) => i.question ?? ""), ...ai.tensions.map((t) => t.question)];
   const claims = new Set([...said, ...asked].flatMap((t) => unsupportedClaims(t, text)));
   for (const n of said.flatMap((t) => inventedNames(t, text))) claims.add(n);
-  return claims.size;
+  return [...claims];
 }
+
+export const inventedIn = (ai: AiResult, text: string): number => inventedWords(ai, text).length;
 
 const at = (sorted: number[], q: number) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1)] : 0);
 
@@ -81,7 +83,7 @@ export async function scoreAi(cases: Case[], ask: Ask, gapMs = 0, from = 0) {
   const fellBack: Record<string, number> = {};
   const byModel: Record<string, number> = {};
   const inventedAt: string[] = [];
-  let invented = 0;
+  const inventedWhat: string[] = [];
   let mostQuestions = 0;
   let overSeven = 0;
   const times: number[] = [];
@@ -100,9 +102,9 @@ export async function scoreAi(cases: Case[], ask: Ask, gapMs = 0, from = 0) {
     // Copied character for character: stricter than the app's check, which forgives case and spacing.
     for (const q of [...ai.items.map((i) => i.quote), ...ai.tensions.flatMap((t) => [t.quoteA, t.quoteB])]) add(modelQuotes, !!q.trim() && c.text.includes(real(q)));
 
-    const n = inventedIn({ ...ai, items: ai.items.map((i) => ({ ...i, title: real(i.title), why: real(i.why ?? ""), question: real(i.question ?? "") })) }, c.text);
-    invented += n;
-    if (n) inventedAt.push(c.id);
+    const words = inventedWords({ ...ai, items: ai.items.map((i) => ({ ...i, title: real(i.title), why: real(i.why ?? ""), question: real(i.question ?? "") })) }, c.text);
+    inventedWhat.push(...words);
+    if (words.length) inventedAt.push(c.id);
 
     const a = buildAnalysis(sources, ai, map, undefined, REF_DATE);
     add(type, a.projectType === c.type);
@@ -152,7 +154,7 @@ export async function scoreAi(cases: Case[], ask: Ask, gapMs = 0, from = 0) {
     shown: report(views.shown, shownQuotes),
     model: report(views.model, modelQuotes),
     projectType: withPct(type),
-    invented: { count: invented, in: inventedAt },
+    invented: { count: inventedWhat.length, in: inventedAt, what: inventedWhat },
     questions: { most: mostQuestions, overSeven },
     ms: { median: at(times, 0.5), slowest5pct: at(times, 0.95) },
   };
