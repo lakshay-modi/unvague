@@ -5,6 +5,7 @@
  *   npm run eval:ai             both sets, and writes the results
  *   npm run eval:ai -- --dev    development set only, prints and writes nothing: for tuning prompts,
  *                               so the held-out set stays untouched
+ *   npm run eval:ai -- --only en-04,hi-05   these development requests only, prints and writes nothing
  *   npm run eval:ai -- --gap 8  seconds between requests (default 4), to stay inside the free limits
  *
  * Uses the free AI quota: one call per request. Never prints request text.
@@ -17,7 +18,8 @@ import { fingerprint, scoreAi, type AiScore, type Ask } from "./eval-ai-core";
 import { load } from "./eval-core";
 
 const args = process.argv.slice(2);
-const devOnly = args.includes("--dev");
+const only = args.includes("--only") ? args[args.indexOf("--only") + 1].split(",") : undefined;
+const devOnly = args.includes("--dev") || !!only;
 const gapMs = (args.includes("--gap") ? Number(args[args.indexOf("--gap") + 1]) : 4) * 1000;
 
 const ask: Ask = async (sources, n) => {
@@ -41,7 +43,7 @@ function print(name: string, r: AiScore) {
   console.log(`  type ${n(r.projectType)} · invented ${r.invented.count} ${r.invented.in.join(" ")} · most questions ${r.questions.most} · median ${r.ms.median} ms, slowest 5% ${r.ms.slowest5pct} ms`);
 }
 
-const dev = load("requests.json");
+const dev = load("requests.json").filter((c) => !only || only.includes(c.id));
 const heldoutCases = devOnly ? [] : load("heldout.json");
 const [d, h] = await Promise.all([
   scoreAi(dev, ask, gapMs),
