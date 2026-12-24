@@ -222,7 +222,12 @@ test("how-it-works page shows measured accuracy", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: /How it works/ }),
   ).toBeVisible();
-  await expect(page.getByText("Receipts that are exact quotes")).toBeVisible();
+  // Rules-only and AI numbers are labelled apart, the AI ones with their date and what they miss.
+  await expect(page.getByRole("heading", { name: /^Rules only, scored \d{4}-\d\d-\d\d$/ })).toBeVisible();
+  await expect(page.getByText("Receipts that are exact quotes", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^AI path, scored \d{4}-\d\d-\d\d$/ })).toBeVisible();
+  await expect(page.getByText("AI path: decisions labelled correctly")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Where the AI path still misses" })).toBeVisible();
   await expectNoSeriousA11yIssues(page);
 });
 
