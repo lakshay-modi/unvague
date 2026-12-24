@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ReceiptIcon } from "@/components/icons";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import aiResults from "@/data/eval-ai-results.json";
 import results from "@/data/eval-results.json";
 
 export const metadata: Metadata = {
@@ -21,6 +22,19 @@ const DECISION_LABEL: Record<string, string> = {
   platform: "Platform / hosting",
   done: "Definition of done",
 };
+
+type Miss = { id: string; key: string; expected: string; got: string };
+
+/** "Budget: missing, read as unclear" for each decision the AI path got wrong, with how often. */
+function missed(misses: Miss[]): string[] {
+  const seen = new Map<string, number>();
+  for (const m of misses) {
+    if (m.key === "conflict") continue;
+    const line = `${DECISION_LABEL[m.key] ?? m.key}: should be ${m.expected}, read as ${m.got}`;
+    seen.set(line, (seen.get(line) ?? 0) + 1);
+  }
+  return [...seen].map(([line, n]) => (n > 1 ? `${line} (${n} times)` : line));
+}
 
 function Stat({
   value,
@@ -44,6 +58,16 @@ function Stat({
 
 export default function HowPage() {
   const h = results.heldout;
+  const ai = aiResults.heldout;
+  const aiDev = aiResults.dev;
+  const aiByDecision = ai.shown.byDecision as Record<string, { right: number; total: number; pct: number }>;
+  const aiMisses = missed([...ai.shown.misses, ...aiDev.shown.misses]);
+  const conflicts = {
+    right: ai.shown.conflictsFound.right + aiDev.shown.conflictsFound.right,
+    total: ai.shown.conflictsFound.total + aiDev.shown.conflictsFound.total,
+  };
+  const inventedWords: string[] = [...ai.invented.what, ...aiDev.invented.what];
+  const fellBack = ai.fellBack.total + aiDev.fellBack.total;
   const d = results.dev;
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-10 px-5 py-8 sm:px-8">
@@ -122,11 +146,15 @@ export default function HowPage() {
           Measured accuracy
         </h2>
         <p className="text-[15px] leading-relaxed text-ink-2">
-          Scored by a script in the repository that re-runs on every change.
-          These numbers are for the rules engine alone (no AI), so they are
+          Scored by scripts in the repository. The rules-only numbers use the
+          rules engine alone (no AI) and re-run on every change, so they are
           reproducible and are the floor you get when the AI is down. The
-          held-out set was written separately and never used to tune the rules.
+          held-out set was written separately and never used to tune the rules
+          or the AI’s instructions.
         </p>
+        <h3 className="mt-2 text-lg font-semibold">
+          Rules only, scored {results.generatedAt}
+        </h3>
         <div className="grid gap-3 sm:grid-cols-3">
           <Stat
             value={`${h.receiptValidity.pct}%`}
@@ -144,16 +172,42 @@ export default function HowPage() {
             note={`${h.hinglishRequests} held-out requests in Hinglish`}
           />
         </div>
+        <h3 className="mt-2 text-lg font-semibold">
+          AI path, scored {aiResults.generatedAt}
+        </h3>
+        <p className="text-[15px] leading-relaxed text-ink-2">
+          The same requests and labels, answered by the real AI models. This is
+          the review you get when the AI is available. It is one dated run, not
+          repeated on every change, and a model can answer a little differently
+          next time.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Stat
+            value={`${ai.shown.quotesExact.pct}%`}
+            label="AI path: receipts that are exact quotes"
+            note={`${ai.shown.quotesExact.right} of ${ai.shown.quotesExact.total} on held-out`}
+          />
+          <Stat
+            value={`${ai.shown.decisions.pct}%`}
+            label="AI path: decisions labelled correctly"
+            note={`${ai.shown.decisions.total} labels across ${ai.answered} held-out requests; ${ai.model.decisions.pct}% before the rules add their checks`}
+          />
+          <Stat
+            value={`${ai.shown.byLanguage.hinglish.pct}%`}
+            label="AI path: on Hinglish requests"
+            note={`${ai.shown.byLanguage.hinglish.total} held-out labels in Hinglish`}
+          />
+        </div>
         <div className="overflow-x-auto rounded-2xl border border-line bg-white">
           <table className="w-full text-left text-sm">
             <caption className="sr-only">
-              Accuracy by decision on the held-out set
+              Accuracy by decision on the held-out set, rules only and AI path
             </caption>
             <thead className="border-b border-line text-xs uppercase tracking-[0.05em] text-ink-3">
               <tr>
                 <th className="px-4 py-3 font-semibold">Decision</th>
-                <th className="px-4 py-3 font-semibold">Correct</th>
-                <th className="px-4 py-3 font-semibold">Accuracy</th>
+                <th className="px-4 py-3 font-semibold">Rules only</th>
+                <th className="px-4 py-3 font-semibold">AI path</th>
               </tr>
             </thead>
             <tbody>
@@ -161,21 +215,58 @@ export default function HowPage() {
                 <tr key={k} className="border-b border-line-2 last:border-0">
                   <td className="px-4 py-2.5">{DECISION_LABEL[k] ?? k}</td>
                   <td className="px-4 py-2.5 font-mono">
-                    {v.right}/{v.total}
+                    {v.right}/{v.total} ({v.pct}%)
                   </td>
-                  <td className="px-4 py-2.5 font-mono">{v.pct}%</td>
+                  <td className="px-4 py-2.5 font-mono">
+                    {aiByDecision[k]
+                      ? `${aiByDecision[k].right}/${aiByDecision[k].total} (${aiByDecision[k].pct}%)`
+                      : "–"}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
         <p className="text-xs text-ink-3">
-          Development set (used while writing the rules): {d.decisionAccuracy}%
+          Rules only. Development set (used while writing the rules): {d.decisionAccuracy}%
           over {d.labels} labels in {d.requests} requests. Project type detected
           correctly: {h.projectTypeAccuracy}% held-out. Conflicting phrases
           found: {h.tensionRecall.found} of {h.tensionRecall.total}. Last scored{" "}
           {results.generatedAt}.
         </p>
+        <p className="text-xs text-ink-3">
+          AI path. Development set (used while writing the AI’s instructions):{" "}
+          {aiDev.shown.decisions.pct}% over {aiDev.shown.decisions.total} labels
+          in {aiDev.answered} requests. Project type detected correctly:{" "}
+          {ai.projectType.pct}% held-out. Typical answer time{" "}
+          {(ai.ms.median / 1000).toFixed(1)} seconds, slowest 5%{" "}
+          {(ai.ms.slowest5pct / 1000).toFixed(1)} seconds. Requests the AI did
+          not answer, left out of its score: {fellBack}.
+        </p>
+        <h3 className="mt-2 text-lg font-semibold">
+          Where the AI path still misses
+        </h3>
+        <ul className="flex list-disc flex-col gap-2 pl-5 text-[15px] leading-relaxed text-ink-2">
+          <li>
+            Conflicting phrases: {conflicts.right} of {conflicts.total} shown
+            across both sets. The app leaves out pairs like “simple” against a
+            list of features on purpose, and the labels count those as misses.
+          </li>
+          {aiMisses.map((m) => (
+            <li key={m}>{m}.</li>
+          ))}
+          <li>
+            Numbers or names in the AI’s wording that the client didn’t write:{" "}
+            {inventedWords.length} across {ai.answered + aiDev.answered} answers
+            {inventedWords.length > 0 && ` (${inventedWords.map((w) => `“${w}”`).join(", ")})`}. The aim is 0.
+          </li>
+          <li>
+            Most questions on one review:{" "}
+            {Math.max(ai.questions.most, aiDev.questions.most)}. The aim is 7 or
+            fewer; {ai.questions.overSeven + aiDev.questions.overSeven} went
+            over.
+          </li>
+        </ul>
       </section>
 
       <section className="reveal flex flex-col gap-3">
