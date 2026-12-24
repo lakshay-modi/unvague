@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ReceiptIcon } from "@/components/icons";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import aiResults from "@/data/eval-ai-results.json";
+import results from "@/data/eval-results.json";
 
 export const metadata: Metadata = {
   title: "Trust: privacy, security and terms",
@@ -28,6 +30,7 @@ const SECTIONS: { id: string; title: string; points: string[] }[] = [
     points: [
       "The masked text goes to an open-weight model on Groq’s free tier, with Cloudflare Workers AI as an optional fallback. Their own terms apply to that processing.",
       "The AI only proposes points. Code checks that every quote appears word for word in the original message; points that fail are dropped and counted on screen.",
+      `Measured on ${results.heldout.requests} test requests never used for tuning: the rules alone label ${results.heldout.decisionAccuracy}% of decisions correctly, and the AI path ${aiResults.heldout.shown.decisions.pct}% (scored ${aiResults.generatedAt}). The test set is small and written by us; the How it works page lists what is still missed.`,
       "The brief is built only from confirmed points, using the client’s own words. If the AI is unavailable or slow (25 seconds), built-in rules produce the review instead, and the screen says so.",
       "Work plans are computed in your browser from your own hours; they are labelled as your estimate, never as something the client said.",
       "Ready-to-send replies: the AI only writes the opening line, the next step and the wording of the listed questions. Code adds the greeting, the recap of confirmed points and your sign-off, then checks that every price, date and number in the AI's words is already in the brief or the questions. If not, a plain template is used and the screen says so. Your name and business are never sent to the AI.",
