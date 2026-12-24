@@ -82,6 +82,7 @@ export async function scoreAi(cases: Case[], ask: Ask, gapMs = 0, from = 0) {
   const modelQuotes = tally();
   const shownQuotes = tally();
   const type = tally();
+  const typeMisses: string[] = [];
   const fellBack: Record<string, number> = {};
   const byModel: Record<string, number> = {};
   const inventedAt: string[] = [];
@@ -110,6 +111,7 @@ export async function scoreAi(cases: Case[], ask: Ask, gapMs = 0, from = 0) {
 
     const a = buildAnalysis(sources, ai, map, undefined, REF_DATE);
     add(type, a.projectType === c.type);
+    if (a.projectType !== c.type) typeMisses.push(c.id);
     for (const i of a.items) if (i.receipt) add(shownQuotes, c.text.slice(i.receipt.start, i.receipt.end) === i.receipt.quote);
     mostQuestions = Math.max(mostQuestions, a.questions.length);
     if (a.questions.length > MAX_QUESTIONS) overSeven++;
@@ -155,7 +157,7 @@ export async function scoreAi(cases: Case[], ask: Ask, gapMs = 0, from = 0) {
     byModel,
     shown: report(views.shown, shownQuotes),
     model: report(views.model, modelQuotes),
-    projectType: withPct(type),
+    projectType: { ...withPct(type), misses: typeMisses },
     invented: { count: inventedWhat.length, in: inventedAt, what: inventedWhat },
     questions: { most: mostQuestions, overSeven },
     ms: { median: at(times, 0.5), slowest5pct: at(times, 0.95) },

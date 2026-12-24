@@ -40,7 +40,7 @@ function print(name: string, r: AiScore) {
     console.log(`         unclear ${n(v.unclearFound)} · missing ${n(v.missingFound)} · conflicts ${n(v.conflictsFound)}`);
     for (const m of v.misses) console.log(`         miss ${m.id} ${m.key}: expected ${m.expected}, got ${m.got}`);
   }
-  console.log(`  type ${n(r.projectType)} · invented ${r.invented.count} ${r.invented.in.join(" ")} ${JSON.stringify(r.invented.what)} · most questions ${r.questions.most} · median ${r.ms.median} ms, slowest 5% ${r.ms.slowest5pct} ms`);
+  console.log(`  type ${n(r.projectType)} ${r.projectType.misses.join(" ")} · invented ${r.invented.count} ${r.invented.in.join(" ")} ${JSON.stringify(r.invented.what)} · most questions ${r.questions.most} · median ${r.ms.median} ms, slowest 5% ${r.ms.slowest5pct} ms`);
 }
 
 const dev = load("requests.json").filter((c) => !only || only.includes(c.id));
