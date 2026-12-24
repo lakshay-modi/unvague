@@ -56,7 +56,9 @@ export function inventedWords(ai: AiResult, text: string): string[] {
   const said = [...ai.items.flatMap((i) => [labelCase(i.title, text), i.why ?? ""]), ...ai.tensions.map((t) => t.why)];
   const asked = [...ai.items.map((i) => i.question ?? ""), ...ai.tensions.map((t) => t.question)];
   const claims = new Set([...said, ...asked].flatMap((t) => unsupportedClaims(t, text)));
-  for (const n of said.flatMap((t) => inventedNames(t, text))) claims.add(n);
+  // labelCase puts a capital on a title's first word ("12 items" is shown as "12 Items"): not a name the AI wrote.
+  const appCapitals = new Set(ai.items.flatMap((i) => /^\P{L}*(\p{Ll}[\p{L}\p{N}]*)/u.exec(i.title)?.[1] ?? []));
+  for (const n of said.flatMap((t) => inventedNames(t, text))) if (!appCapitals.has(n.charAt(0).toLowerCase() + n.slice(1))) claims.add(n);
   return [...claims];
 }
 
