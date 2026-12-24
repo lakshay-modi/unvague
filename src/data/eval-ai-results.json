@@ -1,0 +1,491 @@
+{
+  "generatedAt": "2026-12-24",
+  "mode": "AI path, real models",
+  "fingerprint": "20a6388106d10fc1",
+  "heldout": {
+    "requests": 12,
+    "answered": 12,
+    "fellBack": {
+      "total": 0,
+      "reasons": {}
+    },
+    "byModel": {
+      "groq:openai/gpt-oss-120b": 12
+    },
+    "shown": {
+      "quotesExact": {
+        "right": 56,
+        "total": 56,
+        "pct": 100
+      },
+      "decisions": {
+        "right": 45,
+        "total": 46,
+        "pct": 97.8
+      },
+      "byLanguage": {
+        "en": {
+          "right": 30,
+          "total": 31,
+          "pct": 96.8
+        },
+        "hinglish": {
+          "right": 15,
+          "total": 15,
+          "pct": 100
+        }
+      },
+      "unclearFound": {
+        "right": 6,
+        "total": 6,
+        "pct": 100
+      },
+      "missingFound": {
+        "right": 11,
+        "total": 12,
+        "pct": 91.7
+      },
+      "conflictsFound": {
+        "right": 1,
+        "total": 2,
+        "pct": 50
+      },
+      "byDecision": {
+        "deliverable": {
+          "right": 11,
+          "total": 11,
+          "pct": 100
+        },
+        "platform": {
+          "right": 3,
+          "total": 3,
+          "pct": 100
+        },
+        "style": {
+          "right": 6,
+          "total": 6,
+          "pct": 100
+        },
+        "budget": {
+          "right": 11,
+          "total": 11,
+          "pct": 100
+        },
+        "deadline": {
+          "right": 11,
+          "total": 12,
+          "pct": 91.7
+        },
+        "content": {
+          "right": 2,
+          "total": 2,
+          "pct": 100
+        },
+        "scope": {
+          "right": 1,
+          "total": 1,
+          "pct": 100
+        }
+      },
+      "misses": [
+        {
+          "id": "ho-05",
+          "key": "conflict",
+          "expected": "found",
+          "got": "missed"
+        },
+        {
+          "id": "ho-10",
+          "key": "deadline",
+          "expected": "missing",
+          "got": "unclear"
+        }
+      ]
+    },
+    "model": {
+      "quotesExact": {
+        "right": 60,
+        "total": 60,
+        "pct": 100
+      },
+      "decisions": {
+        "right": 43,
+        "total": 46,
+        "pct": 93.5
+      },
+      "byLanguage": {
+        "en": {
+          "right": 28,
+          "total": 31,
+          "pct": 90.3
+        },
+        "hinglish": {
+          "right": 15,
+          "total": 15,
+          "pct": 100
+        }
+      },
+      "unclearFound": {
+        "right": 4,
+        "total": 6,
+        "pct": 66.7
+      },
+      "missingFound": {
+        "right": 11,
+        "total": 12,
+        "pct": 91.7
+      },
+      "conflictsFound": {
+        "right": 2,
+        "total": 2,
+        "pct": 100
+      },
+      "byDecision": {
+        "deliverable": {
+          "right": 11,
+          "total": 11,
+          "pct": 100
+        },
+        "platform": {
+          "right": 3,
+          "total": 3,
+          "pct": 100
+        },
+        "style": {
+          "right": 4,
+          "total": 6,
+          "pct": 66.7
+        },
+        "budget": {
+          "right": 11,
+          "total": 11,
+          "pct": 100
+        },
+        "deadline": {
+          "right": 11,
+          "total": 12,
+          "pct": 91.7
+        },
+        "content": {
+          "right": 2,
+          "total": 2,
+          "pct": 100
+        },
+        "scope": {
+          "right": 1,
+          "total": 1,
+          "pct": 100
+        }
+      },
+      "misses": [
+        {
+          "id": "ho-04",
+          "key": "style",
+          "expected": "unclear",
+          "got": "confirmed"
+        },
+        {
+          "id": "ho-06",
+          "key": "style",
+          "expected": "unclear",
+          "got": "confirmed"
+        },
+        {
+          "id": "ho-10",
+          "key": "deadline",
+          "expected": "missing",
+          "got": "unclear"
+        }
+      ]
+    },
+    "projectType": {
+      "right": 12,
+      "total": 12,
+      "pct": 100
+    },
+    "invented": {
+      "count": 1,
+      "in": [
+        "ho-11"
+      ]
+    },
+    "questions": {
+      "most": 7,
+      "overSeven": 0
+    },
+    "ms": {
+      "median": 1625,
+      "slowest5pct": 3212
+    }
+  },
+  "dev": {
+    "requests": 26,
+    "answered": 26,
+    "fellBack": {
+      "total": 0,
+      "reasons": {}
+    },
+    "byModel": {
+      "groq:openai/gpt-oss-120b": 26
+    },
+    "shown": {
+      "quotesExact": {
+        "right": 130,
+        "total": 130,
+        "pct": 100
+      },
+      "decisions": {
+        "right": 103,
+        "total": 106,
+        "pct": 97.2
+      },
+      "byLanguage": {
+        "en": {
+          "right": 74,
+          "total": 76,
+          "pct": 97.4
+        },
+        "hinglish": {
+          "right": 29,
+          "total": 30,
+          "pct": 96.7
+        }
+      },
+      "unclearFound": {
+        "right": 18,
+        "total": 18,
+        "pct": 100
+      },
+      "missingFound": {
+        "right": 22,
+        "total": 24,
+        "pct": 91.7
+      },
+      "conflictsFound": {
+        "right": 1,
+        "total": 3,
+        "pct": 33.3
+      },
+      "byDecision": {
+        "deliverable": {
+          "right": 24,
+          "total": 24,
+          "pct": 100
+        },
+        "budget": {
+          "right": 23,
+          "total": 25,
+          "pct": 92
+        },
+        "deadline": {
+          "right": 25,
+          "total": 25,
+          "pct": 100
+        },
+        "style": {
+          "right": 13,
+          "total": 14,
+          "pct": 92.9
+        },
+        "content": {
+          "right": 9,
+          "total": 9,
+          "pct": 100
+        },
+        "platform": {
+          "right": 5,
+          "total": 5,
+          "pct": 100
+        },
+        "scope": {
+          "right": 4,
+          "total": 4,
+          "pct": 100
+        }
+      },
+      "misses": [
+        {
+          "id": "en-08",
+          "key": "conflict",
+          "expected": "found",
+          "got": "missed"
+        },
+        {
+          "id": "en-14",
+          "key": "style",
+          "expected": "confirmed",
+          "got": "unclear"
+        },
+        {
+          "id": "hi-05",
+          "key": "budget",
+          "expected": "missing",
+          "got": "unclear"
+        },
+        {
+          "id": "hi-06",
+          "key": "conflict",
+          "expected": "found",
+          "got": "missed"
+        },
+        {
+          "id": "en-16",
+          "key": "budget",
+          "expected": "missing",
+          "got": "unclear"
+        }
+      ]
+    },
+    "model": {
+      "quotesExact": {
+        "right": 131,
+        "total": 131,
+        "pct": 100
+      },
+      "decisions": {
+        "right": 97,
+        "total": 106,
+        "pct": 91.5
+      },
+      "byLanguage": {
+        "en": {
+          "right": 69,
+          "total": 76,
+          "pct": 90.8
+        },
+        "hinglish": {
+          "right": 28,
+          "total": 30,
+          "pct": 93.3
+        }
+      },
+      "unclearFound": {
+        "right": 15,
+        "total": 18,
+        "pct": 83.3
+      },
+      "missingFound": {
+        "right": 22,
+        "total": 24,
+        "pct": 91.7
+      },
+      "conflictsFound": {
+        "right": 3,
+        "total": 3,
+        "pct": 100
+      },
+      "byDecision": {
+        "deliverable": {
+          "right": 24,
+          "total": 24,
+          "pct": 100
+        },
+        "budget": {
+          "right": 23,
+          "total": 25,
+          "pct": 92
+        },
+        "deadline": {
+          "right": 24,
+          "total": 25,
+          "pct": 96
+        },
+        "style": {
+          "right": 10,
+          "total": 14,
+          "pct": 71.4
+        },
+        "content": {
+          "right": 9,
+          "total": 9,
+          "pct": 100
+        },
+        "platform": {
+          "right": 3,
+          "total": 5,
+          "pct": 60
+        },
+        "scope": {
+          "right": 4,
+          "total": 4,
+          "pct": 100
+        }
+      },
+      "misses": [
+        {
+          "id": "en-04",
+          "key": "platform",
+          "expected": "confirmed",
+          "got": "missing"
+        },
+        {
+          "id": "en-09",
+          "key": "platform",
+          "expected": "confirmed",
+          "got": "missing"
+        },
+        {
+          "id": "en-09",
+          "key": "style",
+          "expected": "confirmed",
+          "got": "missing"
+        },
+        {
+          "id": "en-10",
+          "key": "style",
+          "expected": "unclear",
+          "got": "confirmed"
+        },
+        {
+          "id": "en-11",
+          "key": "style",
+          "expected": "unclear",
+          "got": "confirmed"
+        },
+        {
+          "id": "en-14",
+          "key": "style",
+          "expected": "confirmed",
+          "got": "unclear"
+        },
+        {
+          "id": "hi-05",
+          "key": "budget",
+          "expected": "missing",
+          "got": "unclear"
+        },
+        {
+          "id": "hi-07",
+          "key": "deadline",
+          "expected": "unclear",
+          "got": "confirmed"
+        },
+        {
+          "id": "en-16",
+          "key": "budget",
+          "expected": "missing",
+          "got": "unclear"
+        }
+      ]
+    },
+    "projectType": {
+      "right": 26,
+      "total": 26,
+      "pct": 100
+    },
+    "invented": {
+      "count": 1,
+      "in": [
+        "hi-05"
+      ]
+    },
+    "questions": {
+      "most": 8,
+      "overSeven": 2
+    },
+    "ms": {
+      "median": 1824,
+      "slowest5pct": 3255
+    }
+  }
+}
