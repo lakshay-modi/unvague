@@ -1,7 +1,7 @@
 {
   "generatedAt": "2026-12-24",
   "mode": "AI path, real models",
-  "fingerprint": "20a6388106d10fc1",
+  "fingerprint": "5b5327421b6cd888",
   "heldout": {
     "requests": 12,
     "answered": 12,
@@ -14,8 +14,8 @@
     },
     "shown": {
       "quotesExact": {
-        "right": 56,
-        "total": 56,
+        "right": 58,
+        "total": 58,
         "pct": 100
       },
       "decisions": {
@@ -36,14 +36,14 @@
         }
       },
       "unclearFound": {
-        "right": 6,
+        "right": 5,
         "total": 6,
-        "pct": 100
+        "pct": 83.3
       },
       "missingFound": {
-        "right": 11,
+        "right": 12,
         "total": 12,
-        "pct": 91.7
+        "pct": 100
       },
       "conflictsFound": {
         "right": 1,
@@ -67,14 +67,14 @@
           "pct": 100
         },
         "budget": {
-          "right": 11,
+          "right": 10,
           "total": 11,
-          "pct": 100
+          "pct": 90.9
         },
         "deadline": {
-          "right": 11,
+          "right": 12,
           "total": 12,
-          "pct": 91.7
+          "pct": 100
         },
         "content": {
           "right": 2,
@@ -95,10 +95,10 @@
           "got": "missed"
         },
         {
-          "id": "ho-10",
-          "key": "deadline",
-          "expected": "missing",
-          "got": "unclear"
+          "id": "ho-09",
+          "key": "budget",
+          "expected": "unclear",
+          "got": "missing"
         }
       ]
     },
@@ -109,15 +109,15 @@
         "pct": 100
       },
       "decisions": {
-        "right": 43,
+        "right": 45,
         "total": 46,
-        "pct": 93.5
+        "pct": 97.8
       },
       "byLanguage": {
         "en": {
-          "right": 28,
+          "right": 30,
           "total": 31,
-          "pct": 90.3
+          "pct": 96.8
         },
         "hinglish": {
           "right": 15,
@@ -126,19 +126,19 @@
         }
       },
       "unclearFound": {
-        "right": 4,
+        "right": 5,
         "total": 6,
-        "pct": 66.7
+        "pct": 83.3
       },
       "missingFound": {
-        "right": 11,
+        "right": 12,
         "total": 12,
-        "pct": 91.7
+        "pct": 100
       },
       "conflictsFound": {
-        "right": 2,
+        "right": 1,
         "total": 2,
-        "pct": 100
+        "pct": 50
       },
       "byDecision": {
         "deliverable": {
@@ -152,19 +152,19 @@
           "pct": 100
         },
         "style": {
-          "right": 4,
+          "right": 6,
           "total": 6,
-          "pct": 66.7
-        },
-        "budget": {
-          "right": 11,
-          "total": 11,
           "pct": 100
         },
+        "budget": {
+          "right": 10,
+          "total": 11,
+          "pct": 90.9
+        },
         "deadline": {
-          "right": 11,
+          "right": 12,
           "total": 12,
-          "pct": 91.7
+          "pct": 100
         },
         "content": {
           "right": 2,
@@ -179,22 +179,16 @@
       },
       "misses": [
         {
-          "id": "ho-04",
-          "key": "style",
-          "expected": "unclear",
-          "got": "confirmed"
+          "id": "ho-05",
+          "key": "conflict",
+          "expected": "found",
+          "got": "missed"
         },
         {
-          "id": "ho-06",
-          "key": "style",
+          "id": "ho-09",
+          "key": "budget",
           "expected": "unclear",
-          "got": "confirmed"
-        },
-        {
-          "id": "ho-10",
-          "key": "deadline",
-          "expected": "missing",
-          "got": "unclear"
+          "got": "missing"
         }
       ]
     },
@@ -207,6 +201,9 @@
       "count": 1,
       "in": [
         "ho-11"
+      ],
+      "what": [
+        "tomorrow"
       ]
     },
     "questions": {
@@ -214,8 +211,8 @@
       "overSeven": 0
     },
     "ms": {
-      "median": 1625,
-      "slowest5pct": 3212
+      "median": 1005,
+      "slowest5pct": 2299
     }
   },
   "dev": {
@@ -230,14 +227,14 @@
     },
     "shown": {
       "quotesExact": {
-        "right": 130,
-        "total": 130,
+        "right": 131,
+        "total": 131,
         "pct": 100
       },
       "decisions": {
-        "right": 103,
+        "right": 104,
         "total": 106,
-        "pct": 97.2
+        "pct": 98.1
       },
       "byLanguage": {
         "en": {
@@ -246,9 +243,9 @@
           "pct": 97.4
         },
         "hinglish": {
-          "right": 29,
+          "right": 30,
           "total": 30,
-          "pct": 96.7
+          "pct": 100
         }
       },
       "unclearFound": {
@@ -257,9 +254,9 @@
         "pct": 100
       },
       "missingFound": {
-        "right": 22,
+        "right": 23,
         "total": 24,
-        "pct": 91.7
+        "pct": 95.8
       },
       "conflictsFound": {
         "right": 1,
@@ -273,9 +270,9 @@
           "pct": 100
         },
         "budget": {
-          "right": 23,
+          "right": 24,
           "total": 25,
-          "pct": 92
+          "pct": 96
         },
         "deadline": {
           "right": 25,
@@ -317,12 +314,6 @@
           "got": "unclear"
         },
         {
-          "id": "hi-05",
-          "key": "budget",
-          "expected": "missing",
-          "got": "unclear"
-        },
-        {
           "id": "hi-06",
           "key": "conflict",
           "expected": "found",
@@ -338,20 +329,20 @@
     },
     "model": {
       "quotesExact": {
-        "right": 131,
-        "total": 131,
+        "right": 133,
+        "total": 133,
         "pct": 100
       },
       "decisions": {
-        "right": 97,
+        "right": 100,
         "total": 106,
-        "pct": 91.5
+        "pct": 94.3
       },
       "byLanguage": {
         "en": {
-          "right": 69,
+          "right": 72,
           "total": 76,
-          "pct": 90.8
+          "pct": 94.7
         },
         "hinglish": {
           "right": 28,
@@ -360,14 +351,14 @@
         }
       },
       "unclearFound": {
-        "right": 15,
+        "right": 13,
         "total": 18,
-        "pct": 83.3
+        "pct": 72.2
       },
       "missingFound": {
-        "right": 22,
+        "right": 24,
         "total": 24,
-        "pct": 91.7
+        "pct": 100
       },
       "conflictsFound": {
         "right": 3,
@@ -381,19 +372,19 @@
           "pct": 100
         },
         "budget": {
-          "right": 23,
+          "right": 21,
           "total": 25,
-          "pct": 92
+          "pct": 84
         },
         "deadline": {
-          "right": 24,
+          "right": 25,
           "total": 25,
-          "pct": 96
+          "pct": 100
         },
         "style": {
-          "right": 10,
+          "right": 12,
           "total": 14,
-          "pct": 71.4
+          "pct": 85.7
         },
         "content": {
           "right": 9,
@@ -401,9 +392,9 @@
           "pct": 100
         },
         "platform": {
-          "right": 3,
+          "right": 5,
           "total": 5,
-          "pct": 60
+          "pct": 100
         },
         "scope": {
           "right": 4,
@@ -413,34 +404,22 @@
       },
       "misses": [
         {
-          "id": "en-04",
-          "key": "platform",
-          "expected": "confirmed",
-          "got": "missing"
-        },
-        {
-          "id": "en-09",
-          "key": "platform",
-          "expected": "confirmed",
-          "got": "missing"
-        },
-        {
-          "id": "en-09",
-          "key": "style",
-          "expected": "confirmed",
+          "id": "en-05",
+          "key": "budget",
+          "expected": "unclear",
           "got": "missing"
         },
         {
           "id": "en-10",
-          "key": "style",
+          "key": "budget",
           "expected": "unclear",
-          "got": "confirmed"
+          "got": "missing"
         },
         {
-          "id": "en-11",
+          "id": "en-12",
           "key": "style",
           "expected": "unclear",
-          "got": "confirmed"
+          "got": "missing"
         },
         {
           "id": "en-14",
@@ -449,22 +428,16 @@
           "got": "unclear"
         },
         {
-          "id": "hi-05",
+          "id": "hi-03",
           "key": "budget",
-          "expected": "missing",
-          "got": "unclear"
-        },
-        {
-          "id": "hi-07",
-          "key": "deadline",
           "expected": "unclear",
-          "got": "confirmed"
+          "got": "missing"
         },
         {
-          "id": "en-16",
+          "id": "hi-08",
           "key": "budget",
-          "expected": "missing",
-          "got": "unclear"
+          "expected": "unclear",
+          "got": "missing"
         }
       ]
     },
@@ -474,9 +447,14 @@
       "pct": 100
     },
     "invented": {
-      "count": 1,
+      "count": 2,
       "in": [
+        "en-03",
         "hi-05"
+      ],
+      "what": [
+        "Pages",
+        "Items"
       ]
     },
     "questions": {
@@ -484,8 +462,8 @@
       "overSeven": 2
     },
     "ms": {
-      "median": 1824,
-      "slowest5pct": 3255
+      "median": 1144,
+      "slowest5pct": 1734
     }
   }
 }
