@@ -50,6 +50,14 @@ describe("eval:ai scoring", () => {
     expect(inventedIn({ ...good, items: [point("confirmed", "platform", "Website", "Built with Shopify")] }, TEXT)).toBe(1);
   });
 
+  it("doesn't take the app's own capital on a title's first word for a name", () => {
+    const titled = (title: string) => inventedIn({ ...good, items: [point("confirmed", "scope", "Website", title)] }, `${TEXT} 12 a month.`);
+    expect(titled("12 items per month")).toBe(0);
+    // Capitals the AI wrote itself, and names later in the title, still count.
+    expect(titled("12 Shopify pages")).toBe(1);
+    expect(titled("12 items on shopify")).toBe(1);
+  });
+
   it("keeps a request that fell back, or came too late, out of every score", async () => {
     const asks: Ask = async (_s, n) => (n === 0 ? { result: good, provider: "test:model", ms: 100 } : n === 1 ? { fellBack: "ai_rate_limited", ms: 90_000 - 80_000 } : { result: good, provider: "test:model", ms: TOO_SLOW_MS + 1 });
     const r = await scoreAi([cafe, { ...cafe, id: "t-2" }, { ...cafe, id: "t-3" }], asks);
