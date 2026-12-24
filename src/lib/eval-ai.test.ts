@@ -30,6 +30,11 @@ describe("eval:ai scoring", () => {
     expect(r.questions.overSeven).toBe(0);
   });
 
+  it("names the requests whose project type is wrong", async () => {
+    const r = await scoreAi([cafe, { ...cafe, id: "t-2", type: "branding" }], answer(good));
+    expect(r.projectType).toMatchObject({ right: 1, total: 2, misses: ["t-2"] });
+  });
+
   it("shows what the model itself missed, even where the rules fill it in", async () => {
     const r = await scoreAi([cafe], answer({ projectType: "website", items: [], tensions: [] }));
     expect(r.model.decisions.right).toBe(1); // only "content is missing"
