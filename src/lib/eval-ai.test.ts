@@ -28,6 +28,7 @@ describe("eval:ai scoring", () => {
     }
     expect(r.invented.count).toBe(0);
     expect(r.questions.overSeven).toBe(0);
+    expect(r.questions.in).toEqual([]);
   });
 
   it("names the requests whose project type is wrong", async () => {
