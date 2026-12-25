@@ -88,7 +88,7 @@ export async function scoreAi(cases: Case[], ask: Ask, gapMs = 0, from = 0) {
   const inventedAt: string[] = [];
   const inventedWhat: string[] = [];
   let mostQuestions = 0;
-  let overSeven = 0;
+  const overSeven: string[] = [];
   const times: number[] = [];
 
   for (const { c, map, got } of answers) {
@@ -114,7 +114,7 @@ export async function scoreAi(cases: Case[], ask: Ask, gapMs = 0, from = 0) {
     if (a.projectType !== c.type) typeMisses.push(c.id);
     for (const i of a.items) if (i.receipt) add(shownQuotes, c.text.slice(i.receipt.start, i.receipt.end) === i.receipt.quote);
     mostQuestions = Math.max(mostQuestions, a.questions.length);
-    if (a.questions.length > MAX_QUESTIONS) overSeven++;
+    if (a.questions.length > MAX_QUESTIONS) overSeven.push(c.id);
 
     const quoted = ai.items.filter((i) => findQuote(sources, real(i.quote)));
     const clash = ai.tensions.some((t) => findQuote(sources, real(t.quoteA)) && findQuote(sources, real(t.quoteB)));
@@ -159,7 +159,7 @@ export async function scoreAi(cases: Case[], ask: Ask, gapMs = 0, from = 0) {
     model: report(views.model, modelQuotes),
     projectType: { ...withPct(type), misses: typeMisses },
     invented: { count: inventedWhat.length, in: inventedAt, what: inventedWhat },
-    questions: { most: mostQuestions, overSeven },
+    questions: { most: mostQuestions, overSeven: overSeven.length, in: overSeven },
     ms: { median: at(times, 0.5), slowest5pct: at(times, 0.95) },
   };
 }
