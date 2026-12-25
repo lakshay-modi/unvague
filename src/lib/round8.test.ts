@@ -222,7 +222,7 @@ describe("sensible questions", async () => {
   const ref = new Date(2026, 11, 14);
   const CA = "Dear Sir, We are Mehta & Associates, a CA firm in Pune. We require a one-page landing page for our GST and audit services. It should be the best in the city. Kindly share your quote.\nRegards,\nR. Mehta";
 
-  it("never questions a clear sentence or a selling word, asks each category once, and at most 8", () => {
+  it("never questions a clear sentence or a selling word, asks each category once, and at most 7", () => {
     const ai = {
       projectType: "website" as const,
       items: [
@@ -235,8 +235,17 @@ describe("sensible questions", async () => {
     const a = buildAnalysis([{ id: "typed", name: "t", kind: "text", text: CA }], ai, {}, undefined, ref);
     const qs = a.questions.map((q) => q.text);
     expect(qs.join("\n")).not.toMatch(/What exactly do you mean by “We require|best/);
-    expect(qs.length).toBeLessThanOrEqual(8);
+    expect(qs.length).toBeLessThanOrEqual(7);
     expect(new Set(a.questions.map((q) => q.point)).size).toBe(a.questions.length);
+  });
+
+  it("a very vague request gets 7 questions: the least important one waits, and its point stays open", () => {
+    const a = buildAnalysis([{ id: "typed", name: "t", kind: "text", text: "Hello, we want something nice for our business. Please tell." }], null, {}, undefined, ref);
+    expect(a.clarity.total - a.clarity.settled).toBe(8);
+    expect(a.questions).toHaveLength(7);
+    expect(a.questions.some((q) => q.priority === "nice")).toBe(false);
+    expect(a.questions.filter((q) => q.priority === "blocker")).toHaveLength(4);
+    expect(a.items.some((i) => i.decisionKey === "done" && i.status === "missing")).toBe(true);
   });
 });
 
