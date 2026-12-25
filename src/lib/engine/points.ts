@@ -234,7 +234,7 @@ export function openInOrder(points: Point[]): Point[] {
 export const questionNumber = (q: Pick<Question, "n">, at: number) => q.n ?? at + 1;
 
 /** The Quick check asks at most this many: the most important first. The rest wait for Go deeper. */
-export const MAX_QUICK = 8;
+export const MAX_QUICK = 7;
 
 /** One question per open point, in openInOrder's order, at most MAX_QUICK of them. */
 export function questionsOf(points: Point[], newId: (p: string) => string): Question[] {
