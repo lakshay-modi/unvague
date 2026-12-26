@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-24",
+  "generatedAt": "2026-12-26",
   "mode": "AI path, real models",
-  "fingerprint": "5b5327421b6cd888",
+  "fingerprint": "4933055059b236e1",
   "heldout": {
     "requests": 12,
     "answered": 12,
@@ -14,8 +14,8 @@
     },
     "shown": {
       "quotesExact": {
-        "right": 58,
-        "total": 58,
+        "right": 59,
+        "total": 59,
         "pct": 100
       },
       "decisions": {
@@ -104,8 +104,8 @@
     },
     "model": {
       "quotesExact": {
-        "right": 60,
-        "total": 60,
+        "right": 64,
+        "total": 64,
         "pct": 100
       },
       "decisions": {
@@ -136,9 +136,9 @@
         "pct": 100
       },
       "conflictsFound": {
-        "right": 1,
+        "right": 2,
         "total": 2,
-        "pct": 50
+        "pct": 100
       },
       "byDecision": {
         "deliverable": {
@@ -179,12 +179,6 @@
       },
       "misses": [
         {
-          "id": "ho-05",
-          "key": "conflict",
-          "expected": "found",
-          "got": "missed"
-        },
-        {
           "id": "ho-09",
           "key": "budget",
           "expected": "unclear",
@@ -195,7 +189,8 @@
     "projectType": {
       "right": 12,
       "total": 12,
-      "pct": 100
+      "pct": 100,
+      "misses": []
     },
     "invented": {
       "count": 1,
@@ -208,11 +203,12 @@
     },
     "questions": {
       "most": 7,
-      "overSeven": 0
+      "overSeven": 0,
+      "in": []
     },
     "ms": {
-      "median": 1005,
-      "slowest5pct": 2299
+      "median": 1021,
+      "slowest5pct": 1345
     }
   },
   "dev": {
@@ -329,14 +325,14 @@
     },
     "model": {
       "quotesExact": {
-        "right": 133,
-        "total": 133,
+        "right": 137,
+        "total": 137,
         "pct": 100
       },
       "decisions": {
-        "right": 100,
+        "right": 101,
         "total": 106,
-        "pct": 94.3
+        "pct": 95.3
       },
       "byLanguage": {
         "en": {
@@ -345,15 +341,15 @@
           "pct": 94.7
         },
         "hinglish": {
-          "right": 28,
+          "right": 29,
           "total": 30,
-          "pct": 93.3
+          "pct": 96.7
         }
       },
       "unclearFound": {
-        "right": 13,
+        "right": 14,
         "total": 18,
-        "pct": 72.2
+        "pct": 77.8
       },
       "missingFound": {
         "right": 24,
@@ -372,9 +368,9 @@
           "pct": 100
         },
         "budget": {
-          "right": 21,
+          "right": 22,
           "total": 25,
-          "pct": 84
+          "pct": 88
         },
         "deadline": {
           "right": 25,
@@ -432,38 +428,28 @@
           "key": "budget",
           "expected": "unclear",
           "got": "missing"
-        },
-        {
-          "id": "hi-08",
-          "key": "budget",
-          "expected": "unclear",
-          "got": "missing"
         }
       ]
     },
     "projectType": {
       "right": 26,
       "total": 26,
-      "pct": 100
+      "pct": 100,
+      "misses": []
     },
     "invented": {
-      "count": 2,
-      "in": [
-        "en-03",
-        "hi-05"
-      ],
-      "what": [
-        "Pages",
-        "Items"
-      ]
+      "count": 0,
+      "in": [],
+      "what": []
     },
     "questions": {
-      "most": 8,
-      "overSeven": 2
+      "most": 7,
+      "overSeven": 0,
+      "in": []
     },
     "ms": {
-      "median": 1144,
-      "slowest5pct": 1734
+      "median": 1082,
+      "slowest5pct": 1515
     }
   }
 }
