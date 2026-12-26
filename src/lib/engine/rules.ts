@@ -256,6 +256,7 @@ export function rulesAnalysis(sources: SourceDoc[], type: ProjectType, refDate =
       if (seenVague.has(key)) continue;
       // A concrete reference ("like Swiggy", a link) settles the look, so taste words beside it aren't flagged.
       if (v.decisionKey === "style" && (styleRef || colours)) continue;
+      if (v.unlessAmount && items.some((i) => i.status === "confirmed" && i.decisionKey === "budget")) continue;
       if (v.title === "Size of the project" && pagesKnown && type !== "branding") continue;
       // "a small bakery", "a modern gym": words about the client's business are context, not a wish for the work.
       if (describesBusiness(textOf(sources, r), r.end)) continue;

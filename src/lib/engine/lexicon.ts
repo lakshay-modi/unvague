@@ -6,6 +6,8 @@ export interface VagueTerm {
   title: string;
   why: string;
   question: (q: string, type?: ProjectType) => string;
+  /** Says nothing new once the client gives an amount ("a tight budget, ₹12,000"). */
+  unlessAmount?: boolean;
 }
 
 /** What to ask for examples of: a logo client is asked for logos, not websites. */
@@ -44,6 +46,8 @@ export const VAGUE_TERMS: VagueTerm[] = [
   { pattern: w(`simple|basic|minimal|small|easy|lightweight|straightforward|${HI.simple}`), decisionKey: "scope", title: "Size of the project", why: "Could mean a simple design, few pages, or a small budget.", question: (q) => `When you say “${q}”, do you mean the design, the number of pages, or the budget?` },
   { pattern: w("user[- ]friendly|intuitive|easy to use|seamless|smooth|fast"), decisionKey: "done", title: "Ease of use", why: "No measure of what counts as easy enough.", question: (q, t = "other") => `What would make it feel “${q}” to you? Is there ${/^[aeiou]/i.test(EASY_THING[t]) ? "an" : "a"} ${EASY_THING[t]} you find easy to use?` },
   { pattern: w(`affordable|cheap|low[- ]cost|budget[- ]friendly|reasonable|not too expensive|budget (?:is )?flexible|flexible budget|budget not decided|paise zyada nahi(?: hain| hai)?|kam budget|budget kam|${HI.cheap}`), decisionKey: "budget", title: "Budget", why: "No amount is given.", question: () => "What budget range are you working with?" },
+  // Not "can't spend a lot of time", nor an app that finds "the cheapest flights".
+  { pattern: w("(?:can[’']?t|cannot|can not|don[’']?t want to|do not want to) spend (?:a lot|too much|much)(?! (?:more )?(?:of )?(?:my |our |the )?(?:time|energy|effort))|cheapest (?:option|quote|way) possible|cheapest (?:option|quote)|as cheap(?:ly)? as possible|(?:tight|limited|small|low) budget|zyada (?:paise|paisa|kharcha|kharch) nahi(?: hain| hai)?"), decisionKey: "budget", title: "Budget", why: "No amount is given.", question: () => "What budget range are you working with?", unlessAmount: true },
   { pattern: w("some pages|few pages|a few pages|couple of pages|some features|etc|and so on|and more|stuff like that|things like that|वगैरह|वग़ैरह"), decisionKey: "scope", title: "Open-ended list", why: "The list is left open, so the full scope is unknown.", question: (q) => `You wrote “${q}”. What is the complete list?` },
   { pattern: w("responsive|mobile[- ]friendly"), decisionKey: "platform", title: "Devices", why: "Which devices and screen sizes must be tested is not stated.", question: () => "Which devices must it work well on: phones, tablets, desktops?" },
   // "best", "top-notch" and "world-class" are how people sell, not a requirement: never asked about.
