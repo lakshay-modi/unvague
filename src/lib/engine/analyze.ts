@@ -346,6 +346,14 @@ export function buildAnalysis(
         part.question = r.question;
         continue;
       }
+      // "cheapest option" is about money even where the AI filed it under the look: the budget is
+      // unclear, not missing. A card whose whole quote is those words is that same point.
+      if (r.decisionKey === "budget" && !items.some((i) => i.decisionKey === "budget")) {
+        const misfiled = items.findIndex((i) => i.status === "unclear" && overlaps(i.receipt, r.receipt) && i.receipt!.start >= r.receipt!.start && i.receipt!.end <= r.receipt!.end);
+        if (misfiled >= 0) items.splice(misfiled, 1);
+        items.push(r);
+        continue;
+      }
       if (items.some((i) => i.status === "unclear" && overlaps(i.receipt, r.receipt))) continue;
       items.push(r);
     } else {
