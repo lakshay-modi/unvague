@@ -77,10 +77,10 @@ AI path results (gpt-oss-120b on Groq, scored 2026-12-26). A request the AI does
 
 | Set | Requests | Receipts that are exact quotes | Decisions labelled correctly |
 | --- | --- | --- | --- |
-| AI path, held-out | 12 (4 Hinglish) | 59/59 (100%) | 97.8% |
-| AI path, development | 26 (8 Hinglish) | 131/131 (100%) | 98.1% |
+| AI path, held-out | 12 (4 Hinglish) | 60/60 (100%) | 100% |
+| AI path, development | 26 (8 Hinglish) | 129/129 (100%) | 98.1% |
 
-These are the reviews a user sees: the AI's answer after the quote check and the rules' help. The AI's own answers alone score 97.8% and 95.3%. Where it still misses: 2 of 5 conflicts are shown, and the strict check for invented words flags 1 (target 0; /how lists it). No request gets more than 7 questions.
+These are the reviews a user sees: the AI's answer after the quote check and the rules' help. The AI's own answers alone score 97.8% and 95.3%. Where it still misses: 2 of 5 conflicts are shown, and the strict check for invented words flags 1 (target 0; /how lists it). No request gets more than 7 questions. The held-out 100% is 46 labels, a small set: the last miss (a budget) was fixed by a general change made for 12 other requests, where the AI had scored 54 of 56 before it.
 
 ## Disclosures
 
