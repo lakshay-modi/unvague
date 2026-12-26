@@ -1,7 +1,7 @@
 {
   "generatedAt": "2026-12-26",
   "mode": "AI path, real models",
-  "fingerprint": "4933055059b236e1",
+  "fingerprint": "ca6196bb1da22ac4",
   "heldout": {
     "requests": 12,
     "answered": 12,
@@ -14,20 +14,20 @@
     },
     "shown": {
       "quotesExact": {
-        "right": 59,
-        "total": 59,
+        "right": 60,
+        "total": 60,
         "pct": 100
       },
       "decisions": {
-        "right": 45,
+        "right": 46,
         "total": 46,
-        "pct": 97.8
+        "pct": 100
       },
       "byLanguage": {
         "en": {
-          "right": 30,
+          "right": 31,
           "total": 31,
-          "pct": 96.8
+          "pct": 100
         },
         "hinglish": {
           "right": 15,
@@ -36,9 +36,9 @@
         }
       },
       "unclearFound": {
-        "right": 5,
+        "right": 6,
         "total": 6,
-        "pct": 83.3
+        "pct": 100
       },
       "missingFound": {
         "right": 12,
@@ -67,9 +67,9 @@
           "pct": 100
         },
         "budget": {
-          "right": 10,
+          "right": 11,
           "total": 11,
-          "pct": 90.9
+          "pct": 100
         },
         "deadline": {
           "right": 12,
@@ -93,19 +93,13 @@
           "key": "conflict",
           "expected": "found",
           "got": "missed"
-        },
-        {
-          "id": "ho-09",
-          "key": "budget",
-          "expected": "unclear",
-          "got": "missing"
         }
       ]
     },
     "model": {
       "quotesExact": {
-        "right": 64,
-        "total": 64,
+        "right": 63,
+        "total": 63,
         "pct": 100
       },
       "decisions": {
@@ -207,8 +201,8 @@
       "in": []
     },
     "ms": {
-      "median": 1021,
-      "slowest5pct": 1345
+      "median": 964,
+      "slowest5pct": 1162
     }
   },
   "dev": {
@@ -223,8 +217,8 @@
     },
     "shown": {
       "quotesExact": {
-        "right": 131,
-        "total": 131,
+        "right": 129,
+        "total": 129,
         "pct": 100
       },
       "decisions": {
@@ -325,8 +319,8 @@
     },
     "model": {
       "quotesExact": {
-        "right": 137,
-        "total": 137,
+        "right": 135,
+        "total": 135,
         "pct": 100
       },
       "decisions": {
@@ -448,8 +442,8 @@
       "in": []
     },
     "ms": {
-      "median": 1082,
-      "slowest5pct": 1515
+      "median": 1034,
+      "slowest5pct": 1365
     }
   }
 }
