@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-26",
+  "generatedAt": "2026-12-27",
   "mode": "AI path, real models",
-  "fingerprint": "ca6196bb1da22ac4",
+  "fingerprint": "f33910f538930145",
   "heldout": {
     "requests": 12,
     "answered": 12,
@@ -14,8 +14,8 @@
     },
     "shown": {
       "quotesExact": {
-        "right": 60,
-        "total": 60,
+        "right": 56,
+        "total": 56,
         "pct": 100
       },
       "decisions": {
@@ -98,8 +98,8 @@
     },
     "model": {
       "quotesExact": {
-        "right": 63,
-        "total": 63,
+        "right": 60,
+        "total": 60,
         "pct": 100
       },
       "decisions": {
@@ -187,13 +187,9 @@
       "misses": []
     },
     "invented": {
-      "count": 1,
-      "in": [
-        "ho-11"
-      ],
-      "what": [
-        "tomorrow"
-      ]
+      "count": 0,
+      "in": [],
+      "what": []
     },
     "questions": {
       "most": 7,
@@ -201,8 +197,8 @@
       "in": []
     },
     "ms": {
-      "median": 964,
-      "slowest5pct": 1162
+      "median": 875,
+      "slowest5pct": 1246
     }
   },
   "dev": {
@@ -217,20 +213,20 @@
     },
     "shown": {
       "quotesExact": {
-        "right": 129,
-        "total": 129,
+        "right": 133,
+        "total": 133,
         "pct": 100
       },
       "decisions": {
-        "right": 104,
+        "right": 103,
         "total": 106,
-        "pct": 98.1
+        "pct": 97.2
       },
       "byLanguage": {
         "en": {
-          "right": 74,
+          "right": 73,
           "total": 76,
-          "pct": 97.4
+          "pct": 96.1
         },
         "hinglish": {
           "right": 30,
@@ -270,9 +266,9 @@
           "pct": 100
         },
         "style": {
-          "right": 13,
+          "right": 12,
           "total": 14,
-          "pct": 92.9
+          "pct": 85.7
         },
         "content": {
           "right": 9,
@@ -298,6 +294,12 @@
           "got": "missed"
         },
         {
+          "id": "en-09",
+          "key": "style",
+          "expected": "confirmed",
+          "got": "unclear"
+        },
+        {
           "id": "en-14",
           "key": "style",
           "expected": "confirmed",
@@ -319,8 +321,8 @@
     },
     "model": {
       "quotesExact": {
-        "right": 135,
-        "total": 135,
+        "right": 140,
+        "total": 140,
         "pct": 100
       },
       "decisions": {
@@ -341,9 +343,9 @@
         }
       },
       "unclearFound": {
-        "right": 14,
+        "right": 15,
         "total": 18,
-        "pct": 77.8
+        "pct": 83.3
       },
       "missingFound": {
         "right": 24,
@@ -400,14 +402,14 @@
           "got": "missing"
         },
         {
-          "id": "en-10",
-          "key": "budget",
-          "expected": "unclear",
-          "got": "missing"
+          "id": "en-09",
+          "key": "style",
+          "expected": "confirmed",
+          "got": "unclear"
         },
         {
-          "id": "en-12",
-          "key": "style",
+          "id": "en-10",
+          "key": "budget",
           "expected": "unclear",
           "got": "missing"
         },
@@ -442,8 +444,8 @@
       "in": []
     },
     "ms": {
-      "median": 1034,
-      "slowest5pct": 1365
+      "median": 900,
+      "slowest5pct": 1489
     }
   }
 }
