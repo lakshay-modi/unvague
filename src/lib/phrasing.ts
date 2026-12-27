@@ -185,6 +185,8 @@ function hinglishAsk(q: Question, type: ProjectType): string {
     const out = deep(THING_HI[type], type, (q.original ?? q.text).trim());
     return out.charAt(0).toUpperCase() + out.slice(1);
   }
+  const logoName = q.kind === "missing" ? /^Should the logo show “(.+)” exactly as written/.exec((q.original ?? q.text).trim())?.[1] : undefined;
+  if (logoName) return `Logo par “${logoName}” exactly aise hi likhna hai? Koi tagline bhi add karni hai?`;
   if (q.kind === "missing" && VARIANT_HI[(q.original ?? q.text).trim()]) return VARIANT_HI[(q.original ?? q.text).trim()];
   if (q.kind === "missing" && (q.original ?? q.text).trim() === "Which pages do you need? For example Home, Menu, About, Contact.") return "Kaun kaun se pages chahiye? Jaise Home, Menu, About, Contact.";
   if ((q.original ?? q.text).trim() === "Which pages do you need? For example Home, Classes and timetable, Membership plans, Trainers, Contact.") return "Kaun kaun se pages chahiye? Jaise Home, Classes aur timetable, Membership plans, Trainers, Contact.";

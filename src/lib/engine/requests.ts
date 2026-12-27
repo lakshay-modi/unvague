@@ -218,6 +218,18 @@ export function brandOf(text: string): string | undefined {
 }
 
 /**
+ * The name a logo should show, only when it is clearly the business's: "from Pune", "at Bandra"
+ * or "logo for Pune" may be a place, so one word after "for" is not enough.
+ */
+export function nameForLogo(text: string): string | undefined {
+  const name = brandOf(text);
+  if (!name) return undefined;
+  const before = text.slice(0, text.indexOf(name)).trimEnd();
+  if (/\b(?:from|at|in|near|behalf of)$/i.test(before)) return undefined;
+  return !/\s/.test(name) && /\bfor$/i.test(before) ? undefined : name;
+}
+
+/**
  * Who a file or message is from: "I'm Meera", "From: Neha", a sign-off name, or the business it
  * speaks for. Two files from different senders are two requests, whatever they ask for.
  */

@@ -6,6 +6,7 @@ import { contactSpans, unmaskText } from "./mask";
 import { findQuote } from "./normalize";
 import { formatBudget } from "./values";
 import { countsOf, pointsOf, questionsOf } from "./points";
+import { nameForLogo } from "./requests";
 import { detectProjectType, mergeJoined, newId, rulesAnalysis, SMALL_ITEM } from "./rules";
 import type { Analysis, Contact, DecisionKey, Item, ProjectType, Receipt, SourceDoc, Tension } from "./types";
 
@@ -494,7 +495,9 @@ export function buildAnalysis(
       const gym = projectType === "website" && d.key === "scope" && variant !== "design" && CLASS_STUDIO.test(sources.map((s) => s.text).join("\n"));
       // A menu card's content is its items and prices.
       const menu = variant === "print" && d.key === "content" && /\bmenu\b/i.test(sources.map((s) => s.text).join("\n"));
-      const question = menu ? "Will you send the final list of items and prices, and any photos or logo to use?" : d.key === "done" && variant === "design" && tool ? "Who will approve the final designs?" : food ? "Which pages do you need? For example Home, Menu, About, Contact." : gym ? GYM_PAGES_QUESTION : d.question;
+      // A logo client who wrote the name confirms its spelling, never gives it again.
+      const logoName = projectType === "branding" && variant !== "print" && d.key === "content" ? nameForLogo(sources.map((s) => s.text).join("\n")) : undefined;
+      const question = logoName ? `Should the logo show “${logoName}” exactly as written, and is there a tagline to add?` : menu ? "Will you send the final list of items and prices, and any photos or logo to use?" : d.key === "done" && variant === "design" && tool ? "Who will approve the final designs?" : food ? "Which pages do you need? For example Home, Menu, About, Contact." : gym ? GYM_PAGES_QUESTION : d.question;
       items.push({ id: newId("m"), status: "missing", decisionKey: d.key, title: d.label, question, origin: "rules" });
     }
   }
