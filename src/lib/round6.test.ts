@@ -246,7 +246,7 @@ describe("a logo client is asked only what's theirs to answer", () => {
     const asked = a.questions.map((q) => q.text).join("\n");
     expect(asked).not.toMatch(/concepts|rounds of changes|existing logo/i);
     expect(asked).toMatch(/Who will give the final approval/);
-    expect(asked).toMatch(/What name, and tagline if any, should the logo show/);
+    expect(asked).toMatch(/Should the logo show “Sweet Crumbs” exactly as written/);
   });
 });
 
