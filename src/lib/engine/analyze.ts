@@ -233,6 +233,9 @@ const tasteOnly = (q: string) => {
   const words = q.toLowerCase().split(/[\s,.!?;:/&-]+/).filter(Boolean);
   return words.length > 0 && words.every((w) => TASTE.test(w)) && words.some((w) => !/^(?:and|but|yet|aur|par|lekin|very|keep|it|a|an|the|should|be|look|website|site|app|to|use|sa|si|lagna|chahiye|feel|design|looking)$/.test(w));
 };
+/** A deadline question about when work begins, and one that also asks when it is due. */
+const ASKS_START = /\b(?:start|begin|commence|kick[- ]?off)\b/i;
+const ASKS_FINISH = /\b(?:finish\w*|ready|deliver\w*|complet\w*|done|live|launch\w*|need\w*|due|deadline|by (?:when|what))\b/i;
 /** A price or amount: set against a taste word it is the freelancer's judgment, not the client's clash. */
 const MONEY_QUOTE = /₹|\brs\.?|\binr\b|\bbudget\b|\d\s*(?:k|lakh|thousand)\b|\d{4,}|\d{1,3}(?:,\d{2,3})+/i;
 
@@ -297,7 +300,10 @@ export function buildAnalysis(
       items.push({ id: newId("a"), status: "unclear", decisionKey: "budget", title: "Budget not clear", why: "The words don’t give an amount.", question: `You said “${receipt.quote}”. What is the budget in rupees?`, receipt, origin: "ai" });
       continue;
     }
-    const asked = a.question ? unmaskText(a.question, maskMap) : undefined;
+    const wrote = a.question ? unmaskText(a.question, maskMap) : undefined;
+    // "When would you like to start?" doesn't say when the work is due: a vague deadline is asked
+    // as the checklist asks it. Social posts do have a start date.
+    const asked = wrote && a.decisionKey === "deadline" && variant !== "social" && ASKS_START.test(wrote) && !ASKS_FINISH.test(wrote) ? decisions.find((d) => d.key === "deadline")?.question ?? wrote : wrote;
     // Never "What exactly do you mean by …?": a clear sentence ("We require a one-page landing
     // page") or a plain feature ("menu") isn't questioned. An unclear point the AI can't ask a
     // real question about is dropped (taste words still get the examples question below).
